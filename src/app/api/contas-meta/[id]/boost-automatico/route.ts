@@ -11,10 +11,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   const { data } = await criarClienteAdmin()
     .from("smartads_contas_meta")
-    .select("boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento")
+    .select("boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, boost_todos_os_posts")
     .eq("id", id)
     .maybeSingle();
-  return NextResponse.json({ tipoEntrega: data?.boost_tipo_entrega ?? "engajamento", postsPorDia: data?.boost_posts_por_dia ?? 1, soFeed: data?.boost_posicionamento === "feed" });
+  return NextResponse.json({ tipoEntrega: data?.boost_tipo_entrega ?? "engajamento", postsPorDia: data?.boost_posts_por_dia ?? 1, soFeed: data?.boost_posicionamento === "feed", todosOsPosts: data?.boost_todos_os_posts === true });
 }
 
 /** Liga/desliga o boost automático de uma conta e grava público + orçamento diário + duração — ver
@@ -49,6 +49,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       boost_posts_por_dia: postsPorDia,
       // Só muda quando a tela manda (o toggle rápido da lista de unidades não manda e não pode apagar).
       ...(typeof corpo?.soFeed === "boolean" ? { boost_posicionamento: corpo.soFeed ? "feed" : null } : {}),
+      ...(typeof corpo?.todosOsPosts === "boolean" ? { boost_todos_os_posts: corpo.todosOsPosts } : {}),
     })
     .eq("id", id);
 
