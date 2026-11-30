@@ -88,7 +88,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
   novaPaginaSe(70);
   cartao(M, y, W, 56);
   texto("CAMPANHAS CRIADAS", M + 14, y + 22, 8, COR.suave, true);
-  texto("criadas pelo SmartAds no período, em todas as unidades", M + 14, y + 38, 8, COR.fraco);
+  texto("criadas no período", M + 14, y + 38, 8, COR.fraco);
   texto(inteiro(dados.campanhasPorUnidade.reduce((soma, u) => soma + u.campanhas, 0)), M + W - 14, y + 34, 16, COR.texto, true, "right");
   y += 66;
   for (let i = 0; i < cards.length; i += 2) {
@@ -108,7 +108,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
   y += 8;
   novaPaginaSe(60);
   texto("CAMPANHAS CRIADAS POR UNIDADE", M, y + 10, 8.5, COR.acento, true);
-  texto("Criadas pelo SmartAds no período, incluindo as unidades sem nenhuma.", M, y + 24, 8, COR.fraco);
+  texto("Criadas no período, incluindo as unidades sem nenhuma.", M, y + 24, 8, COR.fraco);
   y += 36;
   dados.campanhasPorUnidade.forEach((u, i) => {
     novaPaginaSe(22);

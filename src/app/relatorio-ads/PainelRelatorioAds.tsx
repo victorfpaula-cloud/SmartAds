@@ -517,7 +517,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
         <div className="cartao-vidro col-span-2 flex items-center justify-between gap-4 px-5 py-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Campanhas criadas</p>
-            <p className="text-[11.5px] text-neutral-500">criadas pelo SmartAds no período, em todas as unidades</p>
+            <p className="text-[11.5px] text-neutral-500">criadas no período</p>
           </div>
           <p className="font-display text-xl font-bold tabular-nums text-neutral-200">
             {inteiro(dados.campanhasPorUnidade.reduce((soma, u) => soma + u.campanhas, 0))}
@@ -533,7 +533,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
       </div>
       <div className="cartao-vidro overflow-x-auto p-5">
         <h3 className="text-sm font-semibold text-neutral-200">Campanhas criadas por unidade</h3>
-        <p className="mt-1 text-xs text-neutral-500">Criadas pelo SmartAds no período, incluindo as unidades sem nenhuma.</p>
+        <p className="mt-1 text-xs text-neutral-500">Criadas no período, incluindo as unidades sem nenhuma.</p>
         <table className="mt-3 w-full min-w-[260px] text-left text-[13px]">
           <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
             <tr>
