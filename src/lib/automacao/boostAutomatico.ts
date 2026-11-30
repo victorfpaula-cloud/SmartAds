@@ -58,7 +58,7 @@ export async function avaliarBoostAutomatico(): Promise<{
   const { data: contasBrutas, error: erroContas } = await supabase
     .from("smartads_contas_meta")
     .select(
-      "id, instagram_business_id, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, smartads_clientes!inner(empresa_id, ativo, smartads_empresas(tipo))"
+      "id, instagram_business_id, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, boost_todos_os_posts, smartads_clientes!inner(empresa_id, ativo, smartads_empresas(tipo))"
     )
     .eq("ativo", true)
     .eq("boost_automatico_ativo", true)
@@ -164,8 +164,10 @@ export async function avaliarBoostAutomatico(): Promise<{
         const proprios = rede.get(conta.instagram_business_id) ?? (await listarPostsInstagram(conta.instagram_business_id));
         const outras = new Map([...rede].filter(([igId]) => igId !== conta.instagram_business_id));
         const limite = Date.now() - DIAS_ATRASO_OFICIAL * 86_400_000;
+        // Unidade com "todos os posts" ligado: turbina qualquer post próprio, sem checar se é da rede.
+        const todos = conta.boost_todos_os_posts === true;
         postsDeHoje = proprios
-          .filter((p) => new Date(p.timestamp).getTime() >= limite && ehPostOficial(p, outras))
+          .filter((p) => new Date(p.timestamp).getTime() >= limite && (todos || ehPostOficial(p, outras)))
           // Os de hoje primeiro (do mais antigo pro mais novo); os atrasados só depois, do mais recente
           // pro mais velho — um post de 3 dias atrás não toma a vez do post de hoje.
           .sort((a, b) => {
