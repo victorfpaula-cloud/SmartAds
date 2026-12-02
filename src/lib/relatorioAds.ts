@@ -289,6 +289,12 @@ export async function gerarRelatorioAds(
     .single();
   if (error || !conta) throw new Error("Conta não encontrada.");
 
+  // Na conta da Principal ficam também as campanhas de formulário da Expansão: não entram em nenhum relatório dela.
+  const nomesDaConta = `${(conta as any).smartads_clientes?.nome ?? ""} ${conta.nome_exibicao ?? ""} ${conta.meta_ad_account_nome ?? ""}`;
+  if (!opcoes.ignorarCampanha && /\bprincipal\b/i.test(nomesDaConta)) {
+    opcoes = { ...opcoes, ignorarCampanha: (n) => /expans[aã]o|\(form\)/i.test(n) };
+  }
+
   const hojeReal = diaEmSaoPaulo(new Date().toISOString());
   const deslocado = (opcoes.terminaDiasAtras ?? 0) > 0;
   const hoje = adicionarDias(hojeReal, -(opcoes.terminaDiasAtras ?? 0)); // último dia do período
@@ -335,6 +341,7 @@ export async function gerarRelatorioAds(
     const campanhas: CampanhaRelatorioAds[] =
       porCampanha.status === "fulfilled"
         ? porCampanha.value
+            .filter((l) => !opcoes.ignorarCampanha?.(l.campaign_name ?? ""))
             .map((l) => ({
               nome: l.campaign_name ?? "(sem nome)",
               thumbnailUrl: (criativos.status === "fulfilled" && l.campaign_id ? criativos.value.get(l.campaign_id)?.thumbnailUrl : null) ?? null,
