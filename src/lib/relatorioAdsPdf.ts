@@ -157,14 +157,16 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
 
   const kpis = montarKpis(dados);
 
-  if (dados.organico && dados.organico.length > 0) {
+  // "Visualizações" sai do PDF (pedido do dono: o número não era claro).
+  const organicoPdf = (dados.organico ?? []).filter((i) => i.chave !== "visualizacoes");
+  if (organicoPdf.length > 0) {
     titulo("Orgânico x tráfego");
     const porLinha = 4;
     const gap = 10;
     const w = (W - gap * (porLinha - 1)) / porLinha;
-    for (let ini = 0; ini < dados.organico.length; ini += porLinha) {
+    for (let ini = 0; ini < organicoPdf.length; ini += porLinha) {
       garantir(100);
-      dados.organico.slice(ini, ini + porLinha).forEach((i, n) => {
+      organicoPdf.slice(ini, ini + porLinha).forEach((i, n) => {
         const x = M + n * (w + gap);
         cartao(x, y, w, 90);
         texto(i.rotulo, x + 12, y + 18, 8.5, COR.suave);
