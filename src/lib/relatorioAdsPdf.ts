@@ -31,7 +31,8 @@ export interface CartaoKpi {
 
 export function montarKpis(dados: DadosRelatorioAds): { destaque: CartaoKpi[]; engajamento: CartaoKpi[]; custos: CartaoKpi[] } {
   const t: TotaisAds = dados.totais;
-  const perfil = t.visitasPerfilAnuncios ?? dados.instagram?.visitasPerfil ?? null;
+  // Só o que os anúncios trouxeram (o total da conta aparece na seção do Instagram).
+  const perfil = t.visitasPerfilAnuncios ?? null;
   return {
     destaque: [
       { rotulo: "Alcance", valor: inteiro(t.alcance) },
@@ -294,6 +295,10 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
       texto(inteiro(c.cliquesNoLink), colunas[3].x, y + base, 8.5, COR.texto, false, "right");
       texto(reais(c.gasto), colunas[4].x, y + base, 8.5, COR.texto, false, "right");
       y += alturaLinha;
+    }
+    if (dados.campanhas.length > listadas.length) {
+      texto(`Mostrando as ${listadas.length} campanhas com maior alcance de ${dados.campanhas.length}; os totais acima incluem todas.`, M, y + 8, 7.5, COR.fraco);
+      y += 14;
     }
     y += 8;
   }

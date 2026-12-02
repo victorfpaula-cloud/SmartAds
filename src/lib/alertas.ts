@@ -136,7 +136,7 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
         categoria: "investimento",
         unidade: u,
         titulo: "Ainda não investiu neste mês",
-        detalhe: "Nenhuma recarga nem gasto em anúncios neste mês até agora.",
+        detalhe: "Nenhuma recarga nem gasto na conta de anúncios desta unidade neste mês. Campanhas rodadas pela conta da franqueadora (ex.: Expansão) não entram aqui.",
         href: "/financeiro/investimentos",
       }, c);
     }
