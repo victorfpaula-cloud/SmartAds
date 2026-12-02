@@ -318,6 +318,22 @@ export interface PostInstagramEngajamento {
   timestamp: string;
   like_count?: number;
   comments_count?: number;
+  permalink?: string;
+  media_type?: string;
+}
+
+/** Alcance e visualizações de UM post (a Meta calcula por post; pode falhar em posts antigos ou stories). */
+export async function obterInsightsDoPost(mediaId: string): Promise<{ alcance: number | null; visualizacoes: number | null }> {
+  const dados = await chamar<{ data: Array<{ name: string; values?: Array<{ value?: number }>; total_value?: { value?: number } }> }>(
+    `${mediaId}/insights`,
+    { query: { metric: "reach,views" } }
+  );
+  const ler = (nome: string) => {
+    const l = dados.data.find((x) => x.name === nome);
+    const v = l?.total_value?.value ?? l?.values?.[0]?.value;
+    return typeof v === "number" ? v : null;
+  };
+  return { alcance: ler("reach"), visualizacoes: ler("views") };
 }
 
 /** Posts do feed publicados a partir de `desdeUnix` com curtidas e comentários — campos que vêm
@@ -332,7 +348,7 @@ export async function listarPostsInstagramDesde(
   for (let pagina = 0; pagina < maxPaginas; pagina++) {
     const dados = await chamar<{ data: PostInstagramEngajamento[]; paging?: { cursors?: { after?: string }; next?: string } }>(
       `${instagramBusinessId}/media`,
-      { query: { fields: "id,timestamp,like_count,comments_count", limit: 100, since: desdeUnix, after: depois } }
+      { query: { fields: "id,timestamp,like_count,comments_count,permalink,media_type", limit: 100, since: desdeUnix, after: depois } }
     );
     posts.push(...dados.data);
     depois = dados.paging?.next ? dados.paging.cursors?.after : undefined;
