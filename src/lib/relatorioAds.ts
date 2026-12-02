@@ -303,6 +303,10 @@ export async function gerarRelatorioAds(
     .eq("id", contaId)
     .single();
   if (error || !conta) throw new Error("Conta não encontrada.");
+  const nomeCliente = (conta as any).smartads_clientes?.nome;
+  if (/bebedouro/i.test(Array.isArray(nomeCliente) ? nomeCliente[0] : nomeCliente ?? "")) {
+    throw new Error("Os números de Bebedouro estão fora dos relatórios por enquanto.");
+  }
 
   // Na conta da Principal ficam também as campanhas de formulário da Expansão: não entram em nenhum relatório dela.
   const nomesDaConta = `${(conta as any).smartads_clientes?.nome ?? ""} ${conta.nome_exibicao ?? ""} ${conta.meta_ad_account_nome ?? ""}`;
