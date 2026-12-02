@@ -260,9 +260,8 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
     titulo("Campanhas");
     const colunas = [
       { r: "Campanha", x: M + 12, a: "left" as const },
-      { r: "Alcance", x: M + W * 0.52, a: "right" as const },
-      { r: "Engaj.", x: M + W * 0.64, a: "right" as const },
-      { r: "Cliques", x: M + W * 0.76, a: "right" as const },
+      { r: "Alcance", x: M + W * 0.6, a: "right" as const },
+      { r: "Engaj.", x: M + W * 0.78, a: "right" as const },
       { r: "Investido", x: M + W - 12, a: "right" as const },
     ];
     const cabecalho = () => {
@@ -307,8 +306,7 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
       }
       texto(inteiro(c.alcance), colunas[1].x, y + base, 8.5, COR.texto, false, "right");
       texto(inteiro(c.engajamentos), colunas[2].x, y + base, 8.5, COR.texto, false, "right");
-      texto(inteiro(c.cliquesNoLink), colunas[3].x, y + base, 8.5, COR.texto, false, "right");
-      texto(reais(c.gasto), colunas[4].x, y + base, 8.5, COR.texto, false, "right");
+      texto(reais(c.gasto), colunas[3].x, y + base, 8.5, COR.texto, false, "right");
       y += alturaLinha;
     }
     if (dados.campanhas.length > listadas.length) {
