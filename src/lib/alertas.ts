@@ -1,3 +1,4 @@
+import { ehUnidadeFora } from "@/lib/saudeRede";
 import { ROTINAS } from "@/lib/cronRegistro";
 import { lerCiclosEmCache } from "@/lib/cicloSaldo";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -49,7 +50,7 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
   const diaDoMes = Number(hoje.slice(8, 10));
   const alertas: Alerta[] = [];
 
-  const contas = unicasPorContaDeAnuncio(await coletarFinanceiro(empresaId));
+  const contas = unicasPorContaDeAnuncio(await coletarFinanceiro(empresaId)).filter((c) => !ehUnidadeFora(c.clienteNome));
   const porId = new Map(contas.map((c) => [c.contaId, c]));
   const add = (a: Omit<Alerta, "id">, c: ContaFinanceiro) =>
     alertas.push({ ...a, id: `${a.categoria}:${c.contaId}:${a.titulo}`, unidade: a.unidade || c.clienteNome });

@@ -3,6 +3,7 @@ import { obterInsightsConta } from "@/lib/meta/api";
 import { enviarEmail } from "./resend";
 import { alertasEmHtml } from "@/lib/alertas";
 import { alertasDeTodasAsEmpresas } from "./alertasDiarios";
+import { ehUnidadeFora } from "@/lib/saudeRede";
 import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
 
 const numeroBR = (n: number, casas = 2) => n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -72,6 +73,7 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
   // Principal e Expansão usam a MESMA conta de anúncio: uma seção só (antes saíam duas iguais, dobrando o gasto).
   const contasVistas = new Set<string>();
   for (const cliente of clientes) {
+    if (ehUnidadeFora(cliente.nome)) continue;
     for (const conta of (cliente as any).smartads_contas_meta as any[]) {
       if (!conta.ativo) continue;
       if (contasVistas.has(conta.meta_ad_account_id)) continue;

@@ -20,6 +20,9 @@ export interface ContaDaRede {
 }
 
 /** Contas ativas da franquia (uma linha por conta de anúncio). */
+/** Unidades tiradas de todos os relatórios da rede (a pedido do dono, enquanto os números não são confirmados). */
+export const ehUnidadeFora = (nome: string | null | undefined) => /bebedouro/i.test(nome ?? "");
+
 export async function listarContasDaRede(empresaId: string): Promise<ContaDaRede[]> {
   const { data } = await criarClienteAdmin()
     .from("smartads_clientes")
@@ -27,7 +30,7 @@ export async function listarContasDaRede(empresaId: string): Promise<ContaDaRede
     .eq("empresa_id", empresaId)
     .eq("ativo", true)
     .order("nome");
-  return (data ?? []).flatMap((c: any) =>
+  return (data ?? []).filter((c: any) => !ehUnidadeFora(c.nome)).flatMap((c: any) =>
     (c.smartads_contas_meta ?? [])
       .filter((conta: any) => conta.ativo !== false)
       .map((conta: any) => ({
