@@ -3,6 +3,9 @@ import { obterInsightsConta } from "@/lib/meta/api";
 import { enviarEmail } from "./resend";
 import { alertasEmHtml } from "@/lib/alertas";
 import { alertasDeTodasAsEmpresas } from "./alertasDiarios";
+import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
+
+const numeroBR = (n: number, casas = 2) => n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
 function linkAprovacao(token: string, acao: "aprovar" | "rejeitar") {
   const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
@@ -66,9 +69,13 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
 
   const secoes: string[] = [];
 
+  // Principal e Expansão usam a MESMA conta de anúncio: uma seção só (antes saíam duas iguais, dobrando o gasto).
+  const contasVistas = new Set<string>();
   for (const cliente of clientes) {
     for (const conta of (cliente as any).smartads_contas_meta as any[]) {
       if (!conta.ativo) continue;
+      if (contasVistas.has(conta.meta_ad_account_id)) continue;
+      contasVistas.add(conta.meta_ad_account_id);
 
       const [insightsConta, insightsCampanhas] = await Promise.all([
         obterInsightsConta(conta.meta_ad_account_id, { nivel: "account", datePreset: "last_7d", porDia: false }).catch(
@@ -78,8 +85,19 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
           () => []
         ),
       ]);
-      const total = insightsConta[0];
-      const campanhasAtivas = insightsCampanhas.filter((c) => Number(c.spend ?? 0) > 0);
+      const todasComGasto = insightsCampanhas.filter((c) => Number(c.spend ?? 0) > 0);
+      // Campanhas de formulário da Expansão ficam na conta da Principal, mas não são dela: aparecem à parte.
+      const centrais = /principal|expans[aã]o|oficial/i.test(`${cliente.nome} ${conta.nome_exibicao ?? ""} ${conta.meta_ad_account_nome ?? ""}`);
+      const campanhasExpansao = centrais ? todasComGasto.filter((c) => ehCampanhaDeExpansao(c.campaign_name ?? "")) : [];
+      const campanhasAtivas = centrais ? todasComGasto.filter((c) => !ehCampanhaDeExpansao(c.campaign_name ?? "")) : todasComGasto;
+      const soma = (l: any[], k: string) => l.reduce((t, c) => t + Number(c[k] ?? 0), 0);
+      const total = centrais
+        ? {
+            spend: soma(campanhasAtivas, "spend"),
+            clicks: soma(campanhasAtivas, "clicks"),
+            ctr: soma(campanhasAtivas, "impressions") > 0 ? (soma(campanhasAtivas, "clicks") / soma(campanhasAtivas, "impressions")) * 100 : 0,
+          }
+        : insightsConta[0];
 
       const { data: diagnostico } = await supabase
         .from("smartads_diagnosticos")
@@ -116,9 +134,14 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
             </tr>
             <tr>
               <td style="padding:4px 8px 4px 0;color:#666">CTR</td>
-              <td style="padding:4px 0;font-weight:600">${Number(total?.ctr ?? 0).toFixed(2)}%</td>
+              <td style="padding:4px 0;font-weight:600">${numeroBR(Number(total?.ctr ?? 0))}%</td>
             </tr>
           </table>
+          ${
+            campanhasExpansao.length > 0
+              ? `<p style="font-size:12px;color:#666;margin:0 0 12px">Expansão (formulários, fora do total acima): ${formatarReais(soma(campanhasExpansao, "spend"))} em ${campanhasExpansao.length} campanha${campanhasExpansao.length !== 1 ? "s" : ""}.</p>`
+              : ""
+          }
           ${
             campanhasAtivas.length > 0
               ? `<p style="font-size:12px;color:#666;margin:0 0 4px"><strong>Campanhas ativas essa semana:</strong></p>

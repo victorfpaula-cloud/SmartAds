@@ -220,7 +220,8 @@ function montarOrganico(
   ];
   return definicoes.map(([metrica, chave, rotulo, trafegoLido, dosPosts]) => {
     const daConta = ig[metrica];
-    const total = daConta !== undefined ? daConta : dosPosts;
+    // A Meta às vezes devolve valor negativo (ex.: salvamento desfeito no período): não existe -1 salvamento.
+    const total = daConta !== undefined ? Math.max(daConta, 0) : dosPosts;
     const origem: ItemOrganico["origem"] = daConta !== undefined ? "conta" : dosPosts !== null ? "posts" : null;
     // O Instagram informa o total (orgânico + anúncios) e os anúncios informam a parte deles; o
     // orgânico é a diferença. Se os anúncios disserem ter entregue mais do que o total lido, limita ao

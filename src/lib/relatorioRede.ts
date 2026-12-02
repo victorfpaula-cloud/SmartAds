@@ -5,6 +5,7 @@ import { ganhoSeguidoresEntre } from "@/lib/seguidoresHistorico";
 import { mesDoRelatorio, type MesRelatorio } from "@/lib/relatorioMensal";
 import { enviarEmail } from "@/lib/email/resend";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
 
 /** Relatório mensal da REDE (pra franqueadora): um PDF só, comparando todas as unidades.
  *
@@ -65,7 +66,11 @@ export async function avancarRelatorioRede(
       // Só começa uma unidade nova se ainda houver folga de tempo pra ela terminar.
       if (!c || Date.now() - inicio > limiteMs - 15_000) return;
       try {
-        const d = await gerarRelatorioAds(c.contaId, mes.dias, true, { terminaDiasAtras });
+        // A conta da Principal também guarda as campanhas de formulário da Expansão: não são da rede, ficam fora.
+        const d = await gerarRelatorioAds(c.contaId, mes.dias, true, {
+          terminaDiasAtras,
+          ignorarCampanha: /\bprincipal\b/i.test(c.unidade) ? ehCampanhaDeExpansao : undefined,
+        });
         await db
           .from("smartads_relatorio_rede_cache")
           .upsert({ empresa_id: empresaId, mes: mes.mes, conta_id: c.contaId, dados: enxugar(d), erro: null, calculado_em: new Date().toISOString() });
