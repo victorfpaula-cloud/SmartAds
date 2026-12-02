@@ -4,6 +4,7 @@ import {
   obterInsightsInstagramRelatorio,
   obterResumoContaInstagram,
   listarPostsInstagramDesde,
+  obterInsightsDoPost,
   obterCriativosPorCampanha,
   type InsightsInstagramRelatorio,
   type LinhaInsightRelatorio,
@@ -70,6 +71,16 @@ export interface ItemOrganico {
   organico: number | null;
 }
 
+export interface PostDestaque {
+  data: string;
+  tipo: string;
+  link: string | null;
+  alcance: number | null;
+  visualizacoes: number | null;
+  curtidas: number;
+  comentarios: number;
+}
+
 export interface DadosRelatorioAds {
   geradoEm: string;
   periodo: { dias: number; desde: string; ate: string };
@@ -100,6 +111,8 @@ export interface DadosRelatorioAds {
   organico: ItemOrganico[] | null;
   serieDiaria: DiaRelatorioAds[];
   campanhas: CampanhaRelatorioAds[];
+  /** Posts do período com mais alcance (só no relatório individual) — mostra de onde veio o alcance do Instagram. */
+  postsDestaque?: PostDestaque[];
   /** Avisos honestos sobre o que não deu pra buscar (ex.: Instagram sem insights). */
   avisos: string[];
 }
@@ -273,6 +286,8 @@ export async function gerarRelatorioAds(
   /** Termina o período N dias atrás (ex.: 1 = até ontem; dias=7 + 7 = a semana anterior). */
   opcoes: {
     terminaDiasAtras?: number;
+    /** Busca o alcance de cada post (até 25) pra listar os de maior alcance — só o relatório individual usa. */
+    comPostsDestaque?: boolean;
     /** Campanhas que devem ficar de fora dos números de anúncios (ex.: formulários da expansão na conta
      * da Principal). Com isso, os totais vêm do detalhe por campanha, sem a série diária nem a divisão
      * por plataforma (a Meta não as separa por campanha). */
@@ -481,6 +496,34 @@ export async function gerarRelatorioAds(
     }
 
     const cliente = (conta as any).smartads_clientes;
+    let postsDestaque: PostDestaque[] | undefined;
+    if (opcoes.comPostsDestaque && posts && posts.length > 0) {
+      const lista = [...posts].slice(0, 25);
+      const lidos = await Promise.all(
+        lista.map(async (p: any) => {
+          const ins = await obterInsightsDoPost(p.id).catch(() => ({ alcance: null, visualizacoes: null }));
+          return {
+            data: diaEmSaoPaulo(p.timestamp),
+            tipo: p.media_type === "VIDEO" ? "Reel/vídeo" : p.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : "Foto",
+            link: (p.permalink as string | undefined) ?? null,
+            alcance: ins.alcance,
+            visualizacoes: ins.visualizacoes,
+            curtidas: p.like_count ?? 0,
+            comentarios: p.comments_count ?? 0,
+          } as PostDestaque;
+        })
+      );
+      postsDestaque = lidos.filter((x) => x.alcance !== null).sort((a, b) => (b.alcance ?? 0) - (a.alcance ?? 0)).slice(0, 5);
+      const seg = instagram?.seguidores;
+      if (instagram?.alcance && seg && instagram.alcance > seg * 8 && postsDestaque[0]) {
+        const topo = postsDestaque[0];
+        avisos.push(
+          `O alcance do Instagram (${instagram.alcance.toLocaleString("pt-BR")}) é bem maior que o número de seguidores (${seg.toLocaleString("pt-BR")}). Isso costuma acontecer quando um post viraliza e chega a gente que não segue o perfil` +
+            (topo.alcance && topo.alcance > instagram.alcance * 0.3 ? `: o post de ${topo.data.split("-").reverse().join("/")} sozinho alcançou ${topo.alcance.toLocaleString("pt-BR")}.` : ". Confira na lista de posts de maior alcance abaixo.")
+        );
+      }
+    }
+
     return {
       geradoEm: new Date().toISOString(),
       periodo: { dias, desde, ate: hoje },
@@ -499,6 +542,7 @@ export async function gerarRelatorioAds(
       instagram,
       serieDiaria,
       campanhas,
+      postsDestaque,
       avisos,
     };
   });

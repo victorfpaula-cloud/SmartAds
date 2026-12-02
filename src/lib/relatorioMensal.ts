@@ -73,7 +73,7 @@ export async function gerarRelatoriosDoMes(clienteId: string, mes: MesRelatorio)
   const terminaDiasAtras = Math.round((new Date(`${hoje}T00:00:00Z`).getTime() - new Date(`${mes.ate}T00:00:00Z`).getTime()) / 86_400_000);
   const relatorios: DadosRelatorioAds[] = [];
   for (const c of contas) {
-    relatorios.push(await gerarRelatorioAds(c.id, mes.dias, true, { terminaDiasAtras }));
+    relatorios.push(await gerarRelatorioAds(c.id, mes.dias, true, { terminaDiasAtras, comPostsDestaque: true }));
   }
   // Eventos registrados na unidade no período saem no PDF de cada conta.
   const eventos = await listarEventosDasContas(contas.map((c) => c.id as string), mes.desde, mes.ate);

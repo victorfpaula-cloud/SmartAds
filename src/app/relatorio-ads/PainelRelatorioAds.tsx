@@ -269,6 +269,28 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
       )}
 
       {dados.organico && dados.organico.length > 0 && <BlocoOrganico itens={dados.organico} />}
+      {dados.postsDestaque && dados.postsDestaque.length > 0 && (
+        <section className="mt-6">
+          <h3 className="mb-2 text-sm font-semibold">Posts que mais alcançaram no período</h3>
+          <div className="space-y-2">
+            {dados.postsDestaque.map((p, i) => (
+              <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm">
+                <span className="font-medium">
+                  {p.data.split("-").reverse().slice(0, 2).join("/")} · {p.tipo}
+                </span>
+                <span className="tabular-nums text-accent">Alcance {p.alcance === null ? "—" : inteiro(p.alcance)}</span>
+                <span className="tabular-nums text-white/60">Views {p.visualizacoes === null ? "—" : inteiro(p.visualizacoes)}</span>
+                <span className="tabular-nums text-white/60">{inteiro(p.curtidas)} curtidas · {inteiro(p.comentarios)} coment.</span>
+                {p.link && (
+                  <a href={p.link} target="_blank" rel="noreferrer" className="text-accent underline">
+                    Abrir post
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Bloco titulo="Resultado do tráfego" kpis={kpis.destaque} />
       <Bloco titulo="Engajamento" kpis={kpis.engajamento} />

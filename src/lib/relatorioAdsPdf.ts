@@ -214,6 +214,21 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
     ]);
   }
 
+  if (dados.postsDestaque && dados.postsDestaque.length > 0) {
+    titulo("Posts que mais alcançaram no período");
+    dados.postsDestaque.forEach((p) => {
+      garantir(34);
+      cartao(M, y, W, 28);
+      const [a, m, d] = p.data.split("-");
+      texto(`${d}/${m} · ${p.tipo}`, M + 12, y + 18, 8.5, COR.texto, true);
+      texto(`Alcance ${p.alcance === null ? "—" : inteiro(p.alcance)}`, M + W * 0.34, y + 18, 8.5, COR.acento, true);
+      texto(`Views ${p.visualizacoes === null ? "—" : inteiro(p.visualizacoes)}`, M + W * 0.54, y + 18, 8.5, COR.texto);
+      texto(`${inteiro(p.curtidas)} curtidas · ${inteiro(p.comentarios)} coment.`, M + W - 12, y + 18, 8, COR.suave, false, "right");
+      y += 34;
+    });
+    y += 6;
+  }
+
   // Evolução diária — barras de alcance
   if (dados.serieDiaria.length > 1) {
     const h = 110;
