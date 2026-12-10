@@ -1015,13 +1015,14 @@ export async function criarCriativoDoPostInstagramComLink(
  * que o criativo com link. */
 export async function criarCriativoDoPostInstagramWhatsapp(
   adAccountId: string,
-  params: { instagramMediaId: string; instagramUserId: string; name: string; numeroWhatsapp: string }
+  params: { instagramMediaId: string; instagramUserId: string; pageId: string; name: string }
 ): Promise<{ id: string }> {
-  // A Meta exige o campo de link mesmo no botão de WhatsApp: vai o wa.me limpo (só dígitos) da unidade.
-  const cta = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP", link: `https://wa.me/${params.numeroWhatsapp}` } };
+  // Botão de WhatsApp: a Meta NÃO aceita o parâmetro "link" nesse botão (erro #100 visto em produção
+  // 10/12/2026). Só app_destination. Duas formas do criativo; a primeira que a Meta aceitar vale.
+  const cta = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } };
   const variantes: Array<Record<string, unknown>> = [
     { source_instagram_media_id: params.instagramMediaId, instagram_user_id: params.instagramUserId, call_to_action: cta },
-    { source_instagram_media_id: params.instagramMediaId, instagram_actor_id: params.instagramUserId, call_to_action: cta },
+    { source_instagram_media_id: params.instagramMediaId, instagram_user_id: params.instagramUserId, object_id: params.pageId, call_to_action: cta },
   ];
   const erros: string[] = [];
   for (const variante of variantes) {
