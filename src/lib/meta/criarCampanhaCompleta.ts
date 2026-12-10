@@ -153,6 +153,17 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
 
   const adAccountId = conta.meta_ad_account_id as string;
 
+  // Mensagens no WhatsApp: o botão precisa do número da unidade — checa antes de criar qualquer coisa na Meta.
+  const numeroWhatsapp = modelo.destinationType === "WHATSAPP" ? String((conta as any).link_whatsapp ?? "").replace(/\D/g, "") : "";
+  if (modelo.destinationType === "WHATSAPP" && numeroWhatsapp.length < 10) {
+    return {
+      ok: false,
+      erro: "Cadastre o WhatsApp da unidade (link wa.me com o número) antes de criar campanha de mensagens.",
+      status: 400,
+      etapaAlcancada: { anuncioIds: [] },
+    };
+  }
+
   // Teto de gasto do mês da unidade: bloqueia criar campanha que faria a projeção passar dele.
   if ((conta.teto_mensal_centavos as number | null) && !corpo.ignorarTeto) {
     try {
@@ -237,6 +248,7 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
         instagramMediaId: postExistente.id,
         instagramUserId: conta.instagram_business_id,
         name: `${corpo.nomeCampanha} - criativo`,
+        numeroWhatsapp,
       });
       criativoInstagramId = criativoWhats.id;
       passosConcluidos.push("criativo do post do Instagram com WhatsApp criado");
