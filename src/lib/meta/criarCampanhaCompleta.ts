@@ -97,10 +97,7 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       etapaAlcancada: { anuncioIds: [] },
     };
   }
-  if (modelo.soPostExistente && (!corpo.criativo.usarPostExistente || !corpo.criativo.postSelecionadoId)) {
-    return { ok: false, erro: "Esse modelo de campanha só aceita uma publicação que já existe no Instagram.", status: 400, etapaAlcancada: { anuncioIds: [] } };
-  }
-  if (modelo.soPostExistente && corpo.tambemNoFacebook) {
+  if (modelo.destinationType === "WHATSAPP" && corpo.tambemNoFacebook) {
     return { ok: false, erro: "Mensagens no WhatsApp rodam só no Instagram — desmarque \"Também publicar no Facebook\".", status: 400, etapaAlcancada: { anuncioIds: [] } };
   }
   if (modelo.exigeLink && !corpo.criativo.link?.trim()) {
@@ -152,6 +149,17 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
   }
 
   const adAccountId = conta.meta_ad_account_id as string;
+
+  // Mensagens no WhatsApp com arte nova: o anúncio precisa do wa.me da unidade (Meta exige um link no criativo).
+  const numeroWhatsapp = modelo.destinationType === "WHATSAPP" ? String((conta as any).link_whatsapp ?? "").replace(/\D/g, "") : "";
+  if (modelo.destinationType === "WHATSAPP" && !corpo.criativo.usarPostExistente && numeroWhatsapp.length < 10) {
+    return {
+      ok: false,
+      erro: "Cadastre o WhatsApp da unidade (link wa.me com o número) antes de criar campanha de mensagens.",
+      status: 400,
+      etapaAlcancada: { anuncioIds: [] },
+    };
+  }
 
 
   // Teto de gasto do mês da unidade: bloqueia criar campanha que faria a projeção passar dele.
@@ -365,8 +373,8 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
           imageHash,
           mensagem: corpo.criativo.mensagem,
           titulo: corpo.criativo.titulo,
-          link: corpo.criativo.link,
-          callToAction: corpo.criativo.callToAction,
+          link: modelo.destinationType === "WHATSAPP" ? `https://wa.me/${numeroWhatsapp}` : corpo.criativo.link,
+          callToAction: modelo.destinationType === "WHATSAPP" ? "WHATSAPP_MESSAGE" : corpo.criativo.callToAction,
           leadGenFormId: corpo.criativo.leadGenFormId,
         });
         const anuncio = await criarAnuncio(adAccountId, {

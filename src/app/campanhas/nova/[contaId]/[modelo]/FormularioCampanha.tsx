@@ -96,7 +96,9 @@ export default function FormularioCampanha({
 
   // Passo 3 — criativo
   const criativoOficial = valoresIniciais?.criativoOficial;
-  const [usarPostExistente, setUsarPostExistente] = useState(!criativoOficial && modelo.permiteUsarPostExistente);
+  const [usarPostExistente, setUsarPostExistente] = useState(
+    !criativoOficial && modelo.permiteUsarPostExistente && modelo.destinationType !== "WHATSAPP"
+  );
   // Campanhas de link (delivery) também aceitam um post/Reel que já existe, com o botão levando ao link.
   const [posts, setPosts] = useState<PostInstagram[]>([]);
   const [carregandoPosts, setCarregandoPosts] = useState(false);
@@ -590,7 +592,6 @@ export default function FormularioCampanha({
                 >
                   {modelo.exigeLink ? "Usar post/Reel que já existe" : "Usar publicação existente"}
                 </button>
-                {!modelo.soPostExistente && (
                 <button
                   type="button"
                   onClick={() => setUsarPostExistente(false)}
@@ -598,7 +599,6 @@ export default function FormularioCampanha({
                 >
                   {modelo.exigeLink ? "Subir arte nova" : "Criar novo"}
                 </button>
-                )}
               </div>
             )}
 
