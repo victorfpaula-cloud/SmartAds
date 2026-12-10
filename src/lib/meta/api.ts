@@ -1066,7 +1066,10 @@ export async function criarCriativoNovo(
   if (params.imageHash) linkData.image_hash = params.imageHash;
   if (params.titulo) linkData.name = params.titulo;
   if (params.descricao) linkData.description = params.descricao;
-  if (params.callToAction || params.leadGenFormId) {
+  if (params.callToAction === "WHATSAPP_MESSAGE") {
+    // Botão de WhatsApp: a Meta recusa o parâmetro "link" dentro do value; o link vai em link_data.link.
+    linkData.call_to_action = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } };
+  } else if (params.callToAction || params.leadGenFormId) {
     linkData.call_to_action = {
       type: params.callToAction ?? "SIGN_UP",
       value: {

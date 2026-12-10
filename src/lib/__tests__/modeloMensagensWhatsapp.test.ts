@@ -11,8 +11,7 @@ describe("Mensagens no WhatsApp (Click-to-WhatsApp)", () => {
     expect(m.exigeFormulario).toBe(false);
   });
 
-  it("só aceita publicação que já existe (o botão precisa ser o de WhatsApp)", () => {
-    expect(m.soPostExistente).toBe(true);
+  it("aceita arte nova (dark post) e publicação existente", () => {
     expect(m.permiteUsarPostExistente).toBe(true);
   });
 });

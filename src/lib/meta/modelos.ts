@@ -20,8 +20,6 @@ export interface ModeloCampanha {
   permiteUsarPostExistente: boolean;
   exigeFormulario: boolean;
   exigeLink: boolean;
-  /** Só aceita publicação existente (ex.: mensagens no WhatsApp — o botão precisa ser o de WhatsApp). */
-  soPostExistente?: boolean;
 }
 
 export const MODELOS_CAMPANHA: Record<TipoModeloCampanha, ModeloCampanha> = {
@@ -87,7 +85,6 @@ export const MODELOS_CAMPANHA: Record<TipoModeloCampanha, ModeloCampanha> = {
     billingEvent: "IMPRESSIONS",
     destinationType: "WHATSAPP",
     permiteUsarPostExistente: true,
-    soPostExistente: true,
     exigeFormulario: false,
     exigeLink: false,
   },
