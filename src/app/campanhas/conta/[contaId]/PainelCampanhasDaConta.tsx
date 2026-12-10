@@ -47,6 +47,7 @@ const NOME_MODELO: Record<string, string> = {
   formulario: "Formulário",
   visita_perfil: "Visita ao perfil",
   cliques_link: "Cliques no link",
+  mensagens_whatsapp: "Mensagens no WhatsApp",
 };
 
 /** Rótulo + cor de cada effective_status que a Meta devolve — bem mais que só ativa/pausada: uma

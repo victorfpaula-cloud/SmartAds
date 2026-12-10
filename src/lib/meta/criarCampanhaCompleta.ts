@@ -11,6 +11,7 @@ import {
   encontrarPostDaPaginaCorrespondente,
   criarCriativoDoPostDoInstagram,
   criarCriativoDoPostInstagramComLink,
+  criarCriativoDoPostInstagramWhatsapp,
   criarCriativoDoPostDaPagina,
   criarCriativoNovo,
   criarAnuncio,
@@ -95,6 +96,12 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       status: 400,
       etapaAlcancada: { anuncioIds: [] },
     };
+  }
+  if (modelo.soPostExistente && (!corpo.criativo.usarPostExistente || !corpo.criativo.postSelecionadoId)) {
+    return { ok: false, erro: "Esse modelo de campanha só aceita uma publicação que já existe no Instagram.", status: 400, etapaAlcancada: { anuncioIds: [] } };
+  }
+  if (modelo.soPostExistente && corpo.tambemNoFacebook) {
+    return { ok: false, erro: "Mensagens no WhatsApp rodam só no Instagram — desmarque \"Também publicar no Facebook\".", status: 400, etapaAlcancada: { anuncioIds: [] } };
   }
   if (modelo.exigeLink && !corpo.criativo.link?.trim()) {
     return { ok: false, erro: "Informe a URL de destino.", status: 400, etapaAlcancada: { anuncioIds: [] } };
@@ -224,7 +231,22 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
     });
     adsetId = adset.id;
 
-    if (postExistente && modelo.exigeLink) {
+    if (postExistente && modelo.destinationType === "WHATSAPP") {
+      // Mensagens no WhatsApp: criativo do próprio post do Instagram com botão de WhatsApp (sem link).
+      const criativoWhats = await criarCriativoDoPostInstagramWhatsapp(adAccountId, {
+        instagramMediaId: postExistente.id,
+        instagramUserId: conta.instagram_business_id,
+        name: `${corpo.nomeCampanha} - criativo`,
+      });
+      criativoInstagramId = criativoWhats.id;
+      passosConcluidos.push("criativo do post do Instagram com WhatsApp criado");
+      const anuncioWhats = await criarAnuncio(adAccountId, {
+        name: `${corpo.nomeCampanha} - anúncio`,
+        adsetId: adset.id,
+        creativeId: criativoWhats.id,
+      });
+      anuncioIds.push(anuncioWhats.id);
+    } else if (postExistente && modelo.exigeLink) {
       // Campanha de link (delivery) com post/Reel que já existe: criativo do próprio post do Instagram
       // + botão com o link. Só Instagram (Stories) — sem a volta pelo post da Página.
       if (corpo.tambemNoFacebook) {

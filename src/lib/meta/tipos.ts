@@ -52,7 +52,8 @@ export type TipoModeloCampanha =
   | "alcance"
   | "formulario"
   | "visita_perfil"
-  | "cliques_link";
+  | "cliques_link"
+  | "mensagens_whatsapp";
 
 export type TipoOrcamento = "diario" | "vitalicio";
 
