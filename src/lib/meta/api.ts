@@ -1010,6 +1010,32 @@ export async function criarCriativoDoPostInstagramComLink(
   throw new Error(`A Meta recusou usar esse post com botão e link (${erros.join(" | ")}). Tente subir a arte nova.`);
 }
 
+/** Criativo a partir de um post/Reel do Instagram que já existe, com botão de WhatsApp (campanha de
+ * mensagens: abre a conversa no WhatsApp da Página, sem link). Mesmas variações de usuário do Instagram
+ * que o criativo com link. */
+export async function criarCriativoDoPostInstagramWhatsapp(
+  adAccountId: string,
+  params: { instagramMediaId: string; instagramUserId: string; name: string }
+): Promise<{ id: string }> {
+  const cta = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } };
+  const variantes: Array<Record<string, unknown>> = [
+    { source_instagram_media_id: params.instagramMediaId, instagram_user_id: params.instagramUserId, call_to_action: cta },
+    { source_instagram_media_id: params.instagramMediaId, instagram_actor_id: params.instagramUserId, call_to_action: cta },
+  ];
+  const erros: string[] = [];
+  for (const variante of variantes) {
+    try {
+      return await chamar<{ id: string }>(`${adAccountId}/adcreatives`, {
+        metodo: "POST",
+        corpo: { name: params.name, ...variante },
+      });
+    } catch (e) {
+      erros.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  throw new Error(`A Meta recusou criar o anúncio de WhatsApp com esse post (${erros.join(" | ")}).`);
+}
+
 /** Anúncio novo ("dark post" — não aparece no feed orgânico, só roda como anúncio), com imagem e
  * link opcional (usado em Cliques no Link) ou sem link (Engajamento/Alcance/Visita ao perfil). */
 export async function criarCriativoNovo(

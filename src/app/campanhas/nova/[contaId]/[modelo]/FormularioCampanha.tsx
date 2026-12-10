@@ -590,6 +590,7 @@ export default function FormularioCampanha({
                 >
                   {modelo.exigeLink ? "Usar post/Reel que já existe" : "Usar publicação existente"}
                 </button>
+                {!modelo.soPostExistente && (
                 <button
                   type="button"
                   onClick={() => setUsarPostExistente(false)}
@@ -597,6 +598,7 @@ export default function FormularioCampanha({
                 >
                   {modelo.exigeLink ? "Subir arte nova" : "Criar novo"}
                 </button>
+                )}
               </div>
             )}
 

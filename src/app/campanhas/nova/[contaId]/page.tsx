@@ -8,6 +8,7 @@ import {
   ClipboardText,
   UserCircle,
   LinkSimple,
+  WhatsappLogo,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -43,6 +44,12 @@ const CARDS: Array<{ tipo: string; titulo: string; descricao: string; Icone: Ico
     titulo: "Cliques no link",
     descricao: "Levar pessoas pra um site externo.",
     Icone: LinkSimple,
+  },
+  {
+    tipo: "mensagens_whatsapp",
+    titulo: "Mensagens no WhatsApp",
+    descricao: "Abrir conversa direto no WhatsApp da unidade, sem link.",
+    Icone: WhatsappLogo,
   },
 ];
 
