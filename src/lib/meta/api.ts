@@ -1059,7 +1059,15 @@ export async function criarCriativoNovo(
         page_id: params.pageId,
         instagram_user_id: params.instagramUserId,
         ...(params.videoId
-          ? { video_data: { video_id: params.videoId, message: params.mensagem, call_to_action: linkData.call_to_action } }
+          ? {
+              video_data: {
+                video_id: params.videoId,
+                message: params.mensagem,
+                call_to_action: linkData.call_to_action,
+                // Vídeo precisa de uma miniatura (a Meta recusa sem image_hash ou image_url).
+                ...(params.imageHash ? { image_hash: params.imageHash } : {}),
+              },
+            }
           : { link_data: linkData }),
       },
     },

@@ -249,11 +249,15 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       let criativoWhats: { id: string };
       if (postExistente.media_type === "VIDEO" && postExistente.media_url) {
         const videoId = await subirVideoDeUrl(adAccountId, postExistente.media_url, `${corpo.nomeCampanha} - video`);
+        // Miniatura do vídeo: a própria capa do post, subida como imagem.
+        if (!postExistente.thumbnail_url) throw new Error("Não consegui a capa desse vídeo pra usar como miniatura do anúncio.");
+        const miniaturaHash = await subirImagem(adAccountId, await baixarMidiaComoBase64(postExistente.thumbnail_url));
         criativoWhats = await criarCriativoNovo(adAccountId, {
           name: `${corpo.nomeCampanha} - criativo`,
           pageId: conta.page_id,
           instagramUserId: conta.instagram_business_id,
           videoId,
+          imageHash: miniaturaHash,
           mensagem: mensagemCopia,
           callToAction: "WHATSAPP_MESSAGE",
           link: `https://wa.me/${numeroWhatsapp}`,
