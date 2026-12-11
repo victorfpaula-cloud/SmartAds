@@ -97,6 +97,11 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       etapaAlcancada: { anuncioIds: [] },
     };
   }
+  // Publicação existente do Instagram não aceita o botão de WhatsApp (a Meta exige um link no criativo
+  // desse caminho, e ele não pode ser enviado no botão). Mensagens no WhatsApp é só arte nova.
+  if (modelo.destinationType === "WHATSAPP" && corpo.criativo.usarPostExistente) {
+    return { ok: false, erro: "Mensagens no WhatsApp usam arte nova: escolha \"Criar novo\" e envie a imagem.", status: 400, etapaAlcancada: { anuncioIds: [] } };
+  }
   if (modelo.destinationType === "WHATSAPP" && corpo.tambemNoFacebook) {
     return { ok: false, erro: "Mensagens no WhatsApp rodam só no Instagram — desmarque \"Também publicar no Facebook\".", status: 400, etapaAlcancada: { anuncioIds: [] } };
   }
