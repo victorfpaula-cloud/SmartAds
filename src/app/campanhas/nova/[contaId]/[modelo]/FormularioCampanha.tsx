@@ -583,7 +583,7 @@ export default function FormularioCampanha({
               </div>
             )}
 
-            {!criativoOficial && (modelo.permiteUsarPostExistente || modelo.exigeLink) && (
+            {!criativoOficial && (modelo.permiteUsarPostExistente || modelo.exigeLink) && modelo.destinationType !== "WHATSAPP" && (
               <div className="flex gap-2">
                 <button
                   type="button"
