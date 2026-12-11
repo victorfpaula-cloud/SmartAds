@@ -1010,34 +1010,6 @@ export async function criarCriativoDoPostInstagramComLink(
   throw new Error(`A Meta recusou usar esse post com botão e link (${erros.join(" | ")}). Tente subir a arte nova.`);
 }
 
-/** Criativo a partir de um post/Reel do Instagram que já existe, com botão de WhatsApp (campanha de
- * mensagens: abre a conversa no WhatsApp da Página, sem link). Mesmas variações de usuário do Instagram
- * que o criativo com link. */
-export async function criarCriativoDoPostInstagramWhatsapp(
-  adAccountId: string,
-  params: { instagramMediaId: string; instagramUserId: string; pageId: string; name: string }
-): Promise<{ id: string }> {
-  // Botão de WhatsApp: a Meta NÃO aceita o parâmetro "link" nesse botão (erro #100 visto em produção
-  // 10/12/2026). Só app_destination. Duas formas do criativo; a primeira que a Meta aceitar vale.
-  const cta = { type: "WHATSAPP_MESSAGE", value: { app_destination: "WHATSAPP" } };
-  const variantes: Array<Record<string, unknown>> = [
-    { source_instagram_media_id: params.instagramMediaId, instagram_user_id: params.instagramUserId, call_to_action: cta },
-    { source_instagram_media_id: params.instagramMediaId, instagram_user_id: params.instagramUserId, object_id: params.pageId, call_to_action: cta },
-  ];
-  const erros: string[] = [];
-  for (const variante of variantes) {
-    try {
-      return await chamar<{ id: string }>(`${adAccountId}/adcreatives`, {
-        metodo: "POST",
-        corpo: { name: params.name, ...variante },
-      });
-    } catch (e) {
-      erros.push(e instanceof Error ? e.message : String(e));
-    }
-  }
-  throw new Error(`A Meta recusou criar o anúncio de WhatsApp com esse post (${erros.join(" | ")}).`);
-}
-
 /** Anúncio novo ("dark post" — não aparece no feed orgânico, só roda como anúncio), com imagem e
  * link opcional (usado em Cliques no Link) ou sem link (Engajamento/Alcance/Visita ao perfil). */
 export async function criarCriativoNovo(
@@ -1148,6 +1120,31 @@ export async function subirImagem(adAccountId: string, imagemBase64: string): Pr
   });
   const [primeira] = Object.values(resposta.images);
   return primeira.hash;
+}
+
+/** Baixa a mídia de um post (URL temporária do Instagram) e devolve em base64, pra subir como imagem nova. */
+export async function baixarMidiaComoBase64(url: string): Promise<string> {
+  const r = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`Não consegui baixar a imagem do post (HTTP ${r.status}).`);
+  const bytes = Buffer.from(await r.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > 8_000_000) throw new Error("Imagem do post vazia ou grande demais pra copiar.");
+  return bytes.toString("base64");
+}
+
+/** Sobe um vídeo pela URL dele (a Meta baixa sozinha) e espera ficar pronto pra criar o anúncio. */
+export async function subirVideoDeUrl(adAccountId: string, fileUrl: string, titulo: string): Promise<string> {
+  const { id } = await chamar<{ id: string }>(`${adAccountId}/advideos`, {
+    metodo: "POST",
+    corpo: { file_url: fileUrl, title: titulo },
+  });
+  for (let i = 0; i < 15; i++) {
+    const { status } = await chamar<{ status?: { video_status?: string } }>(id, { query: { fields: "status" } });
+    const estado = status?.video_status;
+    if (estado === "ready") return id;
+    if (estado === "error") throw new Error("A Meta não conseguiu processar o vídeo do post.");
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error("O vídeo ainda está processando na Meta. Tente de novo em alguns minutos.");
 }
 
 // ============================================================================

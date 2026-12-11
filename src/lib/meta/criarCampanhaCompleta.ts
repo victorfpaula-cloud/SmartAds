@@ -11,7 +11,8 @@ import {
   encontrarPostDaPaginaCorrespondente,
   criarCriativoDoPostDoInstagram,
   criarCriativoDoPostInstagramComLink,
-  criarCriativoDoPostInstagramWhatsapp,
+  subirVideoDeUrl,
+  baixarMidiaComoBase64,
   criarCriativoDoPostDaPagina,
   criarCriativoNovo,
   criarAnuncio,
@@ -97,11 +98,6 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       etapaAlcancada: { anuncioIds: [] },
     };
   }
-  // Publicação existente do Instagram não aceita o botão de WhatsApp (a Meta exige um link no criativo
-  // desse caminho, e ele não pode ser enviado no botão). Mensagens no WhatsApp é só arte nova.
-  if (modelo.destinationType === "WHATSAPP" && corpo.criativo.usarPostExistente) {
-    return { ok: false, erro: "Mensagens no WhatsApp usam arte nova: escolha \"Criar novo\" e envie a imagem.", status: 400, etapaAlcancada: { anuncioIds: [] } };
-  }
   if (modelo.destinationType === "WHATSAPP" && corpo.tambemNoFacebook) {
     return { ok: false, erro: "Mensagens no WhatsApp rodam só no Instagram — desmarque \"Também publicar no Facebook\".", status: 400, etapaAlcancada: { anuncioIds: [] } };
   }
@@ -155,9 +151,9 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
 
   const adAccountId = conta.meta_ad_account_id as string;
 
-  // Mensagens no WhatsApp com arte nova: o anúncio precisa do wa.me da unidade (Meta exige um link no criativo).
+  // Mensagens no WhatsApp: o anúncio precisa do wa.me da unidade (a Meta exige um link no criativo).
   const numeroWhatsapp = modelo.destinationType === "WHATSAPP" ? String((conta as any).link_whatsapp ?? "").replace(/\D/g, "") : "";
-  if (modelo.destinationType === "WHATSAPP" && !corpo.criativo.usarPostExistente && numeroWhatsapp.length < 10) {
+  if (modelo.destinationType === "WHATSAPP" && numeroWhatsapp.length < 10) {
     return {
       ok: false,
       erro: "Cadastre o WhatsApp da unidade (link wa.me com o número) antes de criar campanha de mensagens.",
@@ -246,15 +242,38 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
     adsetId = adset.id;
 
     if (postExistente && modelo.destinationType === "WHATSAPP") {
-      // Mensagens no WhatsApp: criativo do próprio post do Instagram com botão de WhatsApp (sem link).
-      const criativoWhats = await criarCriativoDoPostInstagramWhatsapp(adAccountId, {
-        instagramMediaId: postExistente.id,
-        instagramUserId: conta.instagram_business_id,
-        pageId: conta.page_id,
-        name: `${corpo.nomeCampanha} - criativo`,
-      });
+      // Mensagens no WhatsApp com publicação existente: a Meta não aceita o botão de WhatsApp no
+      // criativo do próprio post, então o app copia a mídia (foto ou vídeo) desse post pra um anúncio novo
+      // com o botão de WhatsApp. Não é o mesmo post: o engajamento não acumula no original.
+      const mensagemCopia = corpo.criativo.mensagem || postExistente.caption || "";
+      let criativoWhats: { id: string };
+      if (postExistente.media_type === "VIDEO" && postExistente.media_url) {
+        const videoId = await subirVideoDeUrl(adAccountId, postExistente.media_url, `${corpo.nomeCampanha} - video`);
+        criativoWhats = await criarCriativoNovo(adAccountId, {
+          name: `${corpo.nomeCampanha} - criativo`,
+          pageId: conta.page_id,
+          instagramUserId: conta.instagram_business_id,
+          videoId,
+          mensagem: mensagemCopia,
+          callToAction: "WHATSAPP_MESSAGE",
+          link: `https://wa.me/${numeroWhatsapp}`,
+        });
+      } else if (postExistente.media_type === "IMAGE" && postExistente.media_url) {
+        const imageHash = await subirImagem(adAccountId, await baixarMidiaComoBase64(postExistente.media_url));
+        criativoWhats = await criarCriativoNovo(adAccountId, {
+          name: `${corpo.nomeCampanha} - criativo`,
+          pageId: conta.page_id,
+          instagramUserId: conta.instagram_business_id,
+          imageHash,
+          mensagem: mensagemCopia,
+          callToAction: "WHATSAPP_MESSAGE",
+          link: `https://wa.me/${numeroWhatsapp}`,
+        });
+      } else {
+        throw new Error("Esse tipo de publicação (carrossel ou formato sem mídia direta) ainda não funciona com Mensagens no WhatsApp. Escolha uma foto ou um vídeo/Reel.");
+      }
       criativoInstagramId = criativoWhats.id;
-      passosConcluidos.push("criativo do post do Instagram com WhatsApp criado");
+      passosConcluidos.push("cópia da mídia do post com botão de WhatsApp criada");
       const anuncioWhats = await criarAnuncio(adAccountId, {
         name: `${corpo.nomeCampanha} - anúncio`,
         adsetId: adset.id,

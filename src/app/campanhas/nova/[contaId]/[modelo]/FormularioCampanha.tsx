@@ -96,9 +96,7 @@ export default function FormularioCampanha({
 
   // Passo 3 — criativo
   const criativoOficial = valoresIniciais?.criativoOficial;
-  const [usarPostExistente, setUsarPostExistente] = useState(
-    !criativoOficial && modelo.permiteUsarPostExistente && modelo.destinationType !== "WHATSAPP"
-  );
+  const [usarPostExistente, setUsarPostExistente] = useState(!criativoOficial && modelo.permiteUsarPostExistente);
   // Campanhas de link (delivery) também aceitam um post/Reel que já existe, com o botão levando ao link.
   const [posts, setPosts] = useState<PostInstagram[]>([]);
   const [carregandoPosts, setCarregandoPosts] = useState(false);
@@ -583,7 +581,7 @@ export default function FormularioCampanha({
               </div>
             )}
 
-            {!criativoOficial && (modelo.permiteUsarPostExistente || modelo.exigeLink) && modelo.destinationType !== "WHATSAPP" && (
+            {!criativoOficial && (modelo.permiteUsarPostExistente || modelo.exigeLink) && (
               <div className="flex gap-2">
                 <button
                   type="button"
