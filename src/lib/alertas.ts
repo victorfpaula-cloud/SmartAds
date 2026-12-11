@@ -277,12 +277,8 @@ export async function gerarAlertasConexao(agora = new Date()): Promise<Alerta[]>
       alertas.push({ id: `conexao:${c.id}:caiu`, severidade: "critico", categoria: "conexao", unidade: nome, titulo: "Conexão com a Meta desconectada", detalhe: (c.ultimo_erro ?? "Reconecte em Contas e conexões pra voltar a ler e criar campanhas.").toString().slice(0, 160), href: "/contas" });
       continue;
     }
-    if (c.token_expira_em) {
-      const dias = (new Date(c.token_expira_em).getTime() - agora.getTime()) / 86_400_000;
-      if (dias < 7) {
-        alertas.push({ id: `conexao:${c.id}:vence`, severidade: dias < 3 ? "critico" : "atencao", categoria: "conexao", unidade: nome, titulo: dias <= 0 ? "Acesso à Meta venceu" : `Acesso à Meta vence em ${Math.ceil(dias)} dia${Math.ceil(dias) !== 1 ? "s" : ""}`, detalhe: "O app renova sozinho quando consegue; se não renovar, reconecte em Contas e conexões.", href: "/contas" });
-      }
-    }
+    // Sem aviso de "vence em X dias": a Meta não informa vencimento de forma confiável pra esse tipo de
+    // token (antes o app inventava 60 dias). Só avisa quando a conexão realmente cai (acima).
   }
   alertas.push(...(await gerarAlertasRotinas(agora).catch(() => [])));
   return alertas;

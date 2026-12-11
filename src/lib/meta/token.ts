@@ -86,14 +86,15 @@ async function renovarToken(tokenAtual: string, conexaoId?: string | null): Prom
     throw new Error(corpo?.error?.message || "Falha ao renovar o token da Meta.");
   }
 
-  const expiraEm = new Date(Date.now() + (corpo.expires_in ?? 60 * 86_400) * 1000);
+  // Sem expires_in a Meta diz que o token não tem vencimento: guarda null em vez de inventar 60 dias.
+  const expiraEm = corpo.expires_in ? new Date(Date.now() + corpo.expires_in * 1000) : null;
   const supabase = criarClienteAdmin();
   const alvo = alvoDaConexao(conexaoId);
   await supabase
     .from(alvo.tabela)
     .update({
       access_token: corpo.access_token,
-      token_expira_em: expiraEm.toISOString(),
+      token_expira_em: expiraEm ? expiraEm.toISOString() : null,
       conectado: true,
       ultimo_erro: null,
       verificado_em: new Date().toISOString(),
@@ -148,7 +149,8 @@ export async function concluirLogin(
   }
 
   const tokenLongo = corpoLongo.access_token as string;
-  const expiraEm = new Date(Date.now() + (corpoLongo.expires_in ?? 60 * 86_400) * 1000);
+  // Sem expires_in a Meta diz que o token não tem vencimento: guarda null em vez de inventar 60 dias.
+  const expiraEm = corpoLongo.expires_in ? new Date(Date.now() + corpoLongo.expires_in * 1000) : null;
 
   const respostaEu = await fetch(`${BASE_URL}/me?fields=id,name&access_token=${tokenLongo}`, {
     cache: "no-store",
@@ -158,7 +160,7 @@ export async function concluirLogin(
   const supabase = criarClienteAdmin();
   const campos = {
     access_token: tokenLongo,
-    token_expira_em: expiraEm.toISOString(),
+    token_expira_em: expiraEm ? expiraEm.toISOString() : null,
     meta_user_id: corpoEu?.id ?? null,
     meta_user_nome: corpoEu?.name ?? null,
     conectado: true,
