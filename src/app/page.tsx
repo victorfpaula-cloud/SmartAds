@@ -54,11 +54,15 @@ export default async function Home() {
             )}
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {empresas.map((empresa) => (
-              <CardEmpresa key={empresa.id} empresa={empresa} nomeMes={nomeMes} />
-            ))}
-          </div>
+          <>
+            <h2 className="mt-6 text-sm font-semibold text-neutral-300">Suas contas</h2>
+            <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {empresas.map((empresa) => (
+                <CardEmpresa key={empresa.id} empresa={empresa} nomeMes={nomeMes} />
+              ))}
+            </div>
+            <HojeGeral empresas={empresas} nomeMes={nomeMes} />
+          </>
         )}
 
       </main>
@@ -66,10 +70,10 @@ export default async function Home() {
   );
 }
 
-function CardEmpresa({ empresa, nomeMes }: { empresa: EmpresaInicio; nomeMes: string }) {
-  const Icone = empresa.tipo === "franquia" ? Buildings : Storefront;
-  const semContas = empresa.contas === 0;
-  const alertas: Array<{ texto: string; cor: string; Icone: typeof WarningCircle }> = [];
+type AlertaEmpresa = { texto: string; cor: string; Icone: typeof WarningCircle };
+
+function alertasDaEmpresa(empresa: EmpresaInicio): AlertaEmpresa[] {
+  const alertas: AlertaEmpresa[] = [];
   if (empresa.boostsComErro > 0) {
     alertas.push({
       texto: `${empresa.boostsComErro} boost${empresa.boostsComErro > 1 ? "s" : ""} com erro`,
@@ -91,6 +95,13 @@ function CardEmpresa({ empresa, nomeMes }: { empresa: EmpresaInicio; nomeMes: st
       Icone: WarningCircle,
     });
   }
+  return alertas;
+}
+
+function CardEmpresa({ empresa, nomeMes }: { empresa: EmpresaInicio; nomeMes: string }) {
+  const Icone = empresa.tipo === "franquia" ? Buildings : Storefront;
+  const semContas = empresa.contas === 0;
+  const alertas = alertasDaEmpresa(empresa);
 
   return (
     <Link
@@ -159,5 +170,64 @@ function Numero({ rotulo, valor, icone }: { rotulo: string; valor: string; icone
       </p>
       <p className="mt-0.5 text-lg font-bold leading-tight text-neutral-100">{valor}</p>
     </div>
+  );
+}
+
+/** "Hoje" de todas as contas juntas, só com o que o Início já carrega (nenhuma consulta nova). */
+function HojeGeral({ empresas, nomeMes }: { empresas: EmpresaInicio[]; nomeMes: string }) {
+  const total = (f: (e: EmpresaInicio) => number) => empresas.reduce((t, e) => t + f(e), 0);
+  const boostsNoAr = total((e) => e.boostsNoAr);
+  const boostsComErro = total((e) => e.boostsComErro);
+  const gasto = empresas.some((e) => e.gastoMesCentavos !== null) ? total((e) => e.gastoMesCentavos ?? 0) : null;
+  const pendencias = empresas
+    .map((e) => ({ empresa: e, alertas: alertasDaEmpresa(e) }))
+    .filter((p) => p.alertas.length > 0);
+
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-semibold text-neutral-300">Hoje</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="cartao-vidro px-4 py-3.5">
+          <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} icone={<Lightning size={12} weight="fill" className="text-ok" />} />
+        </div>
+        <div className="cartao-vidro px-4 py-3.5">
+          <Numero rotulo="Boosts com erro" valor={String(boostsComErro)} />
+        </div>
+        <div className="cartao-vidro px-4 py-3.5">
+          <Numero rotulo="Campanhas no ar" valor={String(total((e) => e.campanhasNoAr))} />
+        </div>
+        <div className="cartao-vidro px-4 py-3.5">
+          <Numero rotulo={`Gasto em ${nomeMes}`} valor={gasto !== null ? formatoReal.format(gasto / 100) : "—"} />
+        </div>
+      </div>
+
+      <div className="cartao-vidro mt-4 p-5">
+        <h3 className="text-sm font-semibold text-neutral-100">Precisa de você</h3>
+        {pendencias.length === 0 ? (
+          <p className="mt-2 text-sm text-ok">Tudo em dia: nenhuma conta pede atenção agora.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {pendencias.map(({ empresa, alertas }) => (
+              <li key={empresa.id}>
+                <Link
+                  prefetch={false}
+                  href={empresa.href}
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 px-3.5 py-3 transition hover:border-accent/40"
+                >
+                  <span className="text-sm font-semibold text-neutral-100">{empresa.nome}</span>
+                  {alertas.map((a) => (
+                    <span key={a.texto} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${a.cor}`}>
+                      <a.Icone size={12} weight="fill" />
+                      {a.texto}
+                    </span>
+                  ))}
+                  <ArrowRight size={16} className="ml-auto text-neutral-600" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
