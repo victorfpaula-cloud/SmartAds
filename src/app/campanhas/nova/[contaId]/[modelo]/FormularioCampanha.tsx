@@ -50,7 +50,6 @@ export default function FormularioCampanha({
   modelo,
   valoresIniciais,
   etapaInicial = 1,
-  planoEtapaId,
   delivery,
   postInicialId,
 }: {
@@ -61,10 +60,6 @@ export default function FormularioCampanha({
   modelo: ModeloCampanha;
   valoresIniciais?: ValoresIniciaisCampanha;
   etapaInicial?: number;
-  /** Preenchido quando essa campanha nasce de uma etapa de um Plano de Execução aplicado (ver
-   * /campanhas/nova-do-plano/[planoEtapaId]) — a rota /api/campanhas usa isso pra marcar a etapa
-   * como concluída no checklist automaticamente, sem passo manual extra. */
-  planoEtapaId?: string;
   /** Campanha de delivery (iFood/WhatsApp): link já vem salvo da conta, entrega só em Stories. */
   delivery?: { canal: "ifood" | "whatsapp"; link: string; cta: string };
   /** Post já escolhido ao chegar (atalho "Impulsionar" dos melhores posts da unidade). */
@@ -330,7 +325,6 @@ export default function FormularioCampanha({
         nomeCampanha: nomeCampanha.trim(),
         publico: publicoEfetivo,
         publicoId: modoPublico === "salvo" ? publicoSalvoId : undefined,
-        planoEtapaId,
         posicionamento: delivery ? "stories" : undefined,
         tambemNoFacebook: tambemNoFacebook || undefined,
         ignorarTeto: ignorarTeto || undefined,

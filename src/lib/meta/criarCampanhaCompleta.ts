@@ -37,10 +37,6 @@ export interface ParametrosCriarCampanha {
   posicionamento?: "stories" | "reels" | "feed";
   /** Campanha manual também no Facebook (foto/carrossel só feed; vídeo feed e Reels). */
   tambemNoFacebook?: boolean;
-  /** Preenchido quando essa campanha nasce de uma etapa de um Plano de Execução — ao concluir com
-   * sucesso, marca a etapa como 'concluida' no checklist e guarda o id da campanha criada, sem
-   * precisar de um passo manual extra pra "vincular" depois. */
-  planoEtapaId?: string;
   orcamento: {
     tipo: "diario" | "vitalicio";
     valorCentavos: number;
@@ -427,13 +423,6 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       })
       .select()
       .single();
-
-    if (corpo.planoEtapaId && campanhaSalva) {
-      await supabase
-        .from("smartads_plano_etapas")
-        .update({ status: "concluida", campanha_id: campanhaSalva.id, observacao: null })
-        .eq("id", corpo.planoEtapaId);
-    }
 
     await registrarAcao({
       contaId: corpo.contaId,
