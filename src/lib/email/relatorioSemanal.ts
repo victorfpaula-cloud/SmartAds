@@ -8,11 +8,6 @@ import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
 
 const numeroBR = (n: number, casas = 2) => n.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 
-function linkAprovacao(token: string, acao: "aprovar" | "rejeitar") {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  return `${base}/api/sugestoes/aprovar?token=${encodeURIComponent(token)}&acao=${acao}`;
-}
-
 function formatarReais(centavosOuReais: number, jaEmReais = true) {
   const valor = jaEmReais ? centavosOuReais : centavosOuReais / 100;
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -39,31 +34,6 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
     .order("nome");
 
   if (!clientes?.length) return { enviado: false, motivo: "Nenhum cliente ativo." };
-
-  // Etapas de Campanha-Mãe marcadas "oficial" mas sem mídia definida ainda — o único canal de
-  // aviso recorrente que o app tem hoje é esse e-mail semanal, então continua listando até alguém
-  // definir o criativo (não guarda "já avisei", intencional: se ainda está pendente, avisa de novo).
-  const { data: criativosPendentes } = await supabase
-    .from("smartads_campanha_mae_criativos")
-    .select("campanha_mae_id, smartads_campanhas_mae(nome), smartads_estrategia_etapas(nome_etapa)")
-    .eq("modo", "oficial_upload")
-    .is("criativo_imagem_base64", null);
-
-  const secaoCriativosPendentes =
-    criativosPendentes && criativosPendentes.length > 0
-      ? `
-        <div style="margin-bottom:32px;padding:16px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a">
-          <h2 style="font-size:15px;margin:0 0 8px;color:#92400e">Criativos pendentes em Campanhas-Mãe</h2>
-          <ul style="font-size:13px;margin:0;padding-left:18px;color:#78350f">
-            ${criativosPendentes
-              .map((c: any) => {
-                const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-                return `<li><a href="${base}/estrategias/campanhas-mae/${c.campanha_mae_id}" style="color:#78350f">${c.smartads_campanhas_mae?.nome ?? "Campanha"} — ${c.smartads_estrategia_etapas?.nome_etapa ?? "etapa"}</a></li>`;
-              })
-              .join("")}
-          </ul>
-        </div>`
-      : "";
 
   // Alertas da semana (saldo, conta, boost, quem ainda não investiu no mês, posts parados) de cada empresa.
   const secaoAlertas = (await alertasDeTodasAsEmpresas()).map((t) => alertasEmHtml(t.alertas, `Alertas · ${t.empresa}`)).join("");
@@ -100,20 +70,6 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
             ctr: soma(campanhasAtivas, "impressions") > 0 ? (soma(campanhasAtivas, "clicks") / soma(campanhasAtivas, "impressions")) * 100 : 0,
           }
         : insightsConta[0];
-
-      const { data: diagnostico } = await supabase
-        .from("smartads_diagnosticos")
-        .select("texto, gerado_em")
-        .eq("conta_id", conta.id)
-        .order("gerado_em", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      const { data: sugestoesPendentes } = await supabase
-        .from("smartads_sugestoes")
-        .select("titulo, descricao, token_aprovacao")
-        .eq("conta_id", conta.id)
-        .eq("status", "pendente");
 
       const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
 
@@ -157,26 +113,6 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
                  </ul>`
               : `<p style="font-size:13px;color:#999;margin:0 0 12px">Nenhuma campanha com gasto essa semana.</p>`
           }
-          ${
-            diagnostico
-              ? `<p style="font-size:13px;color:#333;background:#f7f7f7;border-radius:8px;padding:12px;margin:0 0 12px">${diagnostico.texto}</p>`
-              : ""
-          }
-          ${
-            sugestoesPendentes?.length
-              ? sugestoesPendentes
-                  .map(
-                    (s) => `
-              <div style="border:1px solid #eee;border-radius:8px;padding:12px;margin-bottom:8px">
-                <p style="font-size:13px;font-weight:600;margin:0 0 4px">${s.titulo}</p>
-                <p style="font-size:12px;color:#666;margin:0 0 8px">${s.descricao}</p>
-                <a href="${linkAprovacao(s.token_aprovacao, "aprovar")}" style="display:inline-block;background:#6366f1;color:#fff;text-decoration:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:600;margin-right:6px">Aprovar</a>
-                <a href="${linkAprovacao(s.token_aprovacao, "rejeitar")}" style="display:inline-block;border:1px solid #ccc;color:#666;text-decoration:none;padding:6px 14px;border-radius:6px;font-size:12px">Rejeitar</a>
-              </div>`
-                  )
-                  .join("")
-              : ""
-          }
         </div>
       `);
     }
@@ -187,7 +123,6 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
   <h1 style="font-size:20px;margin:0 0 4px">Relatório semanal — SmartAds</h1>
   <p style="font-size:13px;color:#888;margin:0 0 24px">Semana de ${new Date().toLocaleDateString("pt-BR")}</p>
   ${secaoAlertas}
-  ${secaoCriativosPendentes}
   ${secoes.join("")}
 </body></html>`;
 

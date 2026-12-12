@@ -28,15 +28,14 @@ function menuDoAmbiente(a: Ambiente): ItemMenu[] {
         href: "/campanhas",
         label: "Campanhas",
         icone: "campanhas",
-        tambem: ["/campanhas/conta", "/campanhas/nova", "/estrategias/campanhas-mae", "/estrategias/moldes", "/estrategias/planos", "/estrategias/calendario"],
+        tambem: ["/campanhas/conta", "/campanhas/nova"],
       },
       { href: "/estrategias/alertas", label: "Alertas", icone: "alertas" },
       { href: "/estrategias/saude-rede", label: "Saúde da rede", icone: "saude", tambem: ["/estrategias/analise-trafego", "/estrategias/ranking"] },
       { href: "/estrategias/postagens", label: "Radar de posts", icone: "radar" },
-      { href: "/boost", label: "Unidades", icone: "unidades", tambem: ["/delivery", "/publicos", "/estrategias/semaforo", "/estrategias/diagnostico", "/unidade"] },
+      { href: "/boost", label: "Unidades", icone: "unidades", tambem: ["/delivery", "/publicos", "/estrategias/semaforo", "/unidade"] },
       { href: "/financeiro", label: "Financeiro", icone: "financeiro", tambem: ["/financeiro/investimentos"] },
       { href: "/relatorios", label: "Relatórios", icone: "relatorios", tambem: ["/relatorio-ads"] },
-      { href: "/automacao", label: "Automação", icone: "automacao" },
     ];
   }
   return [
@@ -47,7 +46,6 @@ function menuDoAmbiente(a: Ambiente): ItemMenu[] {
     { href: "/financeiro", label: "Financeiro", icone: "financeiro", tambem: ["/financeiro/investimentos"] },
     { href: "/relatorios", label: "Relatórios", icone: "relatorios", tambem: ["/relatorio-ads"] },
     { href: "/publicos", label: "Públicos", icone: "publicos" },
-    { href: "/automacao", label: "Automação", icone: "automacao" },
   ];
 }
 

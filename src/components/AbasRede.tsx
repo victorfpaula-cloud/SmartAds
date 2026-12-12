@@ -14,7 +14,7 @@ export function AbasCampanhaOficial() {
   );
 }
 
-/** Seção "Campanhas" da franquia: o que está no ar, a campanha oficial e o calendário numa só área.
+/** Seção "Campanhas" da franquia: o que está no ar e o resultado das últimas 24h.
  * Só aparece dentro de uma franquia — conta única tem o próprio menu. */
 export async function AbasCampanhas() {
   if ((await lerAmbiente())?.tipo !== "franquia") return null;
@@ -24,8 +24,6 @@ export async function AbasCampanhas() {
       abas={[
         { href: "/campanhas", label: "No ar", tambem: ["/campanhas/nova", "/campanhas/nova-rede", "/campanhas/conta"] },
         { href: "/campanhas/24h", label: "Últimas 24h" },
-        { href: "/estrategias/campanhas-mae", label: "Campanha oficial", tambem: ["/estrategias/moldes", "/estrategias/planos"] },
-        { href: "/estrategias/calendario", label: "Calendário" },
       ]}
     />
   );
@@ -41,7 +39,7 @@ export async function AbasUnidades() {
         { href: "/boost", label: "Boost" },
         { href: "/delivery", label: "Delivery" },
         { href: "/publicos", label: "Públicos" },
-        { href: "/estrategias/semaforo", label: "Semáforo", tambem: ["/estrategias/diagnostico"] },
+        { href: "/estrategias/semaforo", label: "Semáforo" },
       ]}
     />
   );

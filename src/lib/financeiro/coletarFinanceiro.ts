@@ -17,8 +17,6 @@ export interface ContaFinanceiro {
   gasto7diasCentavos: number;
   mediaDiariaCentavos: number;
   projecaoMensalCentavos: number;
-  investimentoPlanejadoCentavos: number;
-  ajusteOrcamentoSugeridoCentavos: number;
   linkAdicionarCredito: string;
   atualizadoEm: string | null;
   erro: string | null;
@@ -108,40 +106,6 @@ export async function coletarFinanceiro(empresaId?: string): Promise<ContaFinanc
   const cachePorConta = new Map((cache ?? []).map((linha) => [linha.conta_id, linha]));
   const mesAtualSP = diaEmSaoPaulo(new Date().toISOString()).slice(0, 7);
 
-  // Investimento planejado ainda não iniciado: soma, por conta, de investimento_total_centavos *
-  // percentual_orcamento/100 de cada etapa de Plano de Execução que ainda não terminou.
-  const { data: etapasPendentes } = await supabase
-    .from("smartads_plano_etapas")
-    .select(
-      "status, smartads_planos_execucao(conta_id, investimento_total_centavos), smartads_estrategia_etapas(percentual_orcamento)"
-    )
-    .in("status", ["aguardando", "pronta_para_disparar", "aguardando_admin"]);
-
-  const planejadoPorConta = new Map<string, number>();
-  for (const etapa of (etapasPendentes ?? []) as any[]) {
-    const plano = etapa.smartads_planos_execucao;
-    const estrategiaEtapa = etapa.smartads_estrategia_etapas;
-    if (!plano || !estrategiaEtapa) continue;
-    const valor = Math.round((plano.investimento_total_centavos * estrategiaEtapa.percentual_orcamento) / 100);
-    planejadoPorConta.set(plano.conta_id, (planejadoPorConta.get(plano.conta_id) ?? 0) + valor);
-  }
-
-  // Ajustes de orçamento que o Diagnóstico sugeriu e ainda não foram decididos (aprovar aplica na
-  // hora, então só "pendente" representa dinheiro que ainda pode vir a sair ou não).
-  const { data: sugestoesPendentes } = await supabase
-    .from("smartads_sugestoes")
-    .select("conta_id, dados")
-    .eq("status", "pendente")
-    .eq("tipo", "ajustar_orcamento");
-
-  const ajustePorConta = new Map<string, number>();
-  for (const s of sugestoesPendentes ?? []) {
-    if (!s.conta_id) continue;
-    const valor = Number((s.dados as any)?.valorCentavos ?? 0);
-    if (!valor) continue;
-    ajustePorConta.set(s.conta_id, (ajustePorConta.get(s.conta_id) ?? 0) + valor);
-  }
-
   return Promise.all(
     contas.map(async ({ cliente, conta }): Promise<ContaFinanceiro> => {
       const idNumerico = conta.meta_ad_account_id.replace(/^act_/, "");
@@ -188,8 +152,6 @@ export async function coletarFinanceiro(empresaId?: string): Promise<ContaFinanc
         gasto7diasCentavos: linhaCache.gasto_7d_centavos ?? 0,
         mediaDiariaCentavos: linhaCache.media_diaria_centavos ?? 0,
         projecaoMensalCentavos: linhaCache.projecao_mensal_centavos ?? 0,
-        investimentoPlanejadoCentavos: planejadoPorConta.get(conta.id) ?? 0,
-        ajusteOrcamentoSugeridoCentavos: ajustePorConta.get(conta.id) ?? 0,
         // Não existe API pública da Meta pra criar a cobrança Pix por fora — quem gera o QR code é
         // o próprio Gerenciador de Anúncios. Esse link já abre direto na tela de faturamento da
         // conta certa (onde "Fundos" também aparece), poupando o trabalho de achar a conta certa
