@@ -1,4 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
+import { AbasResultados } from "@/components/AbasRede";
 import { empresaDaPagina, lerAmbiente } from "@/lib/ambiente";
 import { coletarFinanceiro, calcularPlanejamento, unicasPorContaDeAnuncio, type ContaFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { Wallet, Info, ChartLine } from "@phosphor-icons/react/dist/ssr";
@@ -71,6 +72,7 @@ export default async function FinanceiroPage({
     <>
       <Cabecalho ativo="/financeiro" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <AbasFinanceiro ativa="saldos" />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

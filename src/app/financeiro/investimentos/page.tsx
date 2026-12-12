@@ -1,4 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
+import { AbasResultados } from "@/components/AbasRede";
 import Link from "next/link";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { empresaDaPagina } from "@/lib/ambiente";
@@ -32,6 +33,7 @@ export default async function InvestimentosPage({ searchParams }: { searchParams
     <>
       <Cabecalho ativo="/financeiro" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <h1 className="font-display text-2xl font-bold">Financeiro</h1>
         <div className="mt-3" />
         <AbasFinanceiro ativa="investimento" />

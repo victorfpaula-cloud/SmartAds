@@ -67,6 +67,12 @@
 html { background-color: var(--fundo-app); }
 .fundo-app { background-color: var(--fundo-app); background-image: var(--fundo-luz); }
 
+/* Rolagem lateral sem barra visível (abas, chips). */
+@layer utilities {
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}
+
 /* Vidro fosco: superfície translúcida com desfoque, borda fina e um traço de luz no topo. A cor
    vem das variáveis acima, então o mesmo componente serve para o tema claro e o escuro. */
 @layer components {

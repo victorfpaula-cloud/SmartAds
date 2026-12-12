@@ -1,5 +1,4 @@
 import Cabecalho from "@/components/Cabecalho";
-import { AbasUnidades } from "@/components/AbasRede";
 import { calcularSemaforo, type CorSemaforo } from "@/lib/semaforo";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +25,6 @@ export default async function SemaforoPage() {
     <>
       <Cabecalho ativo="/estrategias" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
-        <AbasUnidades />
         <h1 className="font-display text-2xl font-bold">Semáforo das unidades</h1>
         <p className="mt-1 text-sm text-neutral-400">
           CTR dos últimos 7 dias comparado com a mediana das outras unidades ativas.
