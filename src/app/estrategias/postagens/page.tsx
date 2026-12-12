@@ -44,7 +44,16 @@ interface CardData {
   storiesComparativo: ComparativoRede | null;
 }
 
-export default async function PostagensPage() {
+type Filtro = "todas" | "atras" | "hoje" | "story";
+const FILTROS: { id: Filtro; rotulo: string }[] = [
+  { id: "todas", rotulo: "Todas" },
+  { id: "atras", rotulo: "Sem postar 5+ dias" },
+  { id: "hoje", rotulo: "Postaram hoje" },
+  { id: "story", rotulo: "Sem story hoje" },
+];
+
+export default async function PostagensPage({ searchParams }: { searchParams: { f?: string } }) {
+  const filtro: Filtro = FILTROS.some((x) => x.id === searchParams.f) ? (searchParams.f as Filtro) : "todas";
   // Mesma fonte de dados do relatório e da página de detalhe (obterRelatorioPostagens) — antes essa
   // grade usava obterUltimasPostagensPorUnidade, uma busca separada que batia na Meta de novo e
   // calculava "dias sem postar" com sua própria lógica, correndo o risco de um dia divergir do que
@@ -86,20 +95,38 @@ export default async function PostagensPage() {
     };
   });
 
+  // Contagens e filtro (só unidades com Instagram vinculado entram nos filtros de dias/stories).
+  const comInsta = unidades.filter((u) => u.instagramVinculado);
+  const atras = comInsta.filter((u) => u.precisaAtencao || u.ultimoPostEm === null);
+  const postaramHoje = comInsta.filter((u) => u.diasSemPostar === 0);
+  const semStoryHoje = comInsta.filter((u) => u.storiesHoje === 0);
+  const contagem: Record<Filtro, number> = { todas: unidades.length, atras: atras.length, hoje: postaramHoje.length, story: semStoryHoje.length };
+  const visiveis = (() => {
+    if (filtro === "atras") return atras;
+    if (filtro === "hoje") return postaramHoje;
+    if (filtro === "story") return semStoryHoje;
+    return unidades;
+  })();
+  // Quem está há mais tempo sem postar vem primeiro; sem post nenhum vai ao topo.
+  const ordenadas = [...visiveis].sort((a, b) => (b.diasSemPostar ?? 9999) - (a.diasSemPostar ?? 9999) || a.clienteNome.localeCompare(b.clienteNome));
+
   return (
     <>
       <Cabecalho ativo="/estrategias" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">Radar de posts</h1>
+            <h1 className="font-display text-3xl font-bold">Radar de posts</h1>
             <p className="mt-1 text-sm text-neutral-400">
-              Post mais recente de cada unidade no Instagram — feed, Reels ou carrossel, vale
-              qualquer formato — mais os stories do dia e do mês (com a comparação contra a rede). 5 dias
-              sem postar acende o alerta. Clique
-              num card pra ver o histórico completo dos últimos 30 dias.
+              {atras.length > 0 ? (
+                <span className="font-semibold text-danger">{atras.length} sem postar há 5 dias ou mais</span>
+              ) : (
+                <span className="font-semibold text-ok">Todas postaram nos últimos 5 dias</span>
+              )}
+              {" · "}
+              {postaramHoje.length} postaram hoje
             </p>
-            <p className="mt-1 text-[11px] text-neutral-600">Verificado às {horaVerificacao}</p>
+            <p className="mt-1 text-[11px] text-neutral-600">Verificado às {horaVerificacao} · toque numa unidade para ver os últimos 30 dias</p>
           </div>
           <div className="flex shrink-0 flex-wrap items-start gap-2">
             <BotaoAtualizarRadar />
@@ -115,13 +142,30 @@ export default async function PostagensPage() {
           </div>
         </div>
 
+        <nav aria-label="Filtrar unidades" className="scrollbar-none -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          {FILTROS.map((x) => (
+            <Link
+              key={x.id}
+              href={x.id === "todas" ? "/estrategias/postagens" : `/estrategias/postagens?f=${x.id}`}
+              aria-current={filtro === x.id ? "page" : undefined}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold ${
+                filtro === x.id ? "border-neutral-100 bg-neutral-100 text-ink-950" : "border-white/10 text-neutral-300 hover:bg-white/[0.06]"
+              }`}
+            >
+              {x.rotulo} · {contagem[x.id]}
+            </Link>
+          ))}
+        </nav>
+
         {unidades.length === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-400">
             Nenhuma unidade de franquia ativa ainda.
           </p>
+        ) : ordenadas.length === 0 ? (
+          <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-400">Nenhuma unidade neste filtro.</p>
         ) : (
           <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {unidades.map((unidade) => (
+            {ordenadas.map((unidade) => (
               <CardUnidade key={unidade.contaId} unidade={unidade} />
             ))}
           </div>
