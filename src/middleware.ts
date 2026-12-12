@@ -5,7 +5,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
 const PAGINAS_RESTRITO = [
-  "/estrategias", "/campanhas", "/boost", "/delivery", "/publicos", "/financeiro",
+  "/estrategias", "/analise", "/campanhas", "/boost", "/delivery", "/publicos", "/financeiro",
   "/relatorios", "/relatorio-ads", "/central", "/unidade",
 ];
 // APIs que mexem em contas/clientes/conexões ou devolvem dados de TODAS as empresas: nunca pra restrito.
