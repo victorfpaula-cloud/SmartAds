@@ -1,6 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
 import { AbasUnidades } from "@/components/AbasRede";
-import Link from "next/link";
 import { calcularSemaforo, type CorSemaforo } from "@/lib/semaforo";
 
 export const dynamic = "force-dynamic";
@@ -38,11 +37,7 @@ export default async function SemaforoPage() {
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {unidades.map((u) => (
-              <Link
-                key={u.contaId}
-                href={`/estrategias/diagnostico/${u.contaId}`}
-                className="cartao-vidro flex items-start gap-3 p-4 transition hover:border-accent/40"
-              >
+              <div key={u.contaId} className="cartao-vidro flex items-start gap-3 p-4">
                 <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${ESTILO_COR[u.cor]}`} />
                 <div>
                   <p className="text-sm font-semibold text-neutral-100">{u.clienteNome}</p>
@@ -52,7 +47,7 @@ export default async function SemaforoPage() {
                     Gasto 7d: R$ {(u.spend7dias).toFixed(2)} · CTR: {u.ctr7dias.toFixed(2)}% · {formatarAtualizacao(u.calculadoEm)}
                   </p>
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         )}
