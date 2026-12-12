@@ -15,13 +15,17 @@ const nextConfig = {
       { source: "/estrategias/diagnostico/:path*", destination: "/estrategias/semaforo", permanent: false },
     ];
   },
+  experimental: {
+    // Importa só os ícones usados (o pacote tem milhares).
+    optimizePackageImports: ["@phosphor-icons/react"],
+  },
   async headers() {
     return [
       {
         // Todas as páginas do app (fora os estáticos do _next, já versionados a cada deploy) —
         // força sempre buscar a versão mais nova em vez de reaproveitar uma tela antiga em cache
         // (mesmo ajuste feito nos apps irmãos, por causa do Safari no iPhone/iPad).
-        source: "/((?!_next/static|_next/image|favicon.ico).*)",
+        source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|webmanifest|woff2)$).*)",
         headers: [
           {
             key: "Cache-Control",

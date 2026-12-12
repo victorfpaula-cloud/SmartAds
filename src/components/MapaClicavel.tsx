@@ -8,6 +8,8 @@ import { X } from "@phosphor-icons/react";
 // isso o marcador aparece quebrado (ícone ausente). Usa os mesmos PNGs do próprio pacote via CDN
 // do unpkg (só os ícones, não o script) pra não precisar copiar assets pro /public.
 import L from "leaflet";
+// O CSS do mapa só vem junto com o mapa (antes entrava em todas as páginas).
+import "leaflet/dist/leaflet.css";
 const iconePadrao = L.icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",

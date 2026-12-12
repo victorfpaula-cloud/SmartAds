@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import dynamic from "next/dynamic";
 import { Sparkle, ArrowsClockwise } from "@phosphor-icons/react";
 
 interface LinhaResumo {
@@ -19,6 +19,11 @@ interface LinhaResumo {
 function formatarReais(valor: number): string {
   return `R$ ${valor.toFixed(2).replace(".", ",")}`;
 }
+
+const GraficoGastoPorCliente = dynamic(() => import("./GraficoGastoPorCliente"), {
+  ssr: false,
+  loading: () => <div className="h-40 animate-pulse rounded-xl bg-white/[0.04]" />,
+});
 
 export default function PainelRelatorios() {
   const [linhas, setLinhas] = useState<LinhaResumo[] | null>(null);
@@ -77,27 +82,7 @@ function PainelNumeros({ linhas }: { linhas: LinhaResumo[] }) {
       {gastoPorCliente.length > 1 && (
         <div className="cartao-vidro p-5">
           <h2 className="mb-4 text-sm font-semibold text-neutral-200">Gasto por cliente</h2>
-          <ResponsiveContainer width="100%" height={Math.max(160, gastoPorCliente.length * 44)}>
-            <BarChart data={gastoPorCliente} layout="vertical" margin={{ left: 8, right: 24 }}>
-              <CartesianGrid horizontal={false} stroke="rgba(128,136,170,0.22)" />
-              <XAxis type="number" tick={{ fill: "#6b7396", fontSize: 12 }} axisLine={false} tickLine={false} />
-              <YAxis
-                type="category"
-                dataKey="cliente"
-                width={110}
-                tick={{ fill: "#6b7396", fontSize: 12 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                formatter={(valor: number) => formatarReais(valor)}
-                contentStyle={{ background: "rgb(var(--ink-850))", border: "1px solid rgba(128,136,170,0.3)", color: "rgb(var(--n-200))", borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: "rgb(var(--n-200))" }}
-                cursor={{ fill: "rgba(128,136,170,0.12)" }}
-              />
-              <Bar dataKey="gasto" fill="#6366f1" radius={[0, 4, 4, 0]} maxBarSize={22} />
-            </BarChart>
-          </ResponsiveContainer>
+          <GraficoGastoPorCliente dados={gastoPorCliente} />
         </div>
       )}
 

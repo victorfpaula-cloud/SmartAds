@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import dynamic from "next/dynamic";
 import { FilePdf } from "@phosphor-icons/react";
 import type { DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
 import { baixarPdfRelatorioAds, montarKpis, inteiro, reais, type CartaoKpi } from "@/lib/relatorioAdsPdf";
@@ -20,6 +20,11 @@ const PERIODOS = [15, 30, 45, 60, 90];
 type Visao = "completo" | "curtidas" | "gerais";
 
 const ROTULO_VISAO: Record<Visao, string> = { completo: "Relatório completo", curtidas: "Relatório de curtidas", gerais: "Dados gerais" };
+
+const GraficoAlcancePorDia = dynamic(() => import("./GraficoAlcancePorDia"), {
+  ssr: false,
+  loading: () => <div className="h-full animate-pulse rounded-xl bg-white/[0.04]" />,
+});
 
 export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = false }: { contas: OpcaoConta[]; contaInicial?: string; ehFranquia?: boolean }) {
   const [contaId, setContaId] = useState(contaInicial ?? contas[0]?.id ?? "");
@@ -311,19 +316,7 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
         <div className="cartao-vidro p-5">
           <h3 className="text-sm font-semibold text-neutral-200">Alcance por dia</h3>
           <div className="mt-4 h-52">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={serie}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,136,170,0.22)" vertical={false} />
-                <XAxis dataKey="rotulo" tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
-                <Tooltip
-                  cursor={{ fill: "rgba(128,136,170,0.12)" }}
-                  contentStyle={{ background: "rgb(var(--ink-850))", border: "1px solid rgba(128,136,170,0.3)", color: "rgb(var(--n-200))", borderRadius: 8, fontSize: 12 }}
-                  formatter={(v: number) => [inteiro(v), "Alcance"]}
-                />
-                <Bar dataKey="alcance" fill="#818cf8" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <GraficoAlcancePorDia serie={serie} />
           </div>
         </div>
       )}

@@ -2,11 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CSS do Leaflet (mapa do construtor de público) — importado global porque os componentes do
-   react-leaflet esperam essas classes já disponíveis antes de montar o mapa; importar só no
-   componente do mapa causa flash sem estilo na primeira renderização. */
-@import "leaflet/dist/leaflet.css";
-
 /* Temas: claro de dia, escuro à noite. Segue o iPhone (prefers-color-scheme) e dá para fixar um
    dos dois com data-tema="claro" | "escuro" no <html> (ver SeletorTema e o script do layout).
    As cores do Tailwind (tailwind.config.ts) leem essas variáveis em formato "R G B". */
@@ -77,7 +72,7 @@ html { background-color: var(--fundo-app); }
    vem das variáveis acima, então o mesmo componente serve para o tema claro e o escuro. */
 @layer components {
   .cartao-vidro {
-    @apply animate-entrada relative rounded-2xl backdrop-blur-xl motion-reduce:animate-none;
+    @apply animate-entrada relative rounded-2xl backdrop-blur-md motion-reduce:animate-none;
     background: var(--vidro);
     border: 1px solid var(--vidro-borda);
     box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
@@ -85,7 +80,7 @@ html { background-color: var(--fundo-app); }
 
   /* Card aninhado: sem desfoque próprio (o de fora já borra o fundo). */
   .cartao-vidro-interno {
-    @apply animate-entrada relative rounded-2xl motion-reduce:animate-none;
+    @apply relative rounded-2xl;
     background: var(--vidro-interno);
     border: 1px solid var(--vidro-interno-borda);
     box-shadow: inset 0 1px 0 var(--vidro-brilho);
