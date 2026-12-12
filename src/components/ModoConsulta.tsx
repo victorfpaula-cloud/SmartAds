@@ -28,7 +28,7 @@ export default function ModoConsulta() {
 
   return (
     <>
-      <div className="fixed bottom-20 left-3 z-30 rounded-full border border-white/14 bg-ink-950/80 px-3 py-1 text-[11px] font-medium text-neutral-400 backdrop-blur sm:bottom-3">
+      <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-3 z-30 rounded-full border border-white/14 bg-ink-950/80 px-3 py-1 text-[11px] font-medium text-neutral-400 backdrop-blur sm:bottom-3">
         Acesso somente de consulta
       </div>
       {aviso && (
