@@ -35,11 +35,6 @@ export interface ValoresIniciaisCampanha {
   publicoId?: string;
   orcamento: { tipo: "diario" | "vitalicio"; valorCentavos: number; dataInicio?: string; dataFim?: string };
   nomeCampanha?: string;
-  /** Preenchido quando essa campanha nasce de uma etapa de Plano ligada a uma Campanha-Mãe — o
-   * criativo já vem pronto E TRAVADO (a unidade não escolhe imagem/texto/botão próprios, é o
-   * "padrão" que a franqueadora definiu). Só `link` e o ID do formulário de Leads continuam
-   * editáveis, porque são específicos de cada unidade. */
-  criativoOficial?: { titulo: string | null; mensagem: string; imagemBase64: string; cta: string };
 }
 
 export default function FormularioCampanha({
@@ -90,19 +85,18 @@ export default function FormularioCampanha({
   const [dataFim, setDataFim] = useState(valoresIniciais?.orcamento.dataFim ?? "");
 
   // Passo 3 — criativo
-  const criativoOficial = valoresIniciais?.criativoOficial;
-  const [usarPostExistente, setUsarPostExistente] = useState(!criativoOficial && modelo.permiteUsarPostExistente);
+  const [usarPostExistente, setUsarPostExistente] = useState(modelo.permiteUsarPostExistente);
   // Campanhas de link (delivery) também aceitam um post/Reel que já existe, com o botão levando ao link.
   const [posts, setPosts] = useState<PostInstagram[]>([]);
   const [carregandoPosts, setCarregandoPosts] = useState(false);
   const [postSelecionadoId, setPostSelecionadoId] = useState(postInicialId ?? "");
-  const [mensagem, setMensagem] = useState(criativoOficial?.mensagem ?? "");
-  const [titulo, setTitulo] = useState(criativoOficial?.titulo ?? "");
+  const [mensagem, setMensagem] = useState("");
+  const [titulo, setTitulo] = useState("");
   // Uma imagem = um Anúncio depois (ver hierarquia explicada na tela) — todas as variações
   // entram no MESMO Conjunto de Anúncios, nunca um conjunto por imagem.
-  const [imagens, setImagens] = useState<string[]>(criativoOficial ? [criativoOficial.imagemBase64] : []);
+  const [imagens, setImagens] = useState<string[]>([]);
   const [link, setLink] = useState(delivery?.link ?? "");
-  const [callToAction, setCallToAction] = useState(criativoOficial?.cta ?? delivery?.cta ?? "LEARN_MORE");
+  const [callToAction, setCallToAction] = useState(delivery?.cta ?? "LEARN_MORE");
   const [leadGenFormId, setLeadGenFormId] = useState("");
 
   // Passo 4 — revisão
@@ -555,27 +549,7 @@ export default function FormularioCampanha({
 
         {etapa === 3 && (
           <div className="flex flex-col gap-4">
-            {criativoOficial && (
-              <div className="cartao-vidro-interno flex gap-3 p-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`data:image/jpeg;base64,${criativoOficial.imagemBase64}`}
-                  alt=""
-                  className="h-16 w-16 shrink-0 rounded-lg border border-white/10 object-cover"
-                />
-                <div className="text-xs">
-                  <p className="font-semibold uppercase tracking-wide text-neutral-500">
-                    Criativo oficial da Campanha-Mãe — travado
-                  </p>
-                  {criativoOficial.titulo && (
-                    <p className="mt-1 font-semibold text-neutral-200">{criativoOficial.titulo}</p>
-                  )}
-                  <p className="mt-0.5 text-neutral-400">{criativoOficial.mensagem}</p>
-                </div>
-              </div>
-            )}
-
-            {!criativoOficial && (modelo.permiteUsarPostExistente || modelo.exigeLink) && (
+            {(modelo.permiteUsarPostExistente || modelo.exigeLink) && (
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -727,7 +701,7 @@ export default function FormularioCampanha({
               </div>
             ) : (
               <>
-                {!criativoOficial && (
+                {(
                   <>
                     <div className="cartao-vidro-interno px-4 py-3.5 text-xs leading-relaxed text-neutral-400">
                       <p className="font-semibold text-neutral-300">
@@ -820,12 +794,6 @@ export default function FormularioCampanha({
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-neutral-400">Botão</label>
-                      {criativoOficial ? (
-                        <p className="mt-1 h-10 flex items-center rounded-lg border border-white/10 bg-white/[0.02] px-3 text-sm text-neutral-400">
-                          {{ LEARN_MORE: "Saiba mais", SHOP_NOW: "Comprar agora", ORDER_NOW: "Peça agora", SIGN_UP: "Cadastre-se", CONTACT_US: "Fale conosco" }[callToAction] ?? callToAction}{" "}
-                          <span className="ml-1.5 text-[11px]">(definido pela Campanha-Mãe)</span>
-                        </p>
-                      ) : (
                         <select
                           value={callToAction}
                           onChange={(e) => setCallToAction(e.target.value)}
@@ -837,7 +805,7 @@ export default function FormularioCampanha({
                           <option value="SIGN_UP">Cadastre-se</option>
                           <option value="CONTACT_US">Fale conosco</option>
                         </select>
-                      )}
+
                     </div>
                   </>
                 )}

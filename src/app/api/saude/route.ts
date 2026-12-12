@@ -14,7 +14,7 @@ const VALIDADE_MS = 6 * 60 * 60 * 1000;
 
 /** Quantas campanhas estão realmente ativas agora, por conta — é só o que o card de Início mostra
  * (selo verde/laranja). Essa rota já calculou bem mais (selo de saúde, detecção de anomalia, gasto
- * 30d, insights do boost automático, Campanha-Mãe ativa), mas nada disso aparece no Início há um
+ * 30d, insights do boost automático), mas nada disso aparece no Início há um
  * tempo (ver Fase HH, que simplificou os cards) — continuar calculando tudo a cada visita era 4
  * chamadas à Meta por conta pra usar só 1 campo da resposta. Enxugado pra bater só 1 chamada por
  * conta (obterResumoCampanhasAtivas), com cache de 6h em smartads_saude_contas (mesma tabela de
