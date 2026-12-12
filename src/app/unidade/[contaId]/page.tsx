@@ -105,9 +105,9 @@ export default async function UnidadePage({ params }: { params: Promise<{ contaI
             </div>
           ))}
         </div>
-        {fin?.erro && <p className="text-xs text-amber-400">Última leitura financeira falhou: {String(fin.erro).slice(0, 160)}</p>}
+        {fin?.erro && <p className="text-xs text-warn">Última leitura financeira falhou: {String(fin.erro).slice(0, 160)}</p>}
         {ultimoBoost && !ultimoBoost.sucesso && (
-          <p className="text-xs text-amber-400">Último boost falhou: {String(ultimoBoost.erro_mensagem ?? "erro não informado").slice(0, 200)}</p>
+          <p className="text-xs text-warn">Último boost falhou: {String(ultimoBoost.erro_mensagem ?? "erro não informado").slice(0, 200)}</p>
         )}
 
         <div className="flex flex-wrap gap-2">

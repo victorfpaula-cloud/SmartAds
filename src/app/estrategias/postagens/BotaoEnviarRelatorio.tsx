@@ -30,7 +30,7 @@ export default function BotaoEnviarRelatorio() {
       <button
         onClick={enviar}
         disabled={estado === "enviando"}
-        className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-strong disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
       >
         <EnvelopeSimple size={14} weight="bold" />
         {estado === "enviando" ? "Enviando…" : estado === "enviado" ? "Enviado!" : "Enviar por e-mail"}

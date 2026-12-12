@@ -143,8 +143,8 @@ const ROTULO_COMPARATIVO_CURTO: Record<ComparativoRede, string> = {
 
 const CLASSE_COMPARATIVO_CURTO: Record<ComparativoRede, string> = {
   acima: "text-ok",
-  na_media: "text-sky-300",
-  abaixo: "text-amber-400",
+  na_media: "text-accent-strong",
+  abaixo: "text-warn",
   critico: "text-danger",
   sem_base: "",
 };
@@ -302,7 +302,7 @@ function CardUnidade({ unidade }: { unidade: CardData }) {
     adesivos.push(
       <div key="stories" className="col-span-2 rounded-lg bg-white/[0.04] px-2 py-1.5">
         <p
-          className={`min-h-[11px] leading-tight text-[8.5px] font-bold uppercase tracking-wide ${unidade.storiesHoje > 0 ? "text-sky-300" : "text-neutral-600"}`}
+          className={`min-h-[11px] leading-tight text-[8.5px] font-bold uppercase tracking-wide ${unidade.storiesHoje > 0 ? "text-accent-strong" : "text-neutral-600"}`}
         >
           Stories hoje
         </p>

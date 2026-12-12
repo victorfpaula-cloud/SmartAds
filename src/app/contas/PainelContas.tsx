@@ -248,7 +248,7 @@ export default function PainelContas({
             <button
               type="submit"
               disabled={criandoCliente}
-              className="h-10 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] hover:bg-accent-strong disabled:opacity-60"
+              className="h-10 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition active:scale-[0.98] hover:bg-accent-strong disabled:opacity-60"
             >
               {criandoCliente ? "Criando…" : "Adicionar cliente"}
             </button>
@@ -335,7 +335,7 @@ export default function PainelContas({
                           ) : (
                             <span
                               title="Sem Instagram vinculado a essa Página: Radar de posts, boost e relatório orgânico não funcionam nessa unidade."
-                              className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400"
+                              className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn"
                             >
                               Sem Instagram
                             </span>
@@ -443,7 +443,7 @@ function BannerConexaoMeta({ status }: { status: StatusMeta }) {
       </span>
       <a
         href="/api/auth/meta/login"
-        className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-center text-xs font-semibold text-white hover:bg-accent-strong"
+        className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-center text-xs font-semibold text-on-accent hover:bg-accent-strong"
       >
         Conectar Meta
       </a>
@@ -484,7 +484,7 @@ function AvisoCAPI() {
   return (
     <div className="cartao-vidro flex flex-col gap-2.5 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex items-start gap-2.5">
-        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500/30 to-indigo-500/5 text-indigo-200">
+        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500/30 to-indigo-500/5 text-accent-strong">
           <Sparkle size={13} weight="fill" />
         </div>
         <p className="text-xs leading-relaxed text-neutral-300">
@@ -602,7 +602,7 @@ function AdicionarConta({
             <button
               type="button"
               onClick={() => setUsandoPrincipal(true)}
-              className="h-9 rounded-lg bg-accent text-sm font-semibold text-white hover:bg-accent-strong"
+              className="h-9 rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong"
             >
               Usar a conexão principal
             </button>
@@ -617,7 +617,7 @@ function AdicionarConta({
           <>
             <a
               href={`/api/auth/meta/login?cliente=${encodeURIComponent(clienteId)}`}
-              className="flex h-9 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-white hover:bg-accent-strong"
+              className="flex h-9 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong"
             >
               Conectar pela Meta
             </a>
@@ -709,7 +709,7 @@ function AdicionarConta({
       <button
         type="submit"
         disabled={salvando}
-        className="mt-1 h-9 rounded-lg bg-accent text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-60"
+        className="mt-1 h-9 rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
       >
         {salvando ? "Associando…" : "Associar conta"}
       </button>

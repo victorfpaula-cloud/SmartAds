@@ -60,7 +60,7 @@ export default async function DuplicarCampanhaPage({
         </p>
         <h1 className="mt-1 font-display text-2xl font-bold">Duplicar: {modelo.nomeExibicao}</h1>
         {datasLimpas && (
-          <p className="mt-2 text-xs text-amber-300">As datas da campanha original já passaram — escolha as novas datas no passo do orçamento.</p>
+          <p className="mt-2 text-xs text-warn">As datas da campanha original já passaram — escolha as novas datas no passo do orçamento.</p>
         )}
 
         <FormularioCampanha

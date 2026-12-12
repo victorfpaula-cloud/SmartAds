@@ -34,7 +34,7 @@ export default async function Home() {
           {!acesso.restrito && (
             <Link
               href="/contas"
-              className="shrink-0 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white hover:bg-accent-strong"
+              className="shrink-0 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-on-accent hover:bg-accent-strong"
             >
               + Empresa ou cliente
             </Link>
@@ -47,7 +47,7 @@ export default async function Home() {
             {!acesso.restrito && (
               <Link
                 href="/contas"
-                className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+                className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
               >
                 Cadastrar a primeira
               </Link>
@@ -91,7 +91,7 @@ function alertasDaEmpresa(empresa: EmpresaInicio): AlertaEmpresa[] {
   if (empresa.saldoAcabando > 0) {
     alertas.push({
       texto: `${empresa.saldoAcabando} ${empresa.saldoAcabando > 1 ? "contas" : "conta"} com saldo acabando`,
-      cor: "bg-amber-500/15 text-amber-400",
+      cor: "bg-amber-500/15 text-warn",
       Icone: WarningCircle,
     });
   }

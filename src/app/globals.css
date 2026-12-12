@@ -7,52 +7,112 @@
    componente do mapa causa flash sem estilo na primeira renderização. */
 @import "leaflet/dist/leaflet.css";
 
-/* Vocabulário do "liquid glass" — a MESMA receita da tela de Reservas do chatbot-direct (o
-   dono pediu explicitamente pra replicar, não só "se inspirar"), centralizada aqui em vez de
-   repetida em cada componente, pra nunca mais um card ficar sem o vidro por esquecimento (foi
-   exatamente isso que aconteceu lá no chatbot-direct uma vez, e virou lição aprendida deles). */
-@layer components {
-  /* Card principal — o "vidro" de verdade: fundo translúcido com blur, borda com tinta de
-     índigo, sombra colorida (não preta pura) e um traço de luz fino no topo (before:) simulando
-     reflexo de superfície líquida. Entra com fade + leve subida. */
-  .cartao-vidro {
-    @apply animate-entrada relative rounded-2xl border border-indigo-500/15 bg-white/[0.04] backdrop-blur-xl shadow-[0_18px_42px_-16px_rgba(99,102,241,0.2),0_6px_14px_-6px_rgba(0,0,0,0.55)] before:pointer-events-none before:absolute before:inset-x-[8%] before:top-0 before:z-10 before:h-[1.5px] before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:content-[''] motion-reduce:animate-none;
-  }
-
-  /* Card aninhado (uma linha/item dentro de um .cartao-vidro) — mais recuado que o card por
-     fora, sem blur próprio (o de fora já borra o fundo de verdade; borrar de novo aqui só custa
-     desempenho sem ganho visual, e em alguns celulares dá artefato com vários aninhados). */
-  .cartao-vidro-interno {
-    @apply animate-entrada relative rounded-2xl border border-indigo-400/15 bg-gradient-to-br from-white/[0.025] to-[#0c0c0f]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.02),0_14px_30px_-16px_rgba(0,0,0,0.6)] before:pointer-events-none before:absolute before:inset-x-[12%] before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:content-[''] motion-reduce:animate-none;
-  }
-
-  /* Selo/estatística em destaque (número, badge de status) — mesmo degradê índigo com brilho de
-     topo, só que num formato mais compacto (xl em vez de 2xl). Precisa de overflow-hidden no uso
-     (o before some no canto se o elemento tiver corte arredondado). */
-  .selo-vidro {
-    @apply relative overflow-hidden rounded-xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/10 to-neutral-900 before:pointer-events-none before:absolute before:inset-x-[15%] before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:content-[''];
-  }
-
-  /* Botão circular de ícone (fechar, sair, atualizar) — vidro discreto, sem o brilho de topo dos
-     cards (é pequeno demais pra precisar). */
-  .botao-icone-vidro {
-    @apply flex items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-neutral-300 backdrop-blur-xl transition hover:border-white/20 hover:text-neutral-100;
-  }
-
-  /* Pílula ativa (aba selecionada) — preenchimento em degradê branco sutil com sombra interna,
-     em vez de só um fundo sólido chapado. */
-  .pilula-ativa {
-    @apply bg-gradient-to-br from-white/15 to-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_4px_14px_-6px_rgba(0,0,0,0.5)];
-  }
-
-  /* Barra cheia (cabeçalho fixo em cima, abas fixas embaixo) — a barra em si nunca tinha o
-     tratamento de vidro (só os botões dentro dela), por isso ficava lisa/plana em vez de parecer
-     vidro de verdade (reportado pelo dono comparando com o chatbot-direct). Mesma receita do
-     .cartao-vidro (fundo translúcido, sombra colorida, traço de luz), sem cantos arredondados —
-     a barra encosta nas duas bordas da tela — e sem animação de entrada (ela é fixa, não "entra"
-     quando a página muda, ficaria piscando a cada navegação). */
-  .barra-vidro {
-    @apply relative border-white/10 bg-white/[0.05] backdrop-blur-xl shadow-[0_8px_30px_-14px_rgba(99,102,241,0.35)] before:pointer-events-none before:absolute before:inset-x-[10%] before:top-0 before:z-10 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:content-[''];
+/* Temas: claro de dia, escuro à noite. Segue o iPhone (prefers-color-scheme) e dá para fixar um
+   dos dois com data-tema="claro" | "escuro" no <html> (ver SeletorTema e o script do layout).
+   As cores do Tailwind (tailwind.config.ts) leem essas variáveis em formato "R G B". */
+:root {
+  --branco: 255 255 255;
+  --n-50: 250 250 250; --n-100: 245 245 245; --n-200: 229 229 229; --n-300: 212 212 212; --n-400: 163 163 163;
+  --n-500: 115 115 115; --n-600: 82 82 82; --n-700: 64 64 64; --n-800: 38 38 38; --n-900: 23 23 23;
+  --ink-950: 7 8 10; --ink-900: 17 19 24; --ink-850: 21 23 29; --ink-800: 26 28 35;
+  --accent: 99 102 241; --accent-strong: 129 140 248;
+  --warn: 251 191 36; --danger: 248 113 113; --ok: 52 211 153;
+  --vidro: rgba(255, 255, 255, 0.07); --vidro-borda: rgba(255, 255, 255, 0.16); --vidro-brilho: rgba(255, 255, 255, 0.32);
+  --vidro-sombra: 0 16px 36px -16px rgba(0, 0, 0, 0.55);
+  --vidro-interno: rgba(255, 255, 255, 0.045); --vidro-interno-borda: rgba(255, 255, 255, 0.1);
+  --fundo-app: #0d1228;
+  --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(99, 102, 241, 0.34), transparent 70%),
+    radial-gradient(620px circle at 100% 26%, rgba(34, 170, 220, 0.2), transparent 70%),
+    radial-gradient(560px circle at 0% 100%, rgba(79, 70, 229, 0.22), transparent 70%);
+  
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema="escuro"]) {
+    --branco: 28 36 90;
+    --n-50: 20 26 53; --n-100: 20 26 53; --n-200: 31 39 71; --n-300: 46 54 88; --n-400: 75 84 118;
+    --n-500: 95 104 144; --n-600: 122 130 163; --n-700: 182 187 211; --n-800: 226 230 244; --n-900: 238 241 252;
+    --ink-950: 244 246 255; --ink-900: 236 239 252; --ink-850: 255 255 255; --ink-800: 230 234 250;
+    --accent: 83 87 230; --accent-strong: 67 56 202;
+    --warn: 169 106 10; --danger: 209 47 71; --ok: 11 154 104;
+    --vidro: rgba(255, 255, 255, 0.62); --vidro-borda: rgba(255, 255, 255, 0.95); --vidro-brilho: rgba(255, 255, 255, 1);
+    --vidro-sombra: 0 16px 36px -16px rgba(60, 70, 160, 0.3);
+    --vidro-interno: rgba(255, 255, 255, 0.6); --vidro-interno-borda: rgba(60, 70, 160, 0.1);
+    --fundo-app: #f4f6ff;
+    --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(147, 153, 255, 0.5), transparent 70%),
+      radial-gradient(620px circle at 100% 26%, rgba(125, 211, 252, 0.5), transparent 70%),
+      radial-gradient(560px circle at 0% 100%, rgba(165, 180, 252, 0.4), transparent 70%);
+    
+    color-scheme: light;
   }
 }
+:root[data-tema="claro"] {
+  --branco: 28 36 90;
+  --n-50: 20 26 53; --n-100: 20 26 53; --n-200: 31 39 71; --n-300: 46 54 88; --n-400: 75 84 118;
+  --n-500: 95 104 144; --n-600: 122 130 163; --n-700: 182 187 211; --n-800: 226 230 244; --n-900: 238 241 252;
+  --ink-950: 244 246 255; --ink-900: 236 239 252; --ink-850: 255 255 255; --ink-800: 230 234 250;
+  --accent: 83 87 230; --accent-strong: 67 56 202;
+  --warn: 169 106 10; --danger: 209 47 71; --ok: 11 154 104;
+  --vidro: rgba(255, 255, 255, 0.62); --vidro-borda: rgba(255, 255, 255, 0.95); --vidro-brilho: rgba(255, 255, 255, 1);
+  --vidro-sombra: 0 16px 36px -16px rgba(60, 70, 160, 0.3);
+  --vidro-interno: rgba(255, 255, 255, 0.6); --vidro-interno-borda: rgba(60, 70, 160, 0.1);
+  --fundo-app: #f4f6ff;
+  --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(147, 153, 255, 0.5), transparent 70%),
+    radial-gradient(620px circle at 100% 26%, rgba(125, 211, 252, 0.5), transparent 70%),
+    radial-gradient(560px circle at 0% 100%, rgba(165, 180, 252, 0.4), transparent 70%);
+  
+  color-scheme: light;
+}
 
+html { background-color: var(--fundo-app); }
+.fundo-app { background-color: var(--fundo-app); background-image: var(--fundo-luz); }
+
+/* Vidro fosco: superfície translúcida com desfoque, borda fina e um traço de luz no topo. A cor
+   vem das variáveis acima, então o mesmo componente serve para o tema claro e o escuro. */
+@layer components {
+  .cartao-vidro {
+    @apply animate-entrada relative rounded-2xl backdrop-blur-xl motion-reduce:animate-none;
+    background: var(--vidro);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), var(--vidro-sombra);
+  }
+
+  /* Card aninhado: sem desfoque próprio (o de fora já borra o fundo). */
+  .cartao-vidro-interno {
+    @apply animate-entrada relative rounded-2xl motion-reduce:animate-none;
+    background: var(--vidro-interno);
+    border: 1px solid var(--vidro-interno-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  }
+
+  /* Selo/estatística em destaque. Precisa de overflow-hidden no uso. */
+  .selo-vidro {
+    @apply relative overflow-hidden rounded-xl;
+    background: linear-gradient(135deg, rgb(var(--accent) / 0.14), var(--vidro-interno));
+    border: 1px solid rgb(var(--accent) / 0.25);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  }
+
+  /* Botão circular de ícone (fechar, sair, atualizar). */
+  .botao-icone-vidro {
+    @apply flex items-center justify-center rounded-full text-neutral-300 backdrop-blur-xl transition hover:text-neutral-100;
+    background: var(--vidro);
+    border: 1px solid var(--vidro-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho);
+  }
+
+  /* Pílula ativa (aba selecionada). */
+  .pilula-ativa {
+    background: rgb(var(--accent) / 0.2);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 4px 14px -6px rgb(var(--accent) / 0.4);
+  }
+
+  /* Barra cheia (cabeçalho fixo em cima, abas fixas embaixo). Sem cantos arredondados e sem
+     animação de entrada: ela é fixa e não pode piscar a cada navegação. */
+  .barra-vidro {
+    @apply relative backdrop-blur-xl;
+    background: var(--vidro);
+    border-color: var(--vidro-borda);
+    box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 8px 30px -14px rgb(var(--accent) / 0.35);
+  }
+}

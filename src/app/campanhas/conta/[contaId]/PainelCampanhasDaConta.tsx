@@ -61,9 +61,9 @@ const STATUS_INFO: Record<string, { rotulo: string; cor: string }> = {
   CAMPAIGN_PAUSED: { rotulo: "Pausada", cor: "bg-white/[0.06] text-neutral-400" },
   ARCHIVED: { rotulo: "Arquivada", cor: "bg-white/[0.06] text-neutral-500" },
   DELETED: { rotulo: "Excluída", cor: "bg-white/[0.06] text-neutral-500" },
-  PENDING_REVIEW: { rotulo: "Em análise", cor: "bg-amber-500/15 text-amber-400" },
-  IN_PROCESS: { rotulo: "Processando", cor: "bg-amber-500/15 text-amber-400" },
-  PREAPPROVED: { rotulo: "Pré-aprovada", cor: "bg-amber-500/15 text-amber-400" },
+  PENDING_REVIEW: { rotulo: "Em análise", cor: "bg-amber-500/15 text-warn" },
+  IN_PROCESS: { rotulo: "Processando", cor: "bg-amber-500/15 text-warn" },
+  PREAPPROVED: { rotulo: "Pré-aprovada", cor: "bg-amber-500/15 text-warn" },
   DISAPPROVED: { rotulo: "Reprovada", cor: "bg-danger/15 text-danger" },
   PENDING_BILLING_INFO: { rotulo: "Falta pagamento", cor: "bg-danger/15 text-danger" },
   WITH_ISSUES: { rotulo: "Com problema (pagamento)", cor: "bg-danger/15 text-danger" },
@@ -394,7 +394,7 @@ export default function PainelCampanhasDaConta({
                           }`}
                         >
                           <span
-                            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                            className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-accent shadow transition-all ${
                               campanha.effective_status === "ACTIVE" ? "left-[22px]" : "left-0.5"
                             }`}
                           />
@@ -558,7 +558,7 @@ function ModalAnotacoes({ campanha, onFechar }: { campanha: Campanha; onFechar: 
             <button
               type="submit"
               disabled={salvando || !texto.trim()}
-              className="h-9 w-fit rounded-lg bg-accent px-4 text-xs font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="h-9 w-fit rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               {salvando ? "Salvando…" : "Adicionar anotação"}
             </button>

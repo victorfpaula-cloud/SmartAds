@@ -36,13 +36,13 @@ export default function BotaoAtualizarRadar() {
       <button
         onClick={atualizar}
         disabled={atualizando}
-        className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
       >
         <ArrowsClockwise size={14} className={atualizando ? "animate-spin" : ""} />
         {atualizando ? "Atualizando…" : "Atualizar agora"}
       </button>
       {msg && (
-        <p className={`max-w-xs text-right text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-amber-400"}`}>{msg.texto}</p>
+        <p className={`max-w-xs text-right text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-warn"}`}>{msg.texto}</p>
       )}
     </div>
   );

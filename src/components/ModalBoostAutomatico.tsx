@@ -335,7 +335,7 @@ export default function ModalBoostAutomatico({
           <button
             type="submit"
             disabled={salvando}
-            className="h-10 w-full rounded-lg bg-accent text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+            className="h-10 w-full rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             {salvando ? "Salvando…" : "Salvar"}
           </button>

@@ -35,7 +35,7 @@ export default async function RitmoSaldoPage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-danger/15 px-3 py-1 font-semibold text-danger">{contagem("falta")} vão faltar</span>
-          <span className="rounded-full bg-amber-400/15 px-3 py-1 font-semibold text-amber-300">{contagem("sobra")} vão sobrar</span>
+          <span className="rounded-full bg-amber-400/15 px-3 py-1 font-semibold text-warn">{contagem("sobra")} vão sobrar</span>
           <span className="rounded-full bg-ok/15 px-3 py-1 font-semibold text-ok">{contagem("ok")} no ritmo</span>
           <span className="rounded-full bg-white/[0.06] px-3 py-1 text-neutral-400">{contagem("sem_ciclo")} sem ciclo definido</span>
         </div>

@@ -32,7 +32,7 @@ export default function ModoConsulta() {
         Acesso somente de consulta
       </div>
       {aviso && (
-        <div role="alert" className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-sm rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-center text-sm text-amber-200 backdrop-blur sm:bottom-6">
+        <div role="alert" className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-sm rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-3 text-center text-sm text-warn backdrop-blur sm:bottom-6">
           Seu acesso é somente de consulta — você não pode alterar nada aqui. Peça ao administrador se precisar.
         </div>
       )}

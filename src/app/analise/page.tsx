@@ -22,7 +22,7 @@ const ORDENS: Array<{ id: Ordem; rotulo: string }> = [
 const ROTULO_COMPARACAO: Record<Comparacao, { texto: string; classe: string }> = {
   barato: { texto: "mais barato que a média", classe: "bg-ok/15 text-ok" },
   media: { texto: "na média", classe: "bg-white/[0.06] text-neutral-400" },
-  caro: { texto: "mais caro que a média", classe: "bg-amber-500/15 text-amber-300" },
+  caro: { texto: "mais caro que a média", classe: "bg-amber-500/15 text-warn" },
   sem: { texto: "sem investimento", classe: "bg-white/[0.06] text-neutral-500" },
 };
 
@@ -99,7 +99,7 @@ export default async function AnalisePage({ searchParams }: { searchParams: { di
             <Link href={link({ cmp: !comparar })} className="flex items-center gap-2 text-[13px] text-neutral-300" aria-label="Comparar com o período anterior">
               Comparar com o período anterior
               <span className={`flex h-6 w-11 items-center rounded-full px-0.5 ${comparar ? "justify-end bg-accent" : "justify-start bg-white/15"}`}>
-                <span className="h-5 w-5 rounded-full bg-white" />
+                <span className="h-5 w-5 rounded-full bg-on-accent" />
               </span>
             </Link>
           </div>

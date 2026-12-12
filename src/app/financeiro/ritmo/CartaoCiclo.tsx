@@ -8,7 +8,7 @@ const dataBR = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5
 
 const COR: Record<CicloDaConta["status"], { faixa: string; chip: string; rotulo: string }> = {
   falta: { faixa: "bg-danger", chip: "bg-danger/15 text-danger", rotulo: "Vai faltar" },
-  sobra: { faixa: "bg-amber-400", chip: "bg-amber-400/15 text-amber-300", rotulo: "Vai sobrar" },
+  sobra: { faixa: "bg-amber-400", chip: "bg-amber-400/15 text-warn", rotulo: "Vai sobrar" },
   ok: { faixa: "bg-ok", chip: "bg-ok/15 text-ok", rotulo: "No ritmo" },
   ciclo_encerrado: { faixa: "bg-neutral-500", chip: "bg-white/[0.06] text-neutral-300", rotulo: "Ciclo encerrado" },
   sem_recarga: { faixa: "bg-neutral-600", chip: "bg-white/[0.06] text-neutral-400", rotulo: "Sem recarga" },
@@ -69,7 +69,7 @@ export default function CartaoCiclo({ c, comLink = true }: { c: CicloDaConta; co
             </div>
             <div className="relative h-2 overflow-hidden rounded-full bg-white/10">
               {pctGasto !== null && <div className={`absolute inset-y-0 left-0 rounded-full ${cor.faixa}`} style={{ width: `${pctGasto}%` }} />}
-              <div className="absolute inset-y-0 w-0.5 bg-white" style={{ left: `${pct}%` }} title="Hoje" />
+              <div className="absolute inset-y-0 w-0.5 bg-neutral-100" style={{ left: `${pct}%` }} title="Hoje" />
             </div>
           </div>
         )}

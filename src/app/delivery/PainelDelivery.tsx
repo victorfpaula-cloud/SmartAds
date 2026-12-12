@@ -61,14 +61,14 @@ function Cartao({ conta }: { conta: ContaDelivery }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
         {salvo.ifood ? (
-          <Link href={`${base}?canal=ifood`} className={`${botao} bg-accent text-white hover:bg-accent-strong`}>
+          <Link href={`${base}?canal=ifood`} className={`${botao} bg-accent text-on-accent hover:bg-accent-strong`}>
             Campanha iFood
           </Link>
         ) : (
           <span className={`${botao} cursor-not-allowed bg-white/5 text-neutral-500`}>Campanha iFood</span>
         )}
         {salvo.whats ? (
-          <Link href={`${base}?canal=whatsapp`} className={`${botao} bg-accent text-white hover:bg-accent-strong`}>
+          <Link href={`${base}?canal=whatsapp`} className={`${botao} bg-accent text-on-accent hover:bg-accent-strong`}>
             Campanha WhatsApp
           </Link>
         ) : (

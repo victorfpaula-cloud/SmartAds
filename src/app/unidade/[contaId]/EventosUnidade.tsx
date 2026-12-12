@@ -78,7 +78,7 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
           <button
             type="submit"
             disabled={salvando || !texto.trim()}
-            className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+            className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             {salvando ? "Salvando…" : "Registrar"}
           </button>

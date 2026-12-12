@@ -81,7 +81,7 @@ export default function PanoramaCampanhasRede({
           Gasto = soma do que todas as campanhas da conta gastaram de 1º de {nomeMes} até agora, direto da Meta.
         </p>
         {t.semDados > 0 && (
-          <p className="mt-1 text-[11px] text-amber-400">
+          <p className="mt-1 text-[11px] text-warn">
             {t.semDados} {t.semDados === 1 ? "conta ainda sem dados" : "contas ainda sem dados"} — clique em
             “Atualizar agora” (o cron passa a incluí-las na próxima rodada).
           </p>

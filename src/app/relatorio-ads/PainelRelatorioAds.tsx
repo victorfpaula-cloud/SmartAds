@@ -156,7 +156,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
           {visao !== "gerais" && <button
             onClick={baixarPdf}
             disabled={!dados || carregando || gerandoPdf}
-            className="ml-1 flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="ml-1 flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-on-accent transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
             <FilePdf size={16} weight="fill" />
             {gerandoPdf ? "Gerando…" : "Baixar PDF"}
@@ -201,7 +201,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
           }`}
         >
           <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-accent shadow transition-all ${
               organico ? "left-[22px]" : "left-0.5"
             }`}
           />
@@ -221,7 +221,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
             <button
               onClick={baixarPdfGerais}
               disabled={gerandoPdf}
-              className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-accent-strong disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-on-accent transition hover:bg-accent-strong disabled:opacity-50"
             >
               <FilePdf size={16} weight="fill" />
               {gerandoPdf ? "Gerando…" : "Baixar PDF"}
@@ -313,12 +313,12 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
           <div className="mt-4 h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={serie}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="rotulo" tick={{ fill: "#6b7280", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: "#6b7280", fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,136,170,0.22)" vertical={false} />
+                <XAxis dataKey="rotulo" tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
                 <Tooltip
-                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                  contentStyle={{ background: "#15171d", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }}
+                  cursor={{ fill: "rgba(128,136,170,0.12)" }}
+                  contentStyle={{ background: "rgb(var(--ink-850))", border: "1px solid rgba(128,136,170,0.3)", color: "rgb(var(--n-200))", borderRadius: 8, fontSize: 12 }}
                   formatter={(v: number) => [inteiro(v), "Alcance"]}
                 />
                 <Bar dataKey="alcance" fill="#818cf8" radius={[3, 3, 0, 0]} />

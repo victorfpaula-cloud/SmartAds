@@ -66,7 +66,7 @@ export default function PainelUsuarios({ empresas }: { empresas: Empresa[] }) {
   return (
     <div className="mt-6 space-y-6">
       {msg && (
-        <div className={`rounded-xl border px-4 py-2.5 text-sm ${msg.tipo === "ok" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.texto}</div>
+        <div className={`rounded-xl border px-4 py-2.5 text-sm ${msg.tipo === "ok" ? "border-emerald-500/30 bg-emerald-500/10 text-ok" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.texto}</div>
       )}
 
       <form onSubmit={criar} className="cartao-vidro space-y-4 p-5">
@@ -84,7 +84,7 @@ export default function PainelUsuarios({ empresas }: { empresas: Empresa[] }) {
           <input type="checkbox" checked={novo.podeEditar} onChange={(e) => setNovo({ ...novo, podeEditar: e.target.checked })} />
           Pode também criar/pausar campanhas e alterar configurações (desmarcado = só consulta)
         </label>
-        <button disabled={ocupado || novo.empresas.length === 0} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50">
+        <button disabled={ocupado || novo.empresas.length === 0} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-50">
           Criar acesso
         </button>
       </form>
@@ -132,7 +132,7 @@ function LinhaUsuario({ u, empresas, nomeEmpresa, ocupado, chamar }: {
       {editando && (
         <div className="space-y-3 border-t border-white/10 pt-3">
           <SeletorEmpresas empresas={empresas} valor={sel} onChange={setSel} />
-          <button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50" disabled={ocupado || sel.length === 0}
+          <button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent disabled:opacity-50" disabled={ocupado || sel.length === 0}
             onClick={async () => { if (await chamar(url, "PATCH", { empresas: sel }, "Empresas atualizadas.")) setEditando(false); }}>Salvar empresas</button>
         </div>
       )}

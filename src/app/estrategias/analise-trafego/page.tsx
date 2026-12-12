@@ -13,7 +13,7 @@ const D = (n: number | null, c = 1) => (n === null ? "—" : n.toLocaleString("p
 const dataBR = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
 
 const ESTILO: Record<TomInsight, { rotulo: string; classe: string; barra: string }> = {
-  atencao: { rotulo: "Atenção", classe: "border-amber-400/40 bg-amber-400/10 text-amber-200", barra: "bg-amber-400" },
+  atencao: { rotulo: "Atenção", classe: "border-amber-400/40 bg-amber-400/10 text-warn", barra: "bg-amber-400" },
   oportunidade: { rotulo: "Oportunidade", classe: "border-accent/40 bg-accent/10 text-accent-strong", barra: "bg-accent" },
   destaque: { rotulo: "Destaque", classe: "border-ok/40 bg-ok/10 text-ok", barra: "bg-ok" },
   info: { rotulo: "Para saber", classe: "border-white/14 bg-white/[0.03] text-neutral-300", barra: "bg-neutral-500" },
@@ -71,7 +71,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
     .sort((a, b) => (a.unidade === null ? -1 : b.unidade === null ? 1 : a.peso - b.peso || (a.unidade ?? "").localeCompare(b.unidade ?? "")));
   const varPct = (a: number, b: number) => (b > 0 ? Math.round((a / b - 1) * 100) : null);
   const cor = (valor: number | null, ref: number | null, menorMelhor: boolean) =>
-    valor === null || ref === null ? "" : (menorMelhor ? valor <= ref * 0.75 : valor >= ref * 1.35) ? "text-ok" : (menorMelhor ? valor >= ref * 1.35 : valor <= ref * 0.75) ? "text-amber-300" : "";
+    valor === null || ref === null ? "" : (menorMelhor ? valor <= ref * 0.75 : valor >= ref * 1.35) ? "text-ok" : (menorMelhor ? valor >= ref * 1.35 : valor <= ref * 0.75) ? "text-warn" : "";
 
   return (
     <>
@@ -125,7 +125,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
                 <div key={rotulo as string} className="cartao-vidro px-4 py-3">
                   <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">{rotulo}</p>
                   <p className="mt-0.5 text-lg font-bold text-neutral-100">{valor}</p>
-                  {typeof v === "number" && <p className={`text-[11px] ${v >= 0 ? "text-ok" : "text-amber-300"}`}>{v >= 0 ? "+" : ""}{v}% vs período anterior</p>}
+                  {typeof v === "number" && <p className={`text-[11px] ${v >= 0 ? "text-ok" : "text-warn"}`}>{v >= 0 ? "+" : ""}{v}% vs período anterior</p>}
                 </div>
               ))}
             </div>
@@ -142,7 +142,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
                         <div className="flex items-center gap-2.5">
                           <p className="text-[15px] font-bold text-neutral-100">{g.unidade ?? "Rede"}</p>
                           {g.indice !== null && (
-                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${g.indice >= 115 ? "bg-ok/15 text-ok" : g.indice <= 85 ? "bg-amber-400/15 text-amber-300" : "bg-white/[0.06] text-neutral-300"}`}>
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${g.indice >= 115 ? "bg-ok/15 text-ok" : g.indice <= 85 ? "bg-amber-400/15 text-warn" : "bg-white/[0.06] text-neutral-300"}`}>
                               índice {g.indice}
                             </span>
                           )}
@@ -207,7 +207,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
                     <tr key={u.contaId} className="border-t border-white/5 text-neutral-300">
                       <td className="py-2 pr-2">
                         <Link href={`/unidade/${u.contaId}`} className="font-medium text-neutral-100 hover:underline">{u.unidade}</Link>
-                        {u.erro && <p className="text-[10.5px] text-amber-300">sem leitura: {u.erro.slice(0, 60)}</p>}
+                        {u.erro && <p className="text-[10.5px] text-warn">sem leitura: {u.erro.slice(0, 60)}</p>}
                       </td>
                       <td className="py-2 text-right tabular-nums">{u.boostLigado ? R(u.boostDiario) : <span className="text-neutral-600">desligado</span>}</td>
                       <td className="py-2 text-right tabular-nums">{R(t.gastoDia)}</td>
@@ -222,7 +222,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
                       <td className={`py-2 text-right tabular-nums ${(m.visitasPerfil ?? 0) >= 10 ? cor(t.custoVisita, med.custoVisita, true) : ""}`}>{R(t.custoVisita)}</td>
                       <td className="py-2 text-right tabular-nums">{I(m.cliques ?? 0)}</td>
                       <td className={`py-2 text-right tabular-nums ${(m.cliques ?? 0) >= 10 ? cor(t.custoClique, med.custoClique, true) : ""}`}>{R(t.custoClique)}</td>
-                      <td className={`py-2 text-right tabular-nums ${t.frequencia !== null && t.frequencia >= (dias <= 7 ? 2.5 : 3.5) ? "text-amber-300" : ""}`}>{D(t.frequencia, 2)}</td>
+                      <td className={`py-2 text-right tabular-nums ${t.frequencia !== null && t.frequencia >= (dias <= 7 ? 2.5 : 3.5) ? "text-warn" : ""}`}>{D(t.frequencia, 2)}</td>
                       <td className="py-2 text-right tabular-nums text-neutral-500">{R(tAnt.custoEngajamento)}</td>
                     </tr>
                   ))}

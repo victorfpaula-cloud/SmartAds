@@ -41,13 +41,13 @@ export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: stri
       <button
         onClick={atualizar}
         disabled={rodando || contaIds.length === 0}
-        className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
       >
         <ArrowsClockwise size={15} className={rodando ? "animate-spin" : ""} />
         {rodando ? `Atualizando ${feitas}/${contaIds.length}…` : "Atualizar dados"}
       </button>
       {feitas !== null && !rodando && (
-        <p className={`text-[11px] ${falhas ? "text-amber-400" : "text-ok"}`}>
+        <p className={`text-[11px] ${falhas ? "text-warn" : "text-ok"}`}>
           {falhas ? `Pronto, mas ${falhas} unidade(s) não vieram — veja a tabela.` : "Atualizado."}
         </p>
       )}

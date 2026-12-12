@@ -157,7 +157,7 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
                   )}
                 </label>
                 {sem ? (
-                  <p className="mt-1 pl-6 text-[11px] text-amber-400">
+                  <p className="mt-1 pl-6 text-[11px] text-warn">
                     Sem público salvo —{" "}
                     <Link href="/publicos" className="underline">
                       crie um em Públicos
@@ -264,7 +264,7 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
           <button
             onClick={publicar}
             disabled={!pronto}
-            className="h-11 rounded-lg bg-accent px-6 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+            className="h-11 rounded-lg bg-accent px-6 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             {enviando ? "Criando…" : `Criar em ${escolhidas.length || ""} unidade${escolhidas.length === 1 ? "" : "s"}`}
           </button>

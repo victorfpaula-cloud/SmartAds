@@ -26,7 +26,7 @@ function Divisao({ parte, unidadesComIg }: { parte: ParteOrganicoTrafego | null;
         <div className="bg-sky-400/80" style={{ width: `${pctTrafego}%` }} />
       </div>
       <p className="mt-1 text-[11px] text-neutral-500">
-        <span className="text-emerald-300">{compacto(parte.organico)} orgânico</span> · <span className="text-sky-300">{compacto(parte.trafego)} tráfego ({pctTrafego}%)</span>
+        <span className="text-ok">{compacto(parte.organico)} orgânico</span> · <span className="text-accent-strong">{compacto(parte.trafego)} tráfego ({pctTrafego}%)</span>
       </p>
       {(parte.unidades < unidadesComIg || parte.limitadas > 0) && (
         <p className="mt-0.5 text-[10.5px] text-neutral-600">
@@ -310,7 +310,7 @@ export default async function SaudeDaRedePage({ searchParams }: { searchParams: 
                     ) : (
                       <td colSpan={7} className="px-4 py-3 text-xs text-neutral-500">
                         {l.status === "sem_dados" && "Ainda sem números — clique em Atualizar dados."}
-                        {l.status === "erro" && <span className="text-amber-400">Não veio da Meta: {l.mensagem}</span>}
+                        {l.status === "erro" && <span className="text-warn">Não veio da Meta: {l.mensagem}</span>}
                         {l.status === "repetida" && l.mensagem}
                         {l.status === "sem_instagram" && `Sem Instagram conectado${l.gasto > 0 ? ` · investiu ${real.format(l.gasto)}` : ""}.`}
                       </td>

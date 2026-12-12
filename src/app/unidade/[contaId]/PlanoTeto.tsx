@@ -79,7 +79,7 @@ export default function PlanoTeto({ contaId, tetoInicial }: { contaId: string; t
         </div>
         <div className="flex items-center gap-2">
           <input value={teto} onChange={(e) => setTeto(e.target.value)} inputMode="decimal" placeholder="Ex.: 1000" className="h-9 w-28 rounded-lg border border-white/14 bg-ink-850 px-2.5 text-sm text-neutral-100" />
-          <button onClick={salvarTeto} disabled={ocupado !== null} className="h-9 rounded-lg bg-accent px-3.5 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40">
+          <button onClick={salvarTeto} disabled={ocupado !== null} className="h-9 rounded-lg bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40">
             Salvar
           </button>
         </div>

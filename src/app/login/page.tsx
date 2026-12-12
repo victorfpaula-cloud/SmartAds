@@ -86,7 +86,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={enviando}
-              className="mt-1.5 h-11 rounded-[11px] bg-accent text-[13.5px] font-bold text-white shadow-[0_8px_24px_-6px_rgba(99,102,241,0.45)] transition hover:bg-accent-strong disabled:opacity-60"
+              className="mt-1.5 h-11 rounded-[11px] bg-accent text-[13.5px] font-bold text-on-accent shadow-[0_8px_24px_-6px_rgba(99,102,241,0.45)] transition hover:bg-accent-strong disabled:opacity-60"
             >
               {enviando ? "Entrando…" : "Entrar"}
             </button>

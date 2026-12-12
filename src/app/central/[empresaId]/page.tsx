@@ -45,7 +45,7 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
     new Date(`${mesAtualEmSaoPaulo()}-01T00:00:00Z`)
   );
-  const tomSituacao = { ok: "text-ok", atencao: "text-amber-400", critico: "text-danger", neutro: "text-neutral-400" };
+  const tomSituacao = { ok: "text-ok", atencao: "text-warn", critico: "text-danger", neutro: "text-neutral-400" };
 
   return (
     <>
@@ -62,7 +62,7 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
           </div>
           <Link
             href="/campanhas/nova"
-            className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong"
+            className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
           >
             + Nova campanha
           </Link>

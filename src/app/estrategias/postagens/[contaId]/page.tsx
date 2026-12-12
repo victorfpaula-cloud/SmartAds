@@ -20,8 +20,8 @@ export const dynamic = "force-dynamic";
 
 const CLASSE_COMPARATIVO: Record<ComparativoRede, string> = {
   acima: "bg-ok/15 text-ok",
-  na_media: "bg-indigo-500/15 text-indigo-300",
-  abaixo: "bg-amber-500/15 text-amber-400",
+  na_media: "bg-indigo-500/15 text-accent-strong",
+  abaixo: "bg-amber-500/15 text-warn",
   critico: "bg-danger/15 text-danger",
   sem_base: "bg-white/[0.06] text-neutral-400",
 };

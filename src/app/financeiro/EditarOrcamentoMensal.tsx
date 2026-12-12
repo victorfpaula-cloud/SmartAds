@@ -71,7 +71,7 @@ export default function EditarOrcamentoMensal({
       <button
         type="submit"
         disabled={salvando}
-        className="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+        className="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
       >
         {salvando ? "Salvando…" : "Salvar"}
       </button>

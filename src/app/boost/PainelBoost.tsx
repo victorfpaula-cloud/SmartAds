@@ -59,7 +59,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
                       <span className={c.boost_automatico_ativo ? "font-semibold text-ok" : "text-neutral-500"}>
                         {c.boost_automatico_ativo ? "Ligado" : "Desligado"}
                       </span>
-                      {semPublico && <p className="text-[10.5px] text-amber-400">falta escolher o público</p>}
+                      {semPublico && <p className="text-[10.5px] text-warn">falta escolher o público</p>}
                     </td>
                     <td className="px-4 py-3 text-neutral-300">{ROTULO_ENTREGA[tipo]}</td>
                     <td className="px-4 py-3 text-neutral-300">{orc ? reais(orc) : "—"}</td>

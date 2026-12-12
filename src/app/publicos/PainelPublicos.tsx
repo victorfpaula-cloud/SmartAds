@@ -86,7 +86,7 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
           <h2 className="text-sm font-semibold text-neutral-200">Públicos desse cliente</h2>
           <button
             onClick={() => setCriando(!criando)}
-            className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-strong"
+            className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-strong"
           >
             {criando ? "Cancelar" : "+ Novo público"}
           </button>
@@ -104,7 +104,7 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
             <button
               type="submit"
               disabled={salvando || !nomeNovo.trim() || publicoNovo.localizacoes.length === 0}
-              className="h-10 w-fit rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="h-10 w-fit rounded-lg bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               {salvando ? "Salvando…" : "Salvar público"}
             </button>
