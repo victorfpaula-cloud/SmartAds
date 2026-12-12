@@ -46,13 +46,14 @@ export interface ItemMenu {
 }
 
 const COLUNAS: Record<number, string> = {
-  3: "md:grid-cols-3",
-  4: "md:grid-cols-4",
-  5: "md:grid-cols-5",
-  6: "md:grid-cols-6",
-  7: "md:grid-cols-7",
-  8: "md:grid-cols-8",
-  9: "md:grid-cols-9",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+  7: "grid-cols-7",
+  8: "grid-cols-8",
+  9: "grid-cols-9",
 };
 
 /** Botões do menu — ícone + nome, em grade (quebra em duas linhas quando falta espaço). O ativo é o
@@ -73,7 +74,7 @@ export default function MenuNavegacao({ itens }: { itens: ItemMenu[] }) {
   }
 
   return (
-    <nav className={`grid grid-cols-4 gap-1.5 ${COLUNAS[itens.length] ?? "md:grid-cols-6"}`}>
+    <nav aria-label="Seções principais" className={`grid gap-1.5 ${COLUNAS[itens.length] ?? "grid-cols-6"}`}>
       {itens.map((i) => {
         const Ico = i.icone ? ICONES[i.icone] : null;
         const ligado = ativo === i.href;
@@ -81,6 +82,7 @@ export default function MenuNavegacao({ itens }: { itens: ItemMenu[] }) {
           <Link
             key={i.href + i.label}
             href={i.href}
+            aria-current={ligado ? "page" : undefined}
             prefetch={i.href.startsWith("/api/") ? false : undefined}
             className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-[12px] leading-tight ${
               ligado

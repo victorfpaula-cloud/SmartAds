@@ -22,13 +22,12 @@ export default function AbasPagina({ abas, destaque = false }: { abas: AbaPagina
   if (destaque) {
     // Controle segmentado: uma linha só, cada aba com a mesma largura (rola de lado se não couber).
     return (
-      <div role="tablist" className="scrollbar-none mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+      <nav aria-label="Seções" className="scrollbar-none mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.04] p-1">
         {abas.map((a) => (
           <Link
             key={a.href}
             href={a.href}
-            role="tab"
-            aria-selected={bate(a)}
+            aria-current={bate(a) ? "page" : undefined}
             className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2.5 text-center text-sm ${
               bate(a) ? "pilula-ativa font-semibold text-neutral-100" : "font-medium text-neutral-400 hover:text-neutral-200"
             }`}
@@ -36,7 +35,7 @@ export default function AbasPagina({ abas, destaque = false }: { abas: AbaPagina
             {a.label}
           </Link>
         ))}
-      </div>
+      </nav>
     );
   }
   return (
@@ -45,6 +44,7 @@ export default function AbasPagina({ abas, destaque = false }: { abas: AbaPagina
         <Link
           key={a.href}
           href={a.href}
+          aria-current={bate(a) ? "page" : undefined}
           className={
             bate(a)
               ? "pilula-ativa rounded-lg px-3.5 py-2 text-[13px] font-semibold text-neutral-100"

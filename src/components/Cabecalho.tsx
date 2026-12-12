@@ -84,7 +84,7 @@ const CLASSE_CHIP = "flex min-w-0 items-center gap-1.5 rounded-full border borde
 /** A etiqueta da conta aberta: toque para trocar de conta (quando a pessoa pode). */
 function ChipConta({ podeVoltar, children }: { podeVoltar: boolean; children: React.ReactNode }) {
   return podeVoltar ? (
-    <Link prefetch={false} href={limpar("/")} aria-label="Trocar de conta" className={CLASSE_CHIP}>
+    <Link prefetch={false} href={limpar("/")} title="Trocar de conta" className={CLASSE_CHIP}>
       {children}
     </Link>
   ) : (
@@ -122,7 +122,7 @@ export default async function Cabecalho({
   ];
   const grupos: GrupoMenu[] = ajustes.length ? [{ titulo: "Conta", itens: ajustes }] : [];
   // Em tela de gestão geral (contas, acessos) criar campanha não faz sentido.
-  const podeCriar = !acesso.restrito || acesso.podeEditar;
+  const podeCriar = !!ambiente && (!acesso.restrito || acesso.podeEditar);
 
   return (
     <>
@@ -149,7 +149,7 @@ export default async function Cabecalho({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {podeCriar && !PAGINAS_GERAIS.slice(1).includes(ativo) && <BotaoCriarTopo />}
+              {podeCriar && <BotaoCriarTopo />}
               <BotaoMenuMovel />
             </div>
           </div>

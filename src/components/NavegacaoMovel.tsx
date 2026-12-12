@@ -93,8 +93,8 @@ function melhorMatch(caminho: string, hrefs: Array<{ chave: string; prefixos: st
   return ativo;
 }
 
-/** Navegação do celular: barra de baixo com 4 destinos e o botão "+" (criar) no meio, mais a folha do
- * menu completo (aberta pelo botão "Menu" do topo). No computador nada disso aparece. */
+/** Navegação do celular: barra de baixo com as abas fixas (1 a 5), mais as folhas "Criar" e "Ajustes"
+ * (abertas pelos botões do topo, no celular e no computador). */
 export default function NavegacaoMovel({
   barra,
   grupos,
@@ -107,6 +107,7 @@ export default function NavegacaoMovel({
   const caminho = usePathname() ?? "/";
   const [aberta, setAberta] = useState<null | "menu" | "criar">(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
+  const folha = useRef<HTMLDivElement>(null);
   const origemDoFoco = useRef<HTMLElement | null>(null);
 
   useEffect(() => setAberta(null), [caminho]);
@@ -135,7 +136,24 @@ export default function NavegacaoMovel({
 
   useEffect(() => {
     if (!aberta) return;
-    const aoTeclar = (e: KeyboardEvent) => e.key === "Escape" && setAberta(null);
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setAberta(null);
+      if (e.key !== "Tab") return;
+      // Mantém o Tab dentro da folha aberta.
+      const itens = Array.from(
+        folha.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]):not([tabindex="-1"])') ?? []
+      );
+      if (!itens.length) return;
+      const primeiro = itens[0];
+      const ultimo = itens[itens.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && document.activeElement === ultimo) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    };
     const antes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", aoTeclar);
@@ -185,8 +203,9 @@ export default function NavegacaoMovel({
 
       {aberta && (
         <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-start sm:pt-20">
-          <button type="button" aria-label="Fechar" onClick={() => setAberta(null)} className="absolute inset-0 bg-black/70" />
+          <button type="button" aria-label="Fechar" onClick={() => setAberta(null)} tabIndex={-1} aria-hidden="true" className="absolute inset-0 bg-black/70" />
           <div
+            ref={folha}
             role="dialog"
             aria-modal="true"
             aria-label={aberta === "menu" ? "Ajustes" : "Criar"}
