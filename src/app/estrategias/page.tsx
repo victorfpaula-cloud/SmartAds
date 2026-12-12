@@ -1,11 +1,12 @@
 import Cabecalho from "@/components/Cabecalho";
 import { exigirAmbiente } from "@/lib/ambiente";
 import VoltarParaContas from "@/components/VoltarParaContas";
+import ResumoNumeros, { periodoDaBusca } from "@/components/ResumoNumeros";
 import PainelEstrategias from "./PainelEstrategias";
 
 export const dynamic = "force-dynamic";
 
-export default async function EstrategiasPage() {
+export default async function EstrategiasPage({ searchParams }: { searchParams: { dias?: string; cmp?: string } }) {
   const ambiente = await exigirAmbiente("franquia");
   return (
     <>
@@ -16,6 +17,9 @@ export default async function EstrategiasPage() {
         <p className="mt-1 text-sm text-neutral-400">{ambiente.nome} · o que precisa de você hoje.</p>
         <div className="mt-6">
           <PainelEstrategias empresaId={ambiente.id} />
+        </div>
+        <div className="mt-8">
+          <ResumoNumeros empresaId={ambiente.id} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base="/estrategias" />
         </div>
       </main>
     </>
