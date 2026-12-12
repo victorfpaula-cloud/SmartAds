@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
+import FilaDeAlertas from "@/components/FilaDeAlertas";
+import { gerarAlertas } from "@/lib/alertas";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerAmbiente } from "@/lib/ambiente";
@@ -29,9 +31,10 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
   // Entrou direto pelo link: trava o ambiente dessa conta pro menu e as telas seguintes.
   if ((await lerAmbiente())?.id !== empresa.id) redirect(`/api/ambiente?empresa=${empresa.id}`);
 
-  const [{ unidades, atualizadoEm }, contasFin] = await Promise.all([
+  const [{ unidades, atualizadoEm }, contasFin, alertas] = await Promise.all([
     obterResumoPorUnidade({ apenasFranquia: false, empresaId }),
     coletarFinanceiro(empresaId),
+    gerarAlertas(empresaId).catch(() => []),
   ]);
   const fin = contasFin[0];
   const situacao = fin ? descreverSituacaoConta(fin.statusConta, fin.motivoDesativacao) : null;
@@ -53,9 +56,9 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">{empresa.nome}</h1>
+            <h1 className="font-display text-3xl font-bold">Início</h1>
             <p className="mt-1 text-sm text-neutral-400">
-              Resumo da conta:{" "}
+              {empresa.nome} ·{" "}
               {situacao && <span className={`font-semibold ${tomSituacao[situacao.tom]}`}>{situacao.texto}</span>}
               {situacao?.detalhe ? ` — ${situacao.detalhe}` : ""}
             </p>
@@ -68,7 +71,11 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
           </Link>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mt-6">
+          <FilaDeAlertas alertas={alertas} />
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Numero rotulo="Campanhas no ar" valor={String(campanhasNoAr)} aviso={paradasSemSaldo > 0 ? `${paradasSemSaldo} parada${paradasSemSaldo > 1 ? "s" : ""} sem saldo` : undefined} />
           <Numero rotulo={`Gasto em ${nomeMes}`} valor={gastoMes !== null ? reais(gastoMes) : "—"} />
           <Numero

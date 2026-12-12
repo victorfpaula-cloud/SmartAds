@@ -16,6 +16,7 @@ export default async function Home() {
   const acesso = await lerAcesso();
   const todas = await obterEmpresasParaInicio();
   const empresas = acesso.restrito ? todas.filter((e) => acesso.empresas.includes(e.id)) : todas;
+  const hoje = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
 
   return (
@@ -24,12 +25,8 @@ export default async function Home() {
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">Início</h1>
-            <p className="mt-1 text-sm text-neutral-400">
-              {acesso.restrito
-                ? "Escolha a empresa pra entrar na central dela."
-                : "Escolha a empresa pra entrar na central dela. Pra cadastrar cliente novo ou conectar a Meta, é em Contas."}
-            </p>
+            <h1 className="font-display text-3xl font-bold">Início</h1>
+            <p className="mt-1 text-sm capitalize text-neutral-400">{hoje}</p>
           </div>
           {!acesso.restrito && (
             <Link
@@ -55,13 +52,13 @@ export default async function Home() {
           </div>
         ) : (
           <>
-            <h2 className="mt-6 text-sm font-semibold text-neutral-300">Suas contas</h2>
+            <PrecisaDeVoce empresas={empresas} />
+            <h2 className="mt-8 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Suas contas</h2>
             <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
               {empresas.map((empresa) => (
                 <CardEmpresa key={empresa.id} empresa={empresa} nomeMes={nomeMes} />
               ))}
             </div>
-            <HojeGeral empresas={empresas} nomeMes={nomeMes} />
           </>
         )}
 
@@ -173,61 +170,45 @@ function Numero({ rotulo, valor, icone }: { rotulo: string; valor: string; icone
   );
 }
 
-/** "Hoje" de todas as contas juntas, só com o que o Início já carrega (nenhuma consulta nova). */
-function HojeGeral({ empresas, nomeMes }: { empresas: EmpresaInicio[]; nomeMes: string }) {
-  const total = (f: (e: EmpresaInicio) => number) => empresas.reduce((t, e) => t + f(e), 0);
-  const boostsNoAr = total((e) => e.boostsNoAr);
-  const boostsComErro = total((e) => e.boostsComErro);
-  const gasto = empresas.some((e) => e.gastoMesCentavos !== null) ? total((e) => e.gastoMesCentavos ?? 0) : null;
+/** O que pede atenção em todas as contas, no topo do Início (só com o que ele já carrega). */
+function PrecisaDeVoce({ empresas }: { empresas: EmpresaInicio[] }) {
   const pendencias = empresas
     .map((e) => ({ empresa: e, alertas: alertasDaEmpresa(e) }))
     .filter((p) => p.alertas.length > 0);
 
   return (
-    <section className="mt-8">
-      <h2 className="text-sm font-semibold text-neutral-300">Hoje</h2>
-      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="cartao-vidro px-4 py-3.5">
-          <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} icone={<Lightning size={12} weight="fill" className="text-ok" />} />
-        </div>
-        <div className="cartao-vidro px-4 py-3.5">
-          <Numero rotulo="Boosts com erro" valor={String(boostsComErro)} />
-        </div>
-        <div className="cartao-vidro px-4 py-3.5">
-          <Numero rotulo="Campanhas no ar" valor={String(total((e) => e.campanhasNoAr))} />
-        </div>
-        <div className="cartao-vidro px-4 py-3.5">
-          <Numero rotulo={`Gasto em ${nomeMes}`} valor={gasto !== null ? formatoReal.format(gasto / 100) : "—"} />
-        </div>
-      </div>
-
-      <div className="cartao-vidro mt-4 p-5">
-        <h3 className="text-sm font-semibold text-neutral-100">Precisa de você</h3>
-        {pendencias.length === 0 ? (
-          <p className="mt-2 text-sm text-ok">Tudo em dia: nenhuma conta pede atenção agora.</p>
-        ) : (
-          <ul className="mt-3 flex flex-col gap-2">
-            {pendencias.map(({ empresa, alertas }) => (
-              <li key={empresa.id}>
-                <Link
-                  prefetch={false}
-                  href={empresa.href}
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 px-3.5 py-3 transition hover:border-accent/40"
-                >
-                  <span className="text-sm font-semibold text-neutral-100">{empresa.nome}</span>
-                  {alertas.map((a) => (
-                    <span key={a.texto} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${a.cor}`}>
-                      <a.Icone size={12} weight="fill" />
-                      {a.texto}
-                    </span>
-                  ))}
-                  <ArrowRight size={16} className="ml-auto text-neutral-600" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <section className="mt-6" aria-labelledby="precisa">
+      <h2 id="precisa" className={`font-display text-xl font-bold ${pendencias.length ? "text-neutral-100" : "text-ok"}`}>
+        {pendencias.length === 0
+          ? "Tudo certo por hoje"
+          : `${pendencias.length} ${pendencias.length === 1 ? "conta precisa" : "contas precisam"} de você`}
+      </h2>
+      {pendencias.length === 0 ? (
+        <p className="mt-1 text-sm text-neutral-400">Nenhuma conta pede atenção agora.</p>
+      ) : (
+        <ul className="cartao-vidro mt-3 divide-y divide-white/5 overflow-hidden">
+          {pendencias.map(({ empresa, alertas }) => (
+            <li key={empresa.id}>
+              <Link prefetch={false} href={empresa.href} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04]">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold text-neutral-100">{empresa.nome}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {alertas.map((a) => (
+                      <span key={a.texto} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${a.cor}`}>
+                        <a.Icone size={12} weight="fill" />
+                        {a.texto}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-1.5 text-[13px] font-semibold text-neutral-100">
+                  Abrir
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
