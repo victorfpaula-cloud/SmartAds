@@ -10,7 +10,7 @@ export interface AbaPagina {
   tambem?: string[];
 }
 
-/** Abas dentro de uma tela (ex.: Moldes | Campanhas-Mãe | Planos). Só mudam a seção; o menu de cima
+/** Abas dentro de uma tela (ex.: No ar | Últimas 24h). Só mudam a seção; o menu de cima
  * continua o mesmo. */
 export default function AbasPagina({ abas, destaque = false }: { abas: AbaPagina[]; destaque?: boolean }) {
   const caminho = usePathname() ?? "";
