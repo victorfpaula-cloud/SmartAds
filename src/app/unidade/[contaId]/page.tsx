@@ -8,9 +8,10 @@ import { calcularPrevisaoSaldo } from "@/lib/financeiro/previsaoSaldo";
 import EmailRelatorioMensal from "@/app/contas/EmailRelatorioMensal";
 import PlanoTeto from "./PlanoTeto";
 import CartaoCiclo from "@/app/financeiro/ritmo/CartaoCiclo";
-import { calcularCiclosDasContas } from "@/lib/cicloSaldo";
+import { lerCiclosEmCache } from "@/lib/cicloSaldo";
 import MelhoresPosts from "./MelhoresPosts";
 import EventosUnidade from "./EventosUnidade";
+import { CartaoDelivery } from "@/app/delivery/PainelDelivery";
 import SimuladorResultado, { type ItemSimulador } from "./SimuladorResultado";
 import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
 import { ajustarPorInvestimento, custoPorMil, julgarPorInvestimento, variacao } from "@/lib/analiseResumo";
@@ -220,14 +221,19 @@ export default async function UnidadePage({
             <div className="cartao-vidro p-5">
               <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
               {!acesso.restrito && <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />}
-              <p className="mt-3 text-xs text-neutral-400">
-                Link do iFood: <strong className="text-neutral-200">{conta.link_ifood ? "salvo" : "não cadastrado"}</strong> · Link do WhatsApp:{" "}
-                <strong className="text-neutral-200">{conta.link_whatsapp ? "salvo" : "não cadastrado"}</strong> ·{" "}
-                <Link href="/delivery" className="text-accent-strong hover:underline">
-                  editar em Delivery
-                </Link>
-              </p>
             </div>
+            <section className="flex flex-col gap-2" aria-labelledby="delivery">
+              <h2 id="delivery" className="font-display text-base font-bold">Delivery</h2>
+              <CartaoDelivery
+                conta={{
+                  id: contaId,
+                  nome: nomeConta,
+                  unidade: cliente.nome,
+                  linkIfood: (conta.link_ifood as string | null) ?? "",
+                  linkWhatsapp: (conta.link_whatsapp as string | null) ?? "",
+                }}
+              />
+            </section>
             <div className="cartao-vidro divide-y divide-white/5 overflow-hidden">
               <Atalho href={`/relatorio-ads?conta=${contaId}`} titulo="Relatório em PDF" detalhe="Só desta unidade, pronto para enviar" />
               <Atalho href="/publicos" titulo="Públicos" detalhe="Localização e interesse" />
@@ -284,8 +290,8 @@ async function Resumo(props: {
   ]);
   const minhas = alertas.filter((a) => a.unidade === props.unidade);
   const linha = analise?.unidades.find((u) => u.contaId === props.contaId) ?? null;
-  const atual: Metricas | null = linha && !linha.erro ? linha.atual.tudo : null;
-  const anterior: Metricas | null = linha && !linha.erro ? linha.anterior.tudo : null;
+  const atual: Metricas | null = linha && !linha.erro ? linha.atual?.tudo ?? null : null;
+  const anterior: Metricas | null = linha && !linha.erro ? linha.anterior?.tudo ?? null : null;
 
   const periodos = (
     <nav aria-label="Período" className="flex gap-2">
@@ -323,7 +329,9 @@ async function Resumo(props: {
       <div className="flex flex-col gap-4">
         {periodos}
         <p className="cartao-vidro px-5 py-6 text-sm text-neutral-400">
-          Ainda não há números guardados deste período. Abra Resultados → Análise e toque em “Atualizar agora”.
+          {linha?.erro
+            ? "A última leitura desta unidade na Meta falhou. Em Resultados → Análise, toque em “Atualizar agora” para tentar de novo."
+            : "Ainda não há números guardados deste período para esta unidade. Em Resultados → Análise, toque em “Atualizar agora”."}
         </p>
         <FilaDeAlertas alertas={minhas} />
       </div>
@@ -352,7 +360,7 @@ async function Resumo(props: {
   const item = (rotulo: string, minha: number, redeTotal: number): ItemSimulador =>
     minha > 0 && atual.gasto > 0
       ? { rotulo, resultadoBase: minha, gastoBase: atual.gasto, fonte: "unidade" }
-      : { rotulo, resultadoBase: redeTotal, gastoBase: rede.gasto, fonte: "rede" };
+      : { rotulo, resultadoBase: rede.gasto > 0 ? redeTotal : 0, gastoBase: rede.gasto, fonte: "rede" };
   const itensSim: ItemSimulador[] = [
     item("Pessoas alcançadas", atual.alcance, rede.alcance),
     item("Interações (curtidas, comentários, compartilhamentos)", atual.interacoes, rede.interacoes),
@@ -387,6 +395,14 @@ async function Resumo(props: {
 
   return (
     <div className="flex flex-col gap-4">
+      {props.semSaldo && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
+          <p className="text-sm font-semibold text-danger">Sem saldo na conta de anúncios.</p>
+          <a href={props.linkSaldo} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent">
+            + Adicionar saldo
+          </a>
+        </div>
+      )}
       {periodos}
       <div className="flex items-center justify-between gap-3">{chave}</div>
 
@@ -445,7 +461,8 @@ async function Financeiro(props: {
   tetoInicial: number | null;
   cartaoPrePago: boolean;
 }) {
-  const [ciclo] = await calcularCiclosDasContas([props.contaId]).catch(() => []);
+  // Só lê o que o cron do ritmo do saldo já guardou: abrir a aba nunca chama a Meta.
+  const ciclo = (await lerCiclosEmCache([props.contaId]).catch(() => new Map())).get(props.contaId);
   const tomDias = props.diasRestantes === null ? "text-neutral-100" : props.diasRestantes <= 3 ? "text-danger" : props.diasRestantes <= 7 ? "text-warn" : "text-ok";
   return (
     <section className="flex flex-col gap-4">

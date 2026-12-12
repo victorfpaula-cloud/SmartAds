@@ -20,7 +20,9 @@ const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curr
  * resultado). */
 export default function SimuladorResultado({ itens, expoente }: { itens: ItemSimulador[]; expoente: number }) {
   const [texto, setTexto] = useState("100");
-  const valor = Math.max(0, parseFloat(texto.replace(",", ".")) || 0);
+  // Aceita "1.000,50", "1000,5" e "1000.5": com vírgula, os pontos são separador de milhar.
+  const limpo = texto.includes(",") ? texto.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(texto) ? texto.replace(/\./g, "") : texto;
+  const valor = Math.max(0, parseFloat(limpo) || 0);
 
   return (
     <section className="cartao-vidro p-5" aria-labelledby="simulador">

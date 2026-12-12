@@ -13,7 +13,7 @@ export interface ContaDelivery {
 
 const campo = "mt-1 h-10 w-full rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100";
 
-function Cartao({ conta }: { conta: ContaDelivery }) {
+export function CartaoDelivery({ conta }: { conta: ContaDelivery }) {
   const [ifood, setIfood] = useState(conta.linkIfood);
   const [whats, setWhats] = useState(conta.linkWhatsapp);
   const [salvo, setSalvo] = useState({ ifood: conta.linkIfood, whats: conta.linkWhatsapp });
@@ -84,7 +84,7 @@ export default function PainelDelivery({ contas }: { contas: ContaDelivery[] }) 
   return (
     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {contas.map((c) => (
-        <Cartao key={c.id} conta={c} />
+        <CartaoDelivery key={c.id} conta={c} />
       ))}
     </div>
   );
