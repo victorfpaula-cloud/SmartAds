@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import VoltarParaContas from "@/components/VoltarParaContas";
+import ResumoNumeros, { periodoDaBusca } from "@/components/ResumoNumeros";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
 import { gerarAlertas } from "@/lib/alertas";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
@@ -19,7 +20,7 @@ const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
 
 /** Visão geral de uma conta única: situação e saldo no topo, os números do mês e as campanhas dela
  * (com o boost) logo abaixo — sem atalhos que repetem o menu. */
-export default async function VisaoGeralDaContaPage({ params }: { params: Promise<{ empresaId: string }> }) {
+export default async function VisaoGeralDaContaPage({ params, searchParams }: { params: Promise<{ empresaId: string }>; searchParams: { dias?: string; cmp?: string } }) {
   const { empresaId } = await params;
   const { data: empresa } = await criarClienteAdmin()
     .from("smartads_empresas")
@@ -86,6 +87,10 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
             aviso={previsao && previsao.dias !== null && previsao.dias <= 7 ? `acaba em ${previsao.texto}` : undefined}
           />
           <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} />
+        </div>
+
+        <div className="mt-8">
+          <ResumoNumeros empresaId={empresaId} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base={`/central/${empresaId}`} />
         </div>
 
         <div className="mt-6">
