@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnaliseTrafego, Metricas, UnidadeAnalise } from "@/lib/analiseTrafego";
-import { comparar, custoPorInteracao, custoPorMil, linhasDasUnidades, totaisDaRede, variacao } from "@/lib/analiseResumo";
+import { ajustarPorInvestimento, alcanceEsperado, comparar, custoPorInteracao, custoPorMil, estimarResultado, julgarPorInvestimento, linhasDasUnidades, totaisDaRede, variacao } from "@/lib/analiseResumo";
 
 const m = (gasto: number, alcance: number, interacoes = 0): Metricas => ({
   gasto, alcance, impressoes: alcance, interacoes, curtidas: 0, comentarios: 0, salvamentos: 0, compartilhamentos: 0, campanhas: gasto > 0 ? 1 : 0,
@@ -48,5 +48,41 @@ describe("contas da tela Análise", () => {
     const barato = linhasDasUnidades(a, "boost", "barato");
     expect(barato.linhas.map((l) => l.unidade)).toEqual(["C", "A", "B"]);
     expect(barato.mediaRede).toBeCloseTo((450 / 24_000) * 1000, 5);
+  });
+});
+
+describe("custo justo por investimento", () => {
+  const rede = [
+    { gasto: 100, alcance: 5000 },
+    { gasto: 500, alcance: 20000 },
+    { gasto: 1000, alcance: 36000 },
+    { gasto: 5000, alcance: 150000 },
+    { gasto: 2000, alcance: 66000 },
+  ];
+  it("sem pelo menos 4 unidades não há base", () => {
+    expect(ajustarPorInvestimento(rede.slice(0, 3))).toBeNull();
+  });
+  it("mantém o expoente entre 0,4 e 1", () => {
+    const aj = ajustarPorInvestimento(rede)!;
+    expect(aj.b).toBeGreaterThanOrEqual(0.4);
+    expect(aj.b).toBeLessThanOrEqual(1);
+  });
+  it("quem alcança bem acima do esperado é mais barato, bem abaixo é mais caro", () => {
+    const aj = ajustarPorInvestimento(rede)!;
+    const esp = alcanceEsperado(1000, aj);
+    expect(julgarPorInvestimento(1000, esp * 1.3, aj).veredito).toBe("barato");
+    expect(julgarPorInvestimento(1000, esp * 0.7, aj).veredito).toBe("caro");
+    expect(julgarPorInvestimento(1000, esp, aj).veredito).toBe("media");
+  });
+  it("sem gasto ou alcance não julga", () => {
+    const aj = ajustarPorInvestimento(rede)!;
+    expect(julgarPorInvestimento(0, 100, aj).veredito).toBe("sem");
+    expect(julgarPorInvestimento(100, 0, aj).veredito).toBe("sem");
+  });
+  it("estima o resultado de outro valor com a escala", () => {
+    expect(estimarResultado(1000, 100, 100, 0.85)).toBeCloseTo(1000);
+    expect(estimarResultado(1000, 100, 500, 0.85)).toBeGreaterThan(1000);
+    expect(estimarResultado(1000, 100, 500, 0.85)).toBeLessThan(5000);
+    expect(estimarResultado(0, 100, 500, 0.85)).toBe(0);
   });
 });
