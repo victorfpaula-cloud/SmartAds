@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SeletorTema from "@/components/SeletorTema";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -166,7 +167,7 @@ export default function NavegacaoMovel({
             aria-label="Criar"
             aria-haspopup="dialog"
             onClick={() => setAberta("criar")}
-            className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/40"
+            className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg shadow-accent/40"
           >
             <Plus size={28} weight="bold" />
           </button>
@@ -236,6 +237,12 @@ export default function NavegacaoMovel({
                   })}
                 </section>
               ))
+            )}
+            {aberta === "menu" && (
+              <section className="flex flex-col gap-1.5">
+                <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Aparência</h3>
+                <SeletorTema />
+              </section>
             )}
           </div>
         </div>

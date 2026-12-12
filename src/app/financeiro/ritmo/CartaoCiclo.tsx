@@ -69,7 +69,7 @@ export default function CartaoCiclo({ c, comLink = true }: { c: CicloDaConta; co
             </div>
             <div className="relative h-2 overflow-hidden rounded-full bg-white/10">
               {pctGasto !== null && <div className={`absolute inset-y-0 left-0 rounded-full ${cor.faixa}`} style={{ width: `${pctGasto}%` }} />}
-              <div className="absolute inset-y-0 w-0.5 bg-white" style={{ left: `${pct}%` }} title="Hoje" />
+              <div className="absolute inset-y-0 w-0.5 bg-neutral-100" style={{ left: `${pct}%` }} title="Hoje" />
             </div>
           </div>
         )}

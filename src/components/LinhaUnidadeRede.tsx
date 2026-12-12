@@ -188,7 +188,7 @@ export default function LinhaUnidadeRede({
                   }`}
                 >
                   <span
-                    className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                    className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-on-accent transition-transform ${
                       boostLigado ? "translate-x-4" : "translate-x-0"
                     }`}
                   />

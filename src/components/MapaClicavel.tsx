@@ -115,7 +115,7 @@ export default function MapaClicavel({
                 ponto &&
                 onConfirmar({ latitude: ponto[0], longitude: ponto[1], raioKm, nome: nome.trim() })
               }
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               Usar este ponto
             </button>

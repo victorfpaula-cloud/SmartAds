@@ -79,21 +79,21 @@ function PainelNumeros({ linhas }: { linhas: LinhaResumo[] }) {
           <h2 className="mb-4 text-sm font-semibold text-neutral-200">Gasto por cliente</h2>
           <ResponsiveContainer width="100%" height={Math.max(160, gastoPorCliente.length * 44)}>
             <BarChart data={gastoPorCliente} layout="vertical" margin={{ left: 8, right: 24 }}>
-              <CartesianGrid horizontal={false} stroke="rgba(255,255,255,0.06)" />
-              <XAxis type="number" tick={{ fill: "#8b8fa3", fontSize: 12 }} axisLine={false} tickLine={false} />
+              <CartesianGrid horizontal={false} stroke="rgba(128,136,170,0.22)" />
+              <XAxis type="number" tick={{ fill: "#7f88a8", fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis
                 type="category"
                 dataKey="cliente"
                 width={110}
-                tick={{ fill: "#c8cad4", fontSize: 12 }}
+                tick={{ fill: "#7f88a8", fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
                 formatter={(valor: number) => formatarReais(valor)}
-                contentStyle={{ background: "#15171d", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: "#e5e5e5" }}
-                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                contentStyle={{ background: "rgb(var(--ink-850))", border: "1px solid rgba(128,136,170,0.3)", color: "rgb(var(--n-200))", borderRadius: 8, fontSize: 12 }}
+                labelStyle={{ color: "rgb(var(--n-200))" }}
+                cursor={{ fill: "rgba(128,136,170,0.12)" }}
               />
               <Bar dataKey="gasto" fill="#6366f1" radius={[0, 4, 4, 0]} maxBarSize={22} />
             </BarChart>

@@ -19,7 +19,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07080a",
+  // Barra de status do iPhone acompanha o tema do aparelho (claro de dia, escuro à noite).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f6ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1228" },
+  ],
   // Sem isso, o iPhone/iPad ignora `env(safe-area-inset-bottom)` no CSS (a variável some a 0) e a
   // barra de abas fixa some por baixo da barra de gestos assim que o app roda "Adicionado à Tela
   // de Início" (modo standalone, sem a barra do Safari que antes empurrava o conteúdo pra cima).
@@ -43,9 +47,10 @@ const fonteCorpo = localFont({
   variable: "--font-body",
 });
 
-// Repetida como estilo inline (não só classe Tailwind) — aplica antes mesmo do CSS externo
-// terminar de carregar, evitando um flash de tela branca na abertura (mesmo ajuste do ShoppingHub).
-const CorDeFundo = "#07080a";
+// Aplica o tema escolhido à mão (Claro/Escuro) antes da primeira pintura, para não piscar. Sem
+// escolha guardada, vale o tema do aparelho (ver globals.css).
+const SCRIPT_TEMA =
+  "try{var t=localStorage.getItem('smartads-tema');if(t==='claro'||t==='escuro')document.documentElement.setAttribute('data-tema',t)}catch(e){}";
 
 export default async function RootLayout({
   children,
@@ -54,29 +59,14 @@ export default async function RootLayout({
 }>) {
   const acesso = await lerAcesso().catch(() => null);
   return (
-    <html
-      lang="pt-BR"
-      className={`${fonteDisplay.variable} ${fonteCorpo.variable}`}
-      style={{ backgroundColor: CorDeFundo }}
-    >
-      <body
-        className="bg-ink-950 font-sans text-neutral-100 antialiased"
-        style={{ backgroundColor: CorDeFundo }}
-      >
-        {/* Fundo suave (Liquid Glass) — a MESMA receita do chatbot-direct (reservas/layout.tsx):
-            três manchas de degradê radial, sem blur nem position:fixed (um gradiente é suave até
-            "transparent" sozinho, sem precisar desfocar nada). Sem isso, os cards/barras com
-            backdrop-blur não tinham nada colorido atrás pra borrar — só preto sólido — e o "vidro"
-            ficava sem graça nenhuma (reportado pelo dono comparando com a tela de Reservas). */}
-        <div
-          className="min-h-dvh"
-          style={{
-            backgroundImage:
-              "radial-gradient(640px circle at 8% 0%, rgba(79,70,229,0.10), transparent 70%)," +
-              "radial-gradient(600px circle at 100% 28%, rgba(139,92,246,0.09), transparent 70%)," +
-              "radial-gradient(560px circle at 4% 100%, rgba(245,158,11,0.08), transparent 70%)",
-          }}
-        >
+    <html lang="pt-BR" className={`${fonteDisplay.variable} ${fonteCorpo.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
+      <body className="bg-ink-950 font-sans text-neutral-100 antialiased">
+        {/* Fundo de luz suave (índigo e azul-céu) atrás do vidro fosco. Sem blur nem position:fixed:
+            um gradiente radial já é suave até "transparent" sozinho. As cores vêm do tema. */}
+        <div className="fundo-app min-h-dvh">
           {children}
           {acesso?.restrito && !acesso.podeEditar && <ModoConsulta />}
         </div>

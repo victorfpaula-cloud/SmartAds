@@ -394,7 +394,7 @@ export default function PainelCampanhasDaConta({
                           }`}
                         >
                           <span
-                            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                            className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-accent shadow transition-all ${
                               campanha.effective_status === "ACTIVE" ? "left-[22px]" : "left-0.5"
                             }`}
                           />
@@ -558,7 +558,7 @@ function ModalAnotacoes({ campanha, onFechar }: { campanha: Campanha; onFechar: 
             <button
               type="submit"
               disabled={salvando || !texto.trim()}
-              className="h-9 w-fit rounded-lg bg-accent px-4 text-xs font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="h-9 w-fit rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               {salvando ? "Salvando…" : "Adicionar anotação"}
             </button>

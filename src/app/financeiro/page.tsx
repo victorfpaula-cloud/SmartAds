@@ -262,7 +262,7 @@ export default async function FinanceiroPage({
                       href={conta.linkAdicionarCredito}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-strong"
+                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-strong"
                     >
                       Adicionar crédito na Meta
                     </a>

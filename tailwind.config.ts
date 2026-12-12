@@ -15,23 +15,38 @@ const config: Config = {
         12: "0.12",
         14: "0.14",
       },
+      // Cores vêm de variáveis CSS (src/app/globals.css) para o app ter tema claro (de dia) e
+      // escuro (à noite) sem trocar nenhuma classe nas telas. O formato "rgb(var(--x) / <alpha>)"
+      // mantém funcionando as opacidades do Tailwind (border-white/10, bg-accent/15 etc.).
       colors: {
-        // Mesma família "ink" dos apps irmãos — fundo escuro em camadas.
+        white: "rgb(var(--branco) / <alpha-value>)",
+        neutral: {
+          50: "rgb(var(--n-50) / <alpha-value>)",
+          100: "rgb(var(--n-100) / <alpha-value>)",
+          200: "rgb(var(--n-200) / <alpha-value>)",
+          300: "rgb(var(--n-300) / <alpha-value>)",
+          400: "rgb(var(--n-400) / <alpha-value>)",
+          500: "rgb(var(--n-500) / <alpha-value>)",
+          600: "rgb(var(--n-600) / <alpha-value>)",
+          700: "rgb(var(--n-700) / <alpha-value>)",
+          800: "rgb(var(--n-800) / <alpha-value>)",
+          900: "rgb(var(--n-900) / <alpha-value>)",
+        },
         ink: {
-          950: "#07080a",
-          900: "#111318",
-          850: "#15171d",
-          800: "#1a1c23",
+          950: "rgb(var(--ink-950) / <alpha-value>)",
+          900: "rgb(var(--ink-900) / <alpha-value>)",
+          850: "rgb(var(--ink-850) / <alpha-value>)",
+          800: "rgb(var(--ink-800) / <alpha-value>)",
         },
-        // Acento índigo — o mesmo tom usado no design "líquido" da tela de Reservas do Chatbot
-        // Direct (reaproveitado aqui por pedido explícito, em vez do roxo do ShoppingHub).
         accent: {
-          DEFAULT: "#6366f1",
-          strong: "#818cf8",
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)",
+          strong: "rgb(var(--accent-strong) / <alpha-value>)",
         },
-        warn: "#fbbf24",
-        danger: "#f87171",
-        ok: "#34d399",
+        // Texto sobre botão de acento: branco nos dois temas (o "white" acima inverte no claro).
+        "on-accent": "#ffffff",
+        warn: "rgb(var(--warn) / <alpha-value>)",
+        danger: "rgb(var(--danger) / <alpha-value>)",
+        ok: "rgb(var(--ok) / <alpha-value>)",
       },
       fontFamily: {
         display: ["var(--font-display)", "sans-serif"],

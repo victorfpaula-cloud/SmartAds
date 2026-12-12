@@ -132,7 +132,7 @@ export default function DatasEspeciaisConta({ contaId }: { contaId: string }) {
               type="button"
               onClick={criar}
               disabled={!valido || salvando}
-              className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               {salvando ? "Salvando…" : "Adicionar"}
             </button>

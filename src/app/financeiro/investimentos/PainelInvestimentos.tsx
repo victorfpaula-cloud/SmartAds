@@ -178,7 +178,7 @@ function Detalhe({ u, mes, onMudou }: { u: InvestimentoUnidade; mes: string; onM
         </p>
         <div className="mt-2 flex gap-2">
           <input value={teto} onChange={(e) => setTeto(e.target.value)} inputMode="decimal" placeholder="Ex.: 1000" className={campo} />
-          <button onClick={salvarTeto} disabled={ocupado} className="h-9 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40">
+          <button onClick={salvarTeto} disabled={ocupado} className="h-9 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40">
             Salvar
           </button>
         </div>
@@ -194,7 +194,7 @@ function Detalhe({ u, mes, onMudou }: { u: InvestimentoUnidade; mes: string; onM
             <button
               onClick={lancar}
               disabled={ocupado}
-              className="col-span-2 h-9 rounded-lg bg-accent text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+              className="col-span-2 h-9 rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               Lançar aporte
             </button>

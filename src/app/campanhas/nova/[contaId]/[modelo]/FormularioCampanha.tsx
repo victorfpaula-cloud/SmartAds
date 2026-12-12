@@ -373,7 +373,7 @@ export default function FormularioCampanha({
             <span
               className={
                 etapa === indice + 1
-                  ? "rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white"
+                  ? "rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent"
                   : etapa > indice + 1
                     ? "rounded-full bg-ok/20 px-3 py-1 text-xs font-semibold text-ok"
                     : "rounded-full bg-white/[0.05] px-3 py-1 text-xs font-medium text-neutral-500"
@@ -648,7 +648,7 @@ export default function FormularioCampanha({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={post.thumbnail_url || post.media_url} alt="" className="h-full w-full object-cover" />
                           {post.timestamp && (
-                            <span className="absolute bottom-0 left-0 right-0 bg-black/60 px-1 py-0.5 text-center text-[10px] font-semibold text-white">
+                            <span className="absolute bottom-0 left-0 right-0 bg-black/60 px-1 py-0.5 text-center text-[10px] font-semibold text-on-accent">
                               {new Date(post.timestamp).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}
                             </span>
                           )}
@@ -745,7 +745,7 @@ export default function FormularioCampanha({
                                 type="button"
                                 onClick={() => removerImagem(indice)}
                                 aria-label="Remover imagem"
-                                className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[11px] font-bold text-white"
+                                className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[11px] font-bold text-on-accent"
                               >
                                 ×
                               </button>
@@ -876,7 +876,7 @@ export default function FormularioCampanha({
             <button
               onClick={publicar}
               disabled={publicando || !nomeCampanha.trim() || (!!teto?.estoura && !ignorarTeto)}
-              className="h-11 rounded-lg bg-accent text-sm font-bold text-white hover:bg-accent-strong disabled:opacity-50"
+              className="h-11 rounded-lg bg-accent text-sm font-bold text-on-accent hover:bg-accent-strong disabled:opacity-50"
             >
               {publicando ? "Publicando…" : "Publicar campanha"}
             </button>
@@ -896,7 +896,7 @@ export default function FormularioCampanha({
           <button
             onClick={() => setEtapa((e) => Math.min(4, e + 1))}
             disabled={!podeAvancarDe(etapa)}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-40"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             Continuar
           </button>

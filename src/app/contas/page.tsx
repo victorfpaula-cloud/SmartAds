@@ -1,6 +1,7 @@
 import Cabecalho from "@/components/Cabecalho";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import PainelContas from "./PainelContas";
+import SeletorTema from "@/components/SeletorTema";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,11 @@ export default async function ContasPage({
               : null
           }
         />
+        <section className="mt-8 max-w-sm">
+          <h2 className="mb-2 text-sm font-semibold text-neutral-300">Aparência</h2>
+          <SeletorTema />
+          <p className="mt-2 text-xs text-neutral-500">Automático segue o seu aparelho: claro de dia, escuro à noite.</p>
+        </section>
       </main>
     </>
   );
