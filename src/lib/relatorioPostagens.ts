@@ -62,11 +62,14 @@ interface DiaBruto {
  * que aconteça, "0 dias sem postar" já está certo do mesmo jeito — só economiza chamada em quem já
  * sabidamente não precisa ser checado nesse dia. Unidade que ainda não postou hoje continua sendo
  * checada em TODA visita, porque aí sim a resposta pode mudar a qualquer momento. */
+/** Por quanto tempo o cálculo de quem ainda não postou hoje vale antes de consultar a Meta de novo. */
+const TTL_CACHE_MS = 30 * 60 * 1000;
+
 export async function obterRelatorioPostagens(empresaId?: string): Promise<UnidadeRelatorioPostagens[]> {
   const supabase = criarClienteAdmin();
   let consulta = supabase
     .from("smartads_clientes")
-    .select("id, nome, smartads_empresas!inner(tipo), smartads_contas_meta(*)")
+    .select("id, nome, smartads_empresas!inner(tipo), smartads_contas_meta(id, ativo, instagram_business_id, instagram_username)")
     .eq("ativo", true)
     .eq("smartads_empresas.tipo", "franquia")
     .order("nome");
@@ -85,6 +88,20 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
   const diasJanela: string[] = [];
   for (let i = DIAS_JANELA - 1; i >= 0; i--) diasJanela.push(adicionarDias(hojeSP, -i));
 
+  // Cache do resultado do dia por conta (ver DiaBruto acima) — só é reaproveitado quando a
+  // unidade já tinha post confirmado de HOJE numa chamada anterior, hoje mesmo.
+  const contaIdsComInstagram = unidades
+    .filter(({ conta }) => conta.instagram_business_id)
+    .map(({ conta }) => conta.id as string);
+  // Promise.resolve já dispara a consulta (o construtor do Supabase só roda quando alguém o aguarda).
+  const consultaCache = Promise.resolve(
+    contaIdsComInstagram.length > 0
+      ? supabase
+          .from("smartads_relatorio_postagens_cache")
+          .select("conta_id, dia_calculado, ultimo_post_em, ultimo_post_dia, total_postagens, dias, atualizado_em")
+          .in("conta_id", contaIdsComInstagram)
+      : { data: [] as any[] }
+  );
   // Busca os stories já vistos de todas as unidades numa query só (não uma por conta) — mesma
   // janela de 30 dias da tabela, agrupado por conta+dia pra montar o contador de cada célula.
   const contaIds = unidades.map(({ conta }) => conta.id as string);
@@ -124,18 +141,7 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
     get: (contaId: string) => storiesPorGrupo.get(grupoDaConta.get(contaId) ?? contaId),
   };
 
-  // Cache do resultado do dia por conta (ver DiaBruto acima) — só é reaproveitado quando a
-  // unidade já tinha post confirmado de HOJE numa chamada anterior, hoje mesmo.
-  const contaIdsComInstagram = unidades
-    .filter(({ conta }) => conta.instagram_business_id)
-    .map(({ conta }) => conta.id as string);
-  const { data: cacheLinhas } =
-    contaIdsComInstagram.length > 0
-      ? await supabase
-          .from("smartads_relatorio_postagens_cache")
-          .select("conta_id, dia_calculado, ultimo_post_em, ultimo_post_dia, total_postagens, dias")
-          .in("conta_id", contaIdsComInstagram)
-      : { data: [] as any[] };
+  const { data: cacheLinhas } = await consultaCache;
   const cachePorConta = new Map((cacheLinhas ?? []).map((l: any) => [l.conta_id as string, l]));
 
   return Promise.all(
@@ -152,7 +158,11 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
 
       const storiesPorDia = storiesPorConta.get(conta.id as string) ?? new Map<string, number>();
       const cache = cachePorConta.get(conta.id as string);
-      const podeReaproveitar = cache && cache.dia_calculado === hojeSP && cache.ultimo_post_dia === hojeSP;
+      // Reaproveita o cálculo do dia quando já tinha o post de hoje (não muda mais) OU quando foi feito
+      // há pouco (TTL): quem ainda não postou hoje deixa de bater na Meta a cada visita. O botão
+      // "Atualizar agora" apaga o cache e força a leitura nova.
+      const recente = cache?.atualizado_em ? Date.now() - new Date(cache.atualizado_em).getTime() < TTL_CACHE_MS : false;
+      const podeReaproveitar = cache && cache.dia_calculado === hojeSP && (cache.ultimo_post_dia === hojeSP || recente);
 
       let diasBrutos: DiaBruto[];
       let ultimoPostEm: string | null;
