@@ -127,6 +127,8 @@ export default async function Cabecalho({
 
   const barra: ItemBarra[] = itens.map((i) => ({ href: i.href, label: i.label, icone: i.icone as ItemBarra["icone"], tambem: i.tambem }));
   const ajustes: ItemLista[] = [
+    // Atalho direto para o Financeiro (saldos, ritmo e adicionar saldo), de qualquer tela.
+    { href: ambiente ? "/financeiro" : limpar("/financeiro"), label: "Financeiro", descricao: "Saldos, ritmo e adicionar saldo" },
     ...(unidade ? [{ href: `/unidade/${unidade.id}?aba=ajustes`, label: "Configurações da unidade", descricao: "Delivery, e-mail do relatório, públicos e PDF" }] : []),
     ...(ambiente && podeVoltar ? [{ href: limpar("/"), label: "Trocar de conta", descricao: "Voltar ao Início" }] : []),
     ...(!acesso.restrito
