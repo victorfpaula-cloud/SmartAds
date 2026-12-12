@@ -8,19 +8,49 @@ import { calcularPrevisaoSaldo } from "@/lib/financeiro/previsaoSaldo";
 import EmailRelatorioMensal from "@/app/contas/EmailRelatorioMensal";
 import PlanoTeto from "./PlanoTeto";
 import CartaoCiclo from "@/app/financeiro/ritmo/CartaoCiclo";
-import { calcularCiclosDasContas } from "@/lib/cicloSaldo";
+import { lerCiclosEmCache } from "@/lib/cicloSaldo";
 import MelhoresPosts from "./MelhoresPosts";
 import EventosUnidade from "./EventosUnidade";
+import { CartaoDelivery } from "@/app/delivery/PainelDelivery";
+import SimuladorResultado, { type ItemSimulador } from "./SimuladorResultado";
+import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
+import { ajustarPorInvestimento, custoPorMil, julgarPorInvestimento, variacao } from "@/lib/analiseResumo";
+import { gerarAlertas } from "@/lib/alertas";
+import FilaDeAlertas from "@/components/FilaDeAlertas";
 
 export const dynamic = "force-dynamic";
 
 const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const reaisInteiros = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const inteiro = (n: number) => Math.round(n).toLocaleString("pt-BR");
 
-/** Tudo de UMA unidade num lugar só: dinheiro (saldo, gasto, teto), boost, delivery, e-mail dos
- * relatórios e atalhos pras telas dela. Só lê o que o app já guarda — o plano do teto e os melhores
- * posts buscam na Meta depois que a página abre. */
-export default async function UnidadePage({ params }: { params: Promise<{ contaId: string }> }) {
+const ABAS = [
+  { id: "resumo", rotulo: "Resumo" },
+  { id: "boost", rotulo: "Boost" },
+  { id: "campanhas", rotulo: "Campanhas" },
+  { id: "posts", rotulo: "Posts" },
+  { id: "financeiro", rotulo: "Financeiro" },
+  { id: "ajustes", rotulo: "Ajustes" },
+] as const;
+type Aba = (typeof ABAS)[number]["id"];
+const PERIODOS = [7, 15, 30] as const;
+
+type Busca = { aba?: string; dias?: string; cmp?: string };
+
+/** Tudo de UMA unidade, em abas: Resumo (números do período, custo justo, simulador), Boost,
+ * Campanhas, Posts, Financeiro (com o botão de adicionar saldo) e Ajustes. Só lê o que o app já
+ * guarda; os melhores posts e o plano do teto buscam na Meta depois que a pessoa abre a aba. */
+export default async function UnidadePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ contaId: string }>;
+  searchParams: Busca;
+}) {
   const { contaId } = await params;
+  const aba: Aba = ABAS.some((a) => a.id === searchParams.aba) ? (searchParams.aba as Aba) : "resumo";
+  const dias = (PERIODOS as readonly number[]).includes(Number(searchParams.dias)) ? Number(searchParams.dias) : 30;
+  const comparar = searchParams.cmp !== "0";
   const ambiente = await exigirAmbiente();
   const acesso = await lerAcesso();
   const db = criarClienteAdmin();
@@ -51,98 +81,420 @@ export default async function UnidadePage({ params }: { params: Promise<{ contaI
       .order("created_at", { ascending: false })
       .limit(1),
   ]);
-  const [ciclo] = await calcularCiclosDasContas([contaId]).catch(() => []);
   const saldo = (fin?.saldo_disponivel_centavos as number | null) ?? null;
   const media = (fin?.media_diaria_centavos as number | null) ?? 0;
   const prev = calcularPrevisaoSaldo(saldo, media, new Date(), (fin?.conta_pre_paga as boolean | null) ?? null);
   const gastoMes = fin?.gasto_mes_ref === mesAtual ? ((fin?.gasto_mes_centavos as number | null) ?? null) : null;
   const ultimoBoost = boosts?.[0];
+  const boostLigado = Boolean(conta.boost_automatico_ativo);
+  const orcBoost = (conta.boost_automatico_orcamento_centavos as number | null) ?? null;
+  const falhou = Boolean(ultimoBoost && !ultimoBoost.sucesso);
+  const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
+  const linkSaldo = `https://www.facebook.com/ads/manager/account_settings/account_billing/?act=${String(conta.meta_ad_account_id).replace(/^act_/, "")}`;
 
-  const cartoes: Array<[string, string, string | null]> = [
-    ["Saldo na conta", saldo === null ? (fin?.conta_pre_paga === false ? "Cartão" : "—") : reais(Math.max(saldo, 0)), prev.dias === null ? prev.detalhe : prev.dias <= 0 ? "sem saldo: adicione crédito" : prev.dias < 1 ? "acaba hoje" : `dura ~${prev.texto}`],
-    ["Gasto no mês", gastoMes === null ? "—" : reais(gastoMes), null],
-    ["Ritmo (7 dias)", media > 0 ? `${reais(media)}/dia` : "sem gasto", null],
-    [
-      "Boost automático",
-      conta.boost_automatico_ativo ? "Ligado" : "Desligado",
-      conta.boost_automatico_ativo && conta.boost_automatico_orcamento_centavos
-        ? `${reais(conta.boost_automatico_orcamento_centavos as number)}/dia por ${conta.boost_automatico_duracao_dias ?? 3} dias`
-        : null,
-    ],
-  ];
-  const atalhos: Array<[string, string]> = [
-    ["Campanhas no ar", `/campanhas/conta/${contaId}`],
-    ["Últimas 24h", "/campanhas/24h"],
-    ["Nova campanha", `/campanhas/nova/${contaId}`],
-    ["Relatório (PDF)", `/relatorio-ads?conta=${contaId}`],
-    ...(ambiente.tipo === "franquia" ? ([["Posts e stories", `/estrategias/postagens/${contaId}`]] as Array<[string, string]>) : []),
-    ["Aportes do mês", "/financeiro/investimentos"],
-    ["Configurar boost", "/boost"],
-  ];
-  const linkPronto = (v: string | null) => (v ? "salvo" : "não cadastrado");
+  const base = `/unidade/${contaId}`;
+  const link = (a: Aba, extra = "") => `${base}?aba=${a}${extra}`;
 
   return (
     <>
       <Cabecalho ativo="/boost" />
-      <main className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+      <main className="mx-auto flex max-w-4xl flex-col gap-5 px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div>
-          <Link href="/boost" className="text-xs text-neutral-500 hover:text-neutral-300">
-            {ambiente.tipo === "franquia" ? "← Unidades" : "← Boost"}
+          <Link href={ambiente.tipo === "franquia" ? "/estrategias" : "/boost"} className="text-xs font-semibold text-neutral-400 hover:text-neutral-200">
+            ← Voltar
           </Link>
-          <h1 className="mt-1 font-display text-2xl font-bold">{cliente.nome}</h1>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            {conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id}
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="font-display text-3xl font-bold text-neutral-100">{cliente.nome}</h1>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                falhou ? "bg-danger/15 text-danger" : boostLigado ? "bg-ok/15 text-ok" : "bg-white/10 text-neutral-400"
+              }`}
+            >
+              {falhou ? "Boost falhou" : boostLigado ? "Boost ligado" : "Boost desligado"}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-neutral-500">
+            {nomeConta}
             {conta.instagram_username ? ` · @${conta.instagram_username}` : " · sem Instagram vinculado"}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {cartoes.map(([rotulo, valor, detalhe]) => (
-            <div key={rotulo} className="cartao-vidro px-4 py-3">
-              <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">{rotulo}</p>
-              <p className="mt-0.5 text-base font-bold text-neutral-100">{valor}</p>
-              {detalhe && <p className="text-[10.5px] text-neutral-500">{detalhe}</p>}
-            </div>
-          ))}
-        </div>
-        {fin?.erro && <p className="text-xs text-warn">Última leitura financeira falhou: {String(fin.erro).slice(0, 160)}</p>}
-        {ultimoBoost && !ultimoBoost.sucesso && (
-          <p className="text-xs text-warn">Último boost falhou: {String(ultimoBoost.erro_mensagem ?? "erro não informado").slice(0, 200)}</p>
+        <nav aria-label="Seções da unidade" className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <div className="flex min-w-full gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+            {ABAS.map((a) => (
+              <Link
+                key={a.id}
+                href={link(a.id)}
+                aria-current={aba === a.id ? "page" : undefined}
+                className={`flex-1 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-center text-sm ${
+                  aba === a.id ? "pilula-ativa font-semibold text-neutral-100" : "font-medium text-neutral-400 hover:text-neutral-200"
+                }`}
+              >
+                {a.rotulo}
+              </Link>
+            ))}
+          </div>
+        </nav>
+
+        {aba === "resumo" && (
+          <Resumo
+            empresaId={ambiente.id}
+            contaId={contaId}
+            unidade={cliente.nome}
+            dias={dias}
+            comparar={comparar}
+            base={base}
+            boostLigado={boostLigado}
+            falhou={falhou}
+            erroBoost={falhou ? String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200) : null}
+            saldoCentavos={saldo}
+            semSaldo={prev.dias !== null && prev.dias <= 0}
+            linkSaldo={linkSaldo}
+          />
         )}
 
-        <div className="flex flex-wrap gap-2">
-          {atalhos.map(([rotulo, href]) => (
-            <Link key={href + rotulo} href={href} className="rounded-lg border border-white/14 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-white/[0.04]">
-              {rotulo}
+        {aba === "boost" && (
+          <section className="flex flex-col gap-4">
+            <div className="cartao-vidro p-5">
+              <h2 className="font-display text-base font-bold">Boost automático</h2>
+              <dl className="mt-3 divide-y divide-white/5 text-sm">
+                <Linha rotulo="Estado" valor={falhou ? "Falhou na última tentativa" : boostLigado ? "Ligado" : "Desligado"} tom={falhou ? "text-danger" : boostLigado ? "text-ok" : "text-neutral-400"} />
+                <Linha rotulo="Por dia" valor={boostLigado && orcBoost ? reais(orcBoost) : "—"} />
+                <Linha rotulo="Duração" valor={`${conta.boost_automatico_duracao_dias ?? 3} dias`} />
+              </dl>
+              {falhou && <p className="mt-3 text-xs text-warn">Último boost falhou: {String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200)}</p>}
+              <Link href="/boost" className="mt-4 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
+                Configurar boost
+              </Link>
+              <p className="mt-2 text-xs text-neutral-500">Valor por dia, duração, só feed, todos os posts e datas especiais ficam em Boost.</p>
+            </div>
+            <EventosUnidade contaId={contaId} podeEditar={!acesso.restrito} />
+          </section>
+        )}
+
+        {aba === "campanhas" && (
+          <section className="flex flex-col gap-3">
+            <Link href={`/campanhas/nova/${contaId}`} className="rounded-xl bg-accent px-4 py-3 text-center text-sm font-semibold text-on-accent hover:bg-accent-strong">
+              + Nova campanha em {cliente.nome}
             </Link>
-          ))}
-        </div>
+            <div className="cartao-vidro divide-y divide-white/5 overflow-hidden">
+              <Atalho href={`/campanhas/conta/${contaId}`} titulo="Campanhas no ar" detalhe="Ver, pausar e ajustar as campanhas desta unidade" />
+              <Atalho href="/campanhas/24h" titulo="Últimas 24h" detalhe="O que o tráfego pago entregou hoje e ontem" />
+              <Atalho href="/delivery" titulo="Delivery" detalhe="Links do iFood e do WhatsApp" />
+            </div>
+          </section>
+        )}
 
-        {ciclo && <CartaoCiclo c={ciclo} comLink={false} />}
-
-        <EventosUnidade contaId={contaId} podeEditar={!acesso.restrito} />
-        <PlanoTeto contaId={contaId} tetoInicial={(conta.teto_mensal_centavos as number | null) ?? null} />
-
-        {conta.instagram_business_id && <MelhoresPosts contaId={contaId} instagramBusinessId={conta.instagram_business_id as string} />}
-
-        <section className="cartao-vidro p-5">
-          <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
-          {!acesso.restrito && <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />}
-          <p className="mt-3 text-xs text-neutral-400">
-            Link do iFood: <strong className="text-neutral-200">{linkPronto(conta.link_ifood as string | null)}</strong> · Link do WhatsApp:{" "}
-            <strong className="text-neutral-200">{linkPronto(conta.link_whatsapp as string | null)}</strong>
+        {aba === "posts" && (
+          <section className="flex flex-col gap-4">
             {ambiente.tipo === "franquia" && (
-              <>
-                {" "}
-                ·{" "}
-                <Link href="/delivery" className="text-accent-strong hover:underline">
-                  editar em Delivery
-                </Link>
-              </>
+              <Link href={`/estrategias/postagens/${contaId}`} className="cartao-vidro flex items-center justify-between px-5 py-4 text-sm font-semibold text-neutral-100">
+                Histórico de posts e stories dos últimos 30 dias
+                <span className="text-accent-strong">›</span>
+              </Link>
             )}
-          </p>
-        </section>
+            {conta.instagram_business_id ? (
+              <MelhoresPosts contaId={contaId} instagramBusinessId={conta.instagram_business_id as string} />
+            ) : (
+              <p className="cartao-vidro px-5 py-6 text-sm text-neutral-400">Esta unidade não tem Instagram vinculado.</p>
+            )}
+          </section>
+        )}
+
+        {aba === "financeiro" && (
+          <Financeiro
+            contaId={contaId}
+            saldo={saldo}
+            media={media}
+            gastoMes={gastoMes}
+            diasRestantes={prev.dias}
+            detalhePrevisao={prev.dias === null ? (prev.detalhe ?? "") : prev.dias <= 0 ? "sem saldo: adicione crédito" : prev.dias < 1 ? "acaba hoje" : `dura ~${prev.texto}`}
+            erro={fin?.erro ? String(fin.erro).slice(0, 160) : null}
+            linkSaldo={linkSaldo}
+            tetoInicial={(conta.teto_mensal_centavos as number | null) ?? null}
+            cartaoPrePago={fin?.conta_pre_paga === false}
+          />
+        )}
+
+        {aba === "ajustes" && (
+          <section className="flex flex-col gap-4">
+            <div className="cartao-vidro p-5">
+              <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
+              {!acesso.restrito && <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />}
+            </div>
+            <section className="flex flex-col gap-2" aria-labelledby="delivery">
+              <h2 id="delivery" className="font-display text-base font-bold">Delivery</h2>
+              <CartaoDelivery
+                conta={{
+                  id: contaId,
+                  nome: nomeConta,
+                  unidade: cliente.nome,
+                  linkIfood: (conta.link_ifood as string | null) ?? "",
+                  linkWhatsapp: (conta.link_whatsapp as string | null) ?? "",
+                }}
+              />
+            </section>
+            <div className="cartao-vidro divide-y divide-white/5 overflow-hidden">
+              <Atalho href={`/relatorio-ads?conta=${contaId}`} titulo="Relatório em PDF" detalhe="Só desta unidade, pronto para enviar" />
+              <Atalho href="/publicos" titulo="Públicos" detalhe="Localização e interesse" />
+              <Atalho href="/financeiro/investimentos" titulo="Aportes do mês" detalhe="Quanto cada unidade combinou investir" />
+            </div>
+          </section>
+        )}
       </main>
     </>
+  );
+}
+
+function Linha({ rotulo, valor, tom = "text-neutral-100" }: { rotulo: string; valor: string; tom?: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <dt className="text-neutral-400">{rotulo}</dt>
+      <dd className={`font-semibold ${tom}`}>{valor}</dd>
+    </div>
+  );
+}
+
+function Atalho({ href, titulo, detalhe }: { href: string; titulo: string; detalhe: string }) {
+  return (
+    <Link href={href} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-white/[0.04]">
+      <span>
+        <span className="block text-[15px] font-semibold text-neutral-100">{titulo}</span>
+        <span className="block text-xs text-neutral-400">{detalhe}</span>
+      </span>
+      <span className="text-neutral-500">›</span>
+    </Link>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+
+async function Resumo(props: {
+  empresaId: string;
+  contaId: string;
+  unidade: string;
+  dias: number;
+  comparar: boolean;
+  base: string;
+  boostLigado: boolean;
+  falhou: boolean;
+  erroBoost: string | null;
+  saldoCentavos: number | null;
+  semSaldo: boolean;
+  linkSaldo: string;
+}) {
+  const { dias, comparar } = props;
+  const [analise, alertas] = await Promise.all([
+    lerAnaliseTrafego(props.empresaId, dias).catch(() => null),
+    gerarAlertas(props.empresaId).catch(() => []),
+  ]);
+  const minhas = alertas.filter((a) => a.unidade === props.unidade);
+  const linha = analise?.unidades.find((u) => u.contaId === props.contaId) ?? null;
+  const atual: Metricas | null = linha && !linha.erro ? linha.atual?.tudo ?? null : null;
+  const anterior: Metricas | null = linha && !linha.erro ? linha.anterior?.tudo ?? null : null;
+
+  const periodos = (
+    <nav aria-label="Período" className="flex gap-2">
+      {PERIODOS.map((d) => (
+        <Link
+          key={d}
+          href={`${props.base}?aba=resumo&dias=${d}${comparar ? "" : "&cmp=0"}`}
+          aria-current={dias === d ? "page" : undefined}
+          className={`rounded-full border px-3.5 py-2 text-sm font-semibold ${
+            dias === d ? "border-neutral-100 bg-neutral-100 text-ink-950" : "border-white/10 text-neutral-300 hover:bg-white/[0.06]"
+          }`}
+        >
+          {d} dias
+        </Link>
+      ))}
+    </nav>
+  );
+  const chave = (
+    <Link
+      href={`${props.base}?aba=resumo&dias=${dias}${comparar ? "&cmp=0" : ""}`}
+      role="switch"
+      aria-checked={comparar}
+      aria-label="Comparar com o período anterior"
+      className="flex items-center gap-2.5 text-sm font-semibold text-neutral-200"
+    >
+      <span>Comparar com o período anterior</span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${comparar ? "bg-accent" : "bg-white/20"}`}>
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-on-accent shadow transition-all ${comparar ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </Link>
+  );
+
+  if (!atual || !analise) {
+    return (
+      <div className="flex flex-col gap-4">
+        {periodos}
+        <p className="cartao-vidro px-5 py-6 text-sm text-neutral-400">
+          {linha?.erro
+            ? "A última leitura desta unidade na Meta falhou. Em Resultados → Análise, toque em “Atualizar agora” para tentar de novo."
+            : "Ainda não há números guardados deste período para esta unidade. Em Resultados → Análise, toque em “Atualizar agora”."}
+        </p>
+        <FilaDeAlertas alertas={minhas} />
+      </div>
+    );
+  }
+
+  // Custo justo: compara com o que a rede costuma alcançar para o valor investido.
+  const pontosRede = analise.unidades.filter((u) => !u.erro).map((u) => ({ gasto: u.atual.tudo.gasto, alcance: u.atual.tudo.alcance }));
+  const ajuste = ajustarPorInvestimento(pontosRede);
+  const juiz = julgarPorInvestimento(atual.gasto, atual.alcance, ajuste);
+  const mil = custoPorMil(atual.gasto, atual.alcance);
+  const engajamento = atual.alcance > 0 ? (atual.interacoes / atual.alcance) * 100 : null;
+
+  const rede = analise.unidades.filter((u) => !u.erro).reduce(
+    (t, u) => {
+      const m = u.atual.tudo;
+      t.gasto += m.gasto;
+      t.alcance += m.alcance;
+      t.interacoes += m.interacoes;
+      t.visitas += m.visitasPerfil ?? 0;
+      t.cliques += m.cliques ?? 0;
+      return t;
+    },
+    { gasto: 0, alcance: 0, interacoes: 0, visitas: 0, cliques: 0 }
+  );
+  const item = (rotulo: string, minha: number, redeTotal: number): ItemSimulador =>
+    minha > 0 && atual.gasto > 0
+      ? { rotulo, resultadoBase: minha, gastoBase: atual.gasto, fonte: "unidade" }
+      : { rotulo, resultadoBase: rede.gasto > 0 ? redeTotal : 0, gastoBase: rede.gasto, fonte: "rede" };
+  const itensSim: ItemSimulador[] = [
+    item("Pessoas alcançadas", atual.alcance, rede.alcance),
+    item("Interações (curtidas, comentários, compartilhamentos)", atual.interacoes, rede.interacoes),
+    item("Visitas ao perfil", atual.visitasPerfil ?? 0, rede.visitas),
+    item("Cliques no link", atual.cliques ?? 0, rede.cliques),
+  ];
+
+  const insights: Array<{ tom: "ok" | "warn" | "bad"; texto: string }> = [];
+  if (juiz.veredito === "barato") insights.push({ tom: "ok", texto: "Alcançou mais do que o esperado para o valor investido." });
+  if (juiz.veredito === "caro" && juiz.esperado !== null) {
+    insights.push({ tom: "warn", texto: `Para ${reaisInteiros(atual.gasto)} investidos, a rede costuma alcançar cerca de ${inteiro(juiz.esperado)} pessoas. Aqui foram ${inteiro(atual.alcance)}.` });
+  }
+  const dAlc = anterior ? variacao(atual.alcance, anterior.alcance) : null;
+  if (dAlc !== null && dAlc >= 8) insights.push({ tom: "ok", texto: `Alcance ${dAlc}% acima do período anterior.` });
+  if (dAlc !== null && dAlc <= -8) insights.push({ tom: "warn", texto: `Alcance ${Math.abs(dAlc)}% abaixo do período anterior.` });
+  if (engajamento !== null && engajamento >= 4) insights.push({ tom: "ok", texto: `Engajamento de ${engajamento.toFixed(1).replace(".", ",")}%: o conteúdo está funcionando.` });
+  if (!props.boostLigado) insights.push({ tom: "warn", texto: "Boost desligado: o alcance vem só do orgânico." });
+  if (insights.length === 0) insights.push({ tom: "ok", texto: "Sem alertas neste período." });
+
+  const kpi = (rotulo: string, valor: string, atualN: number, anteriorN: number | undefined) => {
+    const d = comparar && anteriorN !== undefined ? variacao(atualN, anteriorN) : null;
+    return (
+      <div className="cartao-vidro px-4 py-3.5">
+        <p className="text-xs font-semibold text-neutral-400">{rotulo}</p>
+        <p className="mt-1 font-display text-2xl font-bold text-neutral-100">{valor}</p>
+        {d !== null && <p className={`mt-0.5 text-xs font-bold ${d >= 0 ? "text-ok" : "text-danger"}`}>{d >= 0 ? "+" : "−"}{Math.abs(d)}% vs. anterior</p>}
+      </div>
+    );
+  };
+
+  const VEREDITO = { barato: ["mais barato que o esperado", "text-ok"], caro: ["mais caro que o esperado", "text-danger"], media: ["na média para esse investimento", "text-neutral-400"], sem: ["", ""] } as const;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {props.semSaldo && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
+          <p className="text-sm font-semibold text-danger">Sem saldo na conta de anúncios.</p>
+          <a href={props.linkSaldo} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent">
+            + Adicionar saldo
+          </a>
+        </div>
+      )}
+      {periodos}
+      <div className="flex items-center justify-between gap-3">{chave}</div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {kpi("Investiu", reaisInteiros(atual.gasto), atual.gasto, anterior?.gasto)}
+        {kpi("Alcançou", inteiro(atual.alcance), atual.alcance, anterior?.alcance)}
+        {kpi("Curtidas", inteiro(atual.curtidas), atual.curtidas, anterior?.curtidas)}
+        {kpi("Comentários", inteiro(atual.comentarios), atual.comentarios, anterior?.comentarios)}
+        {kpi("Compartilhamentos", inteiro(atual.compartilhamentos), atual.compartilhamentos, anterior?.compartilhamentos)}
+        {kpi("Visitas ao perfil", inteiro(atual.visitasPerfil ?? 0), atual.visitasPerfil ?? 0, anterior?.visitasPerfil)}
+      </div>
+
+      <dl className="cartao-vidro divide-y divide-white/5 px-5 py-1 text-sm">
+        <Linha rotulo="Engajamento" valor={engajamento === null ? "—" : `${engajamento.toFixed(1).replace(".", ",")}%`} />
+        <div className="flex items-start justify-between gap-3 py-2.5">
+          <dt className="text-neutral-400">R$ a cada mil pessoas</dt>
+          <dd className="text-right font-semibold text-neutral-100">
+            {mil === null ? "—" : reaisInteiros(mil)}
+            {VEREDITO[juiz.veredito][0] && <span className={`block text-xs ${VEREDITO[juiz.veredito][1]}`}>{VEREDITO[juiz.veredito][0]}</span>}
+          </dd>
+        </div>
+        {juiz.esperado !== null && <Linha rotulo={`Esperado para ${reaisInteiros(atual.gasto)}`} valor={`${inteiro(juiz.esperado)} pessoas`} />}
+        <Linha rotulo="Cliques no link" valor={inteiro(atual.cliques ?? 0)} />
+      </dl>
+      {!ajuste && <p className="text-xs text-neutral-500">Poucas unidades com investimento no período: o “esperado” ainda não é calculado.</p>}
+
+      <section className="cartao-vidro p-5" aria-labelledby="insights">
+        <h2 id="insights" className="font-display text-base font-bold">Insights</h2>
+        <ul className="mt-2 flex flex-col gap-2">
+          {insights.slice(0, 4).map((i) => (
+            <li key={i.texto} className="flex gap-2.5 text-sm text-neutral-200">
+              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${i.tom === "ok" ? "bg-ok" : i.tom === "warn" ? "bg-warn" : "bg-danger"}`} aria-hidden="true" />
+              {i.texto}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <SimuladorResultado itens={itensSim} expoente={ajuste?.b ?? 0.85} />
+
+      {minhas.length > 0 && <FilaDeAlertas alertas={minhas} />}
+      {props.falhou && props.erroBoost && <p className="text-xs text-warn">Último boost falhou: {props.erroBoost}</p>}
+    </div>
+  );
+}
+
+async function Financeiro(props: {
+  contaId: string;
+  saldo: number | null;
+  media: number;
+  gastoMes: number | null;
+  diasRestantes: number | null;
+  detalhePrevisao: string;
+  erro: string | null;
+  linkSaldo: string;
+  tetoInicial: number | null;
+  cartaoPrePago: boolean;
+}) {
+  // Só lê o que o cron do ritmo do saldo já guardou: abrir a aba nunca chama a Meta.
+  const ciclo = (await lerCiclosEmCache([props.contaId]).catch(() => new Map())).get(props.contaId);
+  const tomDias = props.diasRestantes === null ? "text-neutral-100" : props.diasRestantes <= 3 ? "text-danger" : props.diasRestantes <= 7 ? "text-warn" : "text-ok";
+  return (
+    <section className="flex flex-col gap-4">
+      <a
+        href={props.linkSaldo}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-xl bg-accent px-4 py-3.5 text-center text-[15px] font-semibold text-on-accent hover:bg-accent-strong"
+      >
+        + Adicionar saldo
+      </a>
+      <p className="-mt-2 text-center text-xs text-neutral-500">Abre a cobrança desta conta na Meta (Pix, cartão ou boleto). O saldo novo aparece aqui em poucos minutos.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="cartao-vidro px-4 py-3.5">
+          <p className="text-xs font-semibold text-neutral-400">Saldo agora</p>
+          <p className="mt-1 font-display text-2xl font-bold text-neutral-100">
+            {props.saldo === null ? (props.cartaoPrePago ? "Cartão" : "—") : reais(Math.max(props.saldo, 0))}
+          </p>
+        </div>
+        <div className="cartao-vidro px-4 py-3.5">
+          <p className="text-xs font-semibold text-neutral-400">Dura cerca de</p>
+          <p className={`mt-1 font-display text-2xl font-bold ${tomDias}`}>{props.diasRestantes === null ? "—" : `${Math.max(props.diasRestantes, 0)} dias`}</p>
+          <p className="mt-0.5 text-[11px] text-neutral-500">{props.detalhePrevisao}</p>
+        </div>
+      </div>
+      <dl className="cartao-vidro divide-y divide-white/5 px-5 py-1 text-sm">
+        <Linha rotulo="Ritmo (7 dias)" valor={props.media > 0 ? `${reais(props.media)}/dia` : "sem gasto"} />
+        <Linha rotulo="Gasto no mês" valor={props.gastoMes === null ? "—" : reais(props.gastoMes)} />
+      </dl>
+      {props.erro && <p className="text-xs text-warn">Última leitura financeira falhou: {props.erro}</p>}
+      {ciclo && <CartaoCiclo c={ciclo} comLink={false} />}
+      <PlanoTeto contaId={props.contaId} tetoInicial={props.tetoInicial} />
+    </section>
   );
 }
