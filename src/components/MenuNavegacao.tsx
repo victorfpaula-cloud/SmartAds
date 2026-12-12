@@ -28,6 +28,7 @@ const ICONES: Record<string, Icon> = {
   unidades: UsersThree,
   financeiro: CurrencyCircleDollar,
   relatorios: ChartBar,
+  resultados: ChartBar,
   automacao: Robot,
   boost: Lightning,
   delivery: Motorcycle,
@@ -45,6 +46,8 @@ export interface ItemMenu {
 }
 
 const COLUNAS: Record<number, string> = {
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-4",
   5: "md:grid-cols-5",
   6: "md:grid-cols-6",
   7: "md:grid-cols-7",

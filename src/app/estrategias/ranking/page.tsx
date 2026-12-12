@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
-import { AbasSaudeRede } from "@/components/AbasRede";
+import { AbasResultados, AbasSaudeRede } from "@/components/AbasRede";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { lerAnaliseTrafego, periodoAnalise, PERIODOS_ANALISE, type Escopo } from "@/lib/analiseTrafego";
 import { carregarHistoricoSeguidores } from "@/lib/seguidoresHistorico";
@@ -101,6 +101,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
     <>
       <Cabecalho ativo="/estrategias" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <AbasSaudeRede />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

@@ -10,10 +10,10 @@ import {
   Lightning,
   ChartBar,
   Megaphone,
-  CurrencyCircleDollar,
   Plus,
   X,
-  List,
+  DotsThree,
+  SignOut,
   type Icon,
 } from "@phosphor-icons/react";
 
@@ -21,9 +21,8 @@ const ICONES: Record<string, Icon> = {
   inicio: House,
   radar: Binoculars,
   boost: Lightning,
-  analise: ChartBar,
   campanhas: Megaphone,
-  financeiro: CurrencyCircleDollar,
+  resultados: ChartBar,
 };
 
 export interface ItemBarra {
@@ -47,18 +46,34 @@ export interface GrupoMenu {
 }
 
 const EVENTO_MENU = "smartads:abrir-menu";
+const EVENTO_CRIAR = "smartads:abrir-criar";
 
-/** Botão "Menu" do topo (só celular): abre a folha com a lista completa. */
+/** Botão "+" do topo (celular e computador): abre a folha de criar. */
+export function BotaoCriarTopo() {
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(EVENTO_CRIAR))}
+      aria-haspopup="dialog"
+      aria-label="Criar"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent shadow-[0_6px_18px_-6px_rgb(var(--accent)/0.6)] transition hover:bg-accent-strong sm:h-9 sm:w-9"
+    >
+      <Plus size={20} weight="bold" />
+    </button>
+  );
+}
+
+/** Botão "⋯" do topo: abre os ajustes (trocar de conta, conexões, aparência, sair). */
 export function BotaoMenuMovel() {
   return (
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(EVENTO_MENU))}
       aria-haspopup="dialog"
-      className="botao-icone-vidro flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-neutral-200 sm:hidden"
+      aria-label="Ajustes"
+      className="botao-icone-vidro flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-200 sm:h-9 sm:w-9"
     >
-      <List size={16} />
-      Menu
+      <DotsThree size={22} weight="bold" />
     </button>
   );
 }
@@ -97,9 +112,14 @@ export default function NavegacaoMovel({
   useEffect(() => setAberta(null), [caminho]);
 
   useEffect(() => {
-    const abrir = () => setAberta("menu");
-    window.addEventListener(EVENTO_MENU, abrir);
-    return () => window.removeEventListener(EVENTO_MENU, abrir);
+    const abrirMenu = () => setAberta("menu");
+    const abrirCriar = () => setAberta("criar");
+    window.addEventListener(EVENTO_MENU, abrirMenu);
+    window.addEventListener(EVENTO_CRIAR, abrirCriar);
+    return () => {
+      window.removeEventListener(EVENTO_MENU, abrirMenu);
+      window.removeEventListener(EVENTO_CRIAR, abrirCriar);
+    };
   }, []);
 
   // Ao abrir, o foco vai para o botão Fechar; ao fechar, volta ao botão que abriu.
@@ -157,36 +177,24 @@ export default function NavegacaoMovel({
     <>
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-white/10 bg-ink-950/90 px-2 backdrop-blur-xl sm:hidden"
-        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6px)" }}
+        className={`barra-vidro fixed inset-x-0 bottom-0 z-30 grid items-end border-t px-2 sm:hidden ${barra.length < 2 ? "hidden" : ""}`}
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 6px)", gridTemplateColumns: `repeat(${barra.length}, minmax(0, 1fr))` }}
       >
-        {barra.slice(0, 2).map(botaoBarra)}
-        <div className="flex justify-center pb-1.5">
-          <button
-            type="button"
-            aria-label="Criar"
-            aria-haspopup="dialog"
-            onClick={() => setAberta("criar")}
-            className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg shadow-accent/40"
-          >
-            <Plus size={28} weight="bold" />
-          </button>
-        </div>
-        {barra.slice(2, 4).map(botaoBarra)}
+        {barra.map(botaoBarra)}
       </nav>
 
       {aberta && (
-        <div className="fixed inset-0 z-40 sm:hidden">
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-start sm:pt-20">
           <button type="button" aria-label="Fechar" onClick={() => setAberta(null)} className="absolute inset-0 bg-black/70" />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={aberta === "menu" ? "Menu" : "Criar"}
-            className="absolute inset-x-0 bottom-0 flex max-h-[88%] flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/10 bg-ink-900 px-4 pt-4"
+            aria-label={aberta === "menu" ? "Ajustes" : "Criar"}
+            className="relative flex max-h-[88%] w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/10 bg-ink-900 px-4 pt-4 sm:max-h-[80vh] sm:max-w-md sm:rounded-3xl sm:border sm:pb-5"
             style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 20px)" }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-neutral-100">{aberta === "menu" ? "Menu" : "Criar"}</h2>
+              <h2 className="font-display text-lg font-bold text-neutral-100">{aberta === "menu" ? "Ajustes" : "Criar"}</h2>
               <button
                 ref={botaoFechar}
                 type="button"
@@ -243,6 +251,16 @@ export default function NavegacaoMovel({
                 <h3 className="px-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Aparência</h3>
                 <SeletorTema />
               </section>
+            )}
+            {aberta === "menu" && (
+              <form action="/api/auth/logout" method="POST">
+                <button
+                  type="submit"
+                  className="flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-[15px] font-semibold text-neutral-200"
+                >
+                  <SignOut size={18} /> Sair
+                </button>
+              </form>
             )}
           </div>
         </div>

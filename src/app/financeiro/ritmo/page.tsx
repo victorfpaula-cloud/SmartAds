@@ -1,4 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
+import { AbasResultados } from "@/components/AbasRede";
 import AbasFinanceiro from "@/components/AbasFinanceiro";
 import { lerAmbiente } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -26,6 +27,7 @@ export default async function RitmoSaldoPage() {
     <>
       <Cabecalho ativo="/financeiro" />
       <main className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <AbasFinanceiro ativa="ritmo" />
         <h1 className="font-display text-2xl font-bold">Ritmo do saldo</h1>
         <p className="mt-1 max-w-2xl text-sm text-neutral-400">

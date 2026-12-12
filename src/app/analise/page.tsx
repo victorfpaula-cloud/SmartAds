@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
+import { AbasResultados } from "@/components/AbasRede";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
 import BotaoAtualizarAnalise from "@/app/estrategias/analise-trafego/BotaoAtualizarAnalise";
 import { exigirAmbiente } from "@/lib/ambiente";
@@ -80,6 +81,7 @@ export default async function AnalisePage({ searchParams }: { searchParams: { di
     <>
       <Cabecalho ativo="/analise" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
         <p className="mt-1 text-sm text-neutral-400">Quanto cada unidade investiu e o que voltou, com o mesmo filtro nas abas Rede e Unidades (Campanhas mostra o mês atual).</p>
 

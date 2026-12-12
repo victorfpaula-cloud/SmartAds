@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
-import { AbasSaudeRede } from "@/components/AbasRede";
+import { AbasResultados, AbasSaudeRede } from "@/components/AbasRede";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { calcularIndices, gerarInsights, lerAnaliseTrafego, mediana, taxas, GASTO_MINIMO_SEMANA, type Escopo, type TomInsight } from "@/lib/analiseTrafego";
 import BotaoAtualizarAnalise from "./BotaoAtualizarAnalise";
@@ -77,6 +77,7 @@ export default async function AnaliseTrafegoPage({ searchParams }: { searchParam
     <>
       <Cabecalho ativo="/estrategias" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <AbasSaudeRede />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

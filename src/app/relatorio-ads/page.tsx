@@ -1,4 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
+import { AbasResultados } from "@/components/AbasRede";
 import { lerAmbiente } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import AbasRelatorios from "@/components/AbasRelatorios";
@@ -34,6 +35,7 @@ export default async function RelatorioAdsPage({ searchParams }: { searchParams:
     <>
       <Cabecalho ativo="/relatorio-ads" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <AbasResultados />
         <h1 className="font-display text-2xl font-bold">Relatório por conta (PDF)</h1>
         <p className="mt-1 text-sm text-neutral-400">
           Só os números do tráfego pago: alcance, engajamento, visitas ao perfil e investimento.
