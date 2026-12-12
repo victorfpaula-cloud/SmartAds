@@ -38,10 +38,10 @@ async function foraDoEscopo(ids: string[], empresas: string[]): Promise<boolean>
   };
   const [porConta, porCliente, porEmpresa] = await Promise.all([
     Promise.all(
-      ["smartads_campanhas_criadas", "smartads_regras_automacao", "smartads_investimentos", "smartads_planos_execucao", "smartads_sugestoes", "smartads_diagnosticos"].map((t) => doFilho(t, "conta_id"))
+      ["smartads_campanhas_criadas", "smartads_regras_automacao", "smartads_investimentos", "smartads_sugestoes", "smartads_diagnosticos"].map((t) => doFilho(t, "conta_id"))
     ),
     Promise.all(["smartads_publicos_salvos"].map((t) => doFilho(t, "cliente_id"))),
-    Promise.all(["smartads_calendario_rede", "smartads_boost_rede_regras"].map((t) => doFilho(t, "empresa_id"))),
+    Promise.all(["smartads_boost_rede_regras"].map((t) => doFilho(t, "empresa_id"))),
   ]);
   if (porEmpresa.flat().some((e) => !empresas.includes(e))) return true;
   const contasAlvo = Array.from(new Set([...alvo, ...porConta.flat()]));

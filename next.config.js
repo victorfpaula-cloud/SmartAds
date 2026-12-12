@@ -2,6 +2,16 @@
 const nextConfig = {
   // jsPDF roda no servidor (relatório mensal por e-mail): fica fora do bundle pra usar a versão de Node.
   experimental: { serverComponentsExternalPackages: ["jspdf"] },
+  // Telas que saíram do app (Planejamento): quem tinha o link salvo cai na visão geral, em vez de um 404.
+  async redirects() {
+    return [
+      { source: "/estrategias/moldes", destination: "/estrategias", permanent: false },
+      { source: "/estrategias/campanhas-mae/:path*", destination: "/estrategias", permanent: false },
+      { source: "/estrategias/planos/:path*", destination: "/estrategias", permanent: false },
+      { source: "/estrategias/calendario", destination: "/estrategias", permanent: false },
+      { source: "/campanhas/nova-do-plano/:path*", destination: "/campanhas", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
