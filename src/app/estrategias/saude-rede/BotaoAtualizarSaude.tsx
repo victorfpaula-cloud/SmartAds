@@ -47,7 +47,7 @@ export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: stri
         {rodando ? `Atualizando ${feitas}/${contaIds.length}…` : "Atualizar dados"}
       </button>
       {feitas !== null && !rodando && (
-        <p className={`text-[11px] ${falhas ? "text-amber-400" : "text-ok"}`}>
+        <p className={`text-[11px] ${falhas ? "text-warn" : "text-ok"}`}>
           {falhas ? `Pronto, mas ${falhas} unidade(s) não vieram — veja a tabela.` : "Atualizado."}
         </p>
       )}

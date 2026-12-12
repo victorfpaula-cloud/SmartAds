@@ -23,7 +23,7 @@ export default async function PainelEstrategias({ empresaId }: { empresaId: stri
           className={`cartao-vidro flex items-center justify-between gap-3 border p-4 ${urgentes > 0 ? "border-danger/30 bg-danger/5" : "border-amber-500/30 bg-amber-500/5"}`}
         >
           <span className="flex items-center gap-1.5 text-sm font-semibold text-neutral-100">
-            <WarningCircle size={16} weight="fill" className={urgentes > 0 ? "text-danger" : "text-amber-300"} />
+            <WarningCircle size={16} weight="fill" className={urgentes > 0 ? "text-danger" : "text-warn"} />
             {urgentes > 0 ? `${urgentes} urgente${urgentes !== 1 ? "s" : ""}` : null}
             {urgentes > 0 && atencao > 0 ? " · " : null}
             {atencao > 0 ? `${atencao} pedindo atenção` : null}

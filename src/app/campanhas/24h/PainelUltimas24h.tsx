@@ -116,7 +116,7 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[15px] font-bold text-neutral-100">{u.nome}</p>
                 <span className="flex items-center gap-2 text-[11px] text-neutral-500">
-                  {e?.tipo === "carregando" ? "carregando…" : e?.tipo === "erro" ? <span className="text-amber-300">{e.msg}</span> : `${r?.campanhas.length ?? 0} campanha(s) no ar`}
+                  {e?.tipo === "carregando" ? "carregando…" : e?.tipo === "erro" ? <span className="text-warn">{e.msg}</span> : `${r?.campanhas.length ?? 0} campanha(s) no ar`}
                   <CaretDown size={13} className={`transition ${aberto ? "rotate-180" : ""}`} />
                 </span>
               </div>

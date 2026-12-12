@@ -103,7 +103,7 @@ function CartaoUnidade({ u, mes }: { u: InvestimentoUnidade; mes: string }) {
               <li
                 key={i}
                 className={`flex items-start gap-1.5 text-[11.5px] ${
-                  s.tom === "ok" ? "text-ok" : s.tom === "neutro" ? "text-neutral-400" : s.tom === "atencao" ? "text-amber-400" : "text-danger"
+                  s.tom === "ok" ? "text-ok" : s.tom === "neutro" ? "text-neutral-400" : s.tom === "atencao" ? "text-warn" : "text-danger"
                 }`}
               >
                 {s.tom === "ok" || s.tom === "neutro" ? <CheckCircle size={13} weight="fill" className="mt-px shrink-0" /> : <WarningCircle size={13} weight="fill" className="mt-px shrink-0" />}

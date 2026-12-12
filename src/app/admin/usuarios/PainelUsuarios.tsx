@@ -66,7 +66,7 @@ export default function PainelUsuarios({ empresas }: { empresas: Empresa[] }) {
   return (
     <div className="mt-6 space-y-6">
       {msg && (
-        <div className={`rounded-xl border px-4 py-2.5 text-sm ${msg.tipo === "ok" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.texto}</div>
+        <div className={`rounded-xl border px-4 py-2.5 text-sm ${msg.tipo === "ok" ? "border-emerald-500/30 bg-emerald-500/10 text-ok" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.texto}</div>
       )}
 
       <form onSubmit={criar} className="cartao-vidro space-y-4 p-5">

@@ -27,6 +27,13 @@ export default function SeletorTema() {
 
   function escolher(v: Escolha) {
     setEscolha(v);
+    // A barra de status do iPhone também precisa acompanhar a escolha manual.
+    const cor = v === "claro" ? "#f4f6ff" : v === "escuro" ? "#0d1228" : null;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      const media = m.getAttribute("media") ?? "";
+      if (cor) m.setAttribute("content", cor);
+      else m.setAttribute("content", media.includes("light") ? "#f4f6ff" : "#0d1228");
+    });
     try {
       if (v === "auto") {
         localStorage.removeItem("smartads-tema");

@@ -45,7 +45,7 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
     new Date(`${mesAtualEmSaoPaulo()}-01T00:00:00Z`)
   );
-  const tomSituacao = { ok: "text-ok", atencao: "text-amber-400", critico: "text-danger", neutro: "text-neutral-400" };
+  const tomSituacao = { ok: "text-ok", atencao: "text-warn", critico: "text-danger", neutro: "text-neutral-400" };
 
   return (
     <>

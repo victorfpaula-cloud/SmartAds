@@ -117,7 +117,7 @@ export default async function FinanceiroPage({
         </div>
 
         {semSaldoConfigurado > 0 && (
-          <div className="cartao-vidro mt-3 border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-200">
+          <div className="cartao-vidro mt-3 border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-warn">
             {semSaldoConfigurado} conta{semSaldoConfigurado !== 1 ? "s" : ""} pré-paga{semSaldoConfigurado !== 1 ? "s" : ""} sem saldo
             lido — abra o Gerenciador de Anúncios, veja o valor em "Fundos" e digite abaixo, em cada conta.
           </div>
@@ -151,7 +151,7 @@ export default async function FinanceiroPage({
             <p className={`mt-1 text-lg font-bold ${contasSaldoAcabando > 0 ? "text-danger" : "text-ok"}`}>
               {contasSaldoAcabando} {contasSaldoAcabando === 1 ? "conta" : "contas"}
             </p>
-            {contasComErro > 0 && <p className="mt-0.5 text-[10.5px] text-amber-400">{contasComErro} com erro de leitura</p>}
+            {contasComErro > 0 && <p className="mt-0.5 text-[10.5px] text-warn">{contasComErro} com erro de leitura</p>}
           </div>
         </div>
 
@@ -184,7 +184,7 @@ export default async function FinanceiroPage({
               </div>
               <div>
                 <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Sem investimento no mês</p>
-                <p className={`mt-0.5 text-sm font-semibold ${unidadesSemInvestimento > 0 ? "text-amber-400" : "text-ok"}`}>
+                <p className={`mt-0.5 text-sm font-semibold ${unidadesSemInvestimento > 0 ? "text-warn" : "text-ok"}`}>
                   {unidadesSemInvestimento} de {contasUnicas.length}
                 </p>
               </div>
@@ -214,7 +214,7 @@ export default async function FinanceiroPage({
                         </td>
                         <td className="px-4 py-3 text-neutral-300">
                           {conta.recargaMesCentavos !== null ? reais(conta.recargaMesCentavos) : "—"}
-                          {semInvestimento(conta) && <p className="text-[10px] font-semibold text-amber-400">sem investimento</p>}
+                          {semInvestimento(conta) && <p className="text-[10px] font-semibold text-warn">sem investimento</p>}
                         </td>
                         <td className="px-4 py-3 text-neutral-300">{conta.gastoMesCentavos !== null ? reais(conta.gastoMesCentavos) : "—"}</td>
                         <td className="px-4 py-3 text-neutral-300">{conta.erro ? "—" : reais(conta.projecaoMensalCentavos)}</td>
@@ -305,7 +305,7 @@ export default async function FinanceiroPage({
 
 const TOM_SITUACAO: Record<TomSituacao, string> = {
   ok: "border-ok/30 bg-ok/10 text-ok",
-  atencao: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  atencao: "border-amber-500/30 bg-amber-500/10 text-warn",
   critico: "border-danger/30 bg-danger/10 text-danger",
   neutro: "border-white/10 bg-white/[0.04] text-neutral-400",
 };
@@ -353,7 +353,7 @@ function ResumoDoMes({ conta }: { conta: ContaFinanceiro }) {
 
 const TOM_PREVISAO: Record<NivelPrevisao, string> = {
   critico: "text-danger",
-  atencao: "text-amber-400",
+  atencao: "text-warn",
   ok: "text-ok",
   neutro: "text-neutral-200",
 };

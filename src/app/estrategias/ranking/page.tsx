@@ -20,14 +20,14 @@ const NOME_PERIODO: Record<number, string> = { 7: "Última semana", 15: "15 dias
 const COR_QUADRANTE: Record<Quadrante, { borda: string; etiqueta: string }> = {
   escalar: { borda: "border-accent/40", etiqueta: "bg-accent/15 text-accent-strong" },
   manter: { borda: "border-ok/40", etiqueta: "bg-ok/15 text-ok" },
-  rever: { borda: "border-amber-400/40", etiqueta: "bg-amber-400/15 text-amber-300" },
+  rever: { borda: "border-amber-400/40", etiqueta: "bg-amber-400/15 text-warn" },
   base: { borda: "border-white/14", etiqueta: "bg-white/[0.06] text-neutral-300" },
 };
 const ROTULO_CURTO: Record<Quadrante, string> = { escalar: "Pode receber mais verba", manter: "Manter", rever: "Rever antes de investir mais", base: "Arrumar o básico" };
 
 function corIndice(i: number | null) {
   if (i === null) return "text-neutral-600";
-  return i >= 115 ? "text-ok" : i <= 85 ? "text-amber-300" : "text-neutral-200";
+  return i >= 115 ? "text-ok" : i <= 85 ? "text-warn" : "text-neutral-200";
 }
 
 /** Cartão de destaque: os 3 melhores e os 3 piores numa medida. */
@@ -36,7 +36,7 @@ function CartaoTop({ titulo, explica, lista, valor, vazio }: { titulo: string; e
   const Item = ({ l, pos, ruim }: { l: LinhaRanking; pos: number; ruim?: boolean }) => (
     <li className="flex items-center justify-between gap-2 py-1.5">
       <span className="flex min-w-0 items-center gap-2">
-        <span className={`w-5 shrink-0 text-right text-[11px] font-bold tabular-nums ${ruim ? "text-amber-300" : "text-ok"}`}>{pos}º</span>
+        <span className={`w-5 shrink-0 text-right text-[11px] font-bold tabular-nums ${ruim ? "text-warn" : "text-ok"}`}>{pos}º</span>
         <Link href={`/unidade/${l.contaId}`} className="truncate text-[13px] text-neutral-200 hover:underline">{l.unidade.replace(/^DB\s*-\s*/i, "")}</Link>
       </span>
       <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-neutral-100">{valor(l)}</span>
@@ -185,7 +185,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
                           <td className={`py-2 text-right font-bold tabular-nums ${corIndice(l.indice)}`}>{l.indice}</td>
                           <td className="py-2 text-right tabular-nums">{R0(l.gasto)}</td>
                           <td className="py-2 text-right tabular-nums">{R(l.gastoDia)}</td>
-                          <td className={`py-2 text-right tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-amber-300" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
+                          <td className={`py-2 text-right tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-warn" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -288,7 +288,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
                       </td>
                       <td className="py-2 text-right tabular-nums">{R(l.gastoDia)}</td>
                       <td className={`py-2 text-right font-bold tabular-nums ${corIndice(l.indice)}`}>{l.indice ?? "—"}</td>
-                      <td className={`py-2 text-right tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-amber-300" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
+                      <td className={`py-2 text-right tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-warn" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
                       <td className="py-2 text-right tabular-nums">{I(l.m.alcance)}</td>
                       <td className="py-2 text-right tabular-nums">{I(l.m.interacoes)}</td>
                       <td className="py-2 text-right tabular-nums">{I(l.m.visitasPerfil ?? 0)}</td>

@@ -157,7 +157,7 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
                   )}
                 </label>
                 {sem ? (
-                  <p className="mt-1 pl-6 text-[11px] text-amber-400">
+                  <p className="mt-1 pl-6 text-[11px] text-warn">
                     Sem público salvo —{" "}
                     <Link href="/publicos" className="underline">
                       crie um em Públicos

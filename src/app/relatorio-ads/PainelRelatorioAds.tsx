@@ -314,8 +314,8 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={serie}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,136,170,0.22)" vertical={false} />
-                <XAxis dataKey="rotulo" tick={{ fill: "#7f88a8", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: "#7f88a8", fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
+                <XAxis dataKey="rotulo" tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: "#6b7396", fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
                 <Tooltip
                   cursor={{ fill: "rgba(128,136,170,0.12)" }}
                   contentStyle={{ background: "rgb(var(--ink-850))", border: "1px solid rgba(128,136,170,0.3)", color: "rgb(var(--n-200))", borderRadius: 8, fontSize: 12 }}

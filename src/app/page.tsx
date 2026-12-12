@@ -91,7 +91,7 @@ function alertasDaEmpresa(empresa: EmpresaInicio): AlertaEmpresa[] {
   if (empresa.saldoAcabando > 0) {
     alertas.push({
       texto: `${empresa.saldoAcabando} ${empresa.saldoAcabando > 1 ? "contas" : "conta"} com saldo acabando`,
-      cor: "bg-amber-500/15 text-amber-400",
+      cor: "bg-amber-500/15 text-warn",
       Icone: WarningCircle,
     });
   }

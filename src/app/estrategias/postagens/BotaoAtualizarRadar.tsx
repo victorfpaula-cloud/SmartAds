@@ -42,7 +42,7 @@ export default function BotaoAtualizarRadar() {
         {atualizando ? "Atualizando…" : "Atualizar agora"}
       </button>
       {msg && (
-        <p className={`max-w-xs text-right text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-amber-400"}`}>{msg.texto}</p>
+        <p className={`max-w-xs text-right text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-warn"}`}>{msg.texto}</p>
       )}
     </div>
   );

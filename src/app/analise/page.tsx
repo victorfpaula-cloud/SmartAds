@@ -22,7 +22,7 @@ const ORDENS: Array<{ id: Ordem; rotulo: string }> = [
 const ROTULO_COMPARACAO: Record<Comparacao, { texto: string; classe: string }> = {
   barato: { texto: "mais barato que a média", classe: "bg-ok/15 text-ok" },
   media: { texto: "na média", classe: "bg-white/[0.06] text-neutral-400" },
-  caro: { texto: "mais caro que a média", classe: "bg-amber-500/15 text-amber-300" },
+  caro: { texto: "mais caro que a média", classe: "bg-amber-500/15 text-warn" },
   sem: { texto: "sem investimento", classe: "bg-white/[0.06] text-neutral-500" },
 };
 

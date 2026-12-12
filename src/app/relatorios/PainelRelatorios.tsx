@@ -80,12 +80,12 @@ function PainelNumeros({ linhas }: { linhas: LinhaResumo[] }) {
           <ResponsiveContainer width="100%" height={Math.max(160, gastoPorCliente.length * 44)}>
             <BarChart data={gastoPorCliente} layout="vertical" margin={{ left: 8, right: 24 }}>
               <CartesianGrid horizontal={false} stroke="rgba(128,136,170,0.22)" />
-              <XAxis type="number" tick={{ fill: "#7f88a8", fontSize: 12 }} axisLine={false} tickLine={false} />
+              <XAxis type="number" tick={{ fill: "#6b7396", fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis
                 type="category"
                 dataKey="cliente"
                 width={110}
-                tick={{ fill: "#7f88a8", fontSize: 12 }}
+                tick={{ fill: "#6b7396", fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />

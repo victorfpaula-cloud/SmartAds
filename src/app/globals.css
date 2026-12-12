@@ -24,7 +24,7 @@
   --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(99, 102, 241, 0.34), transparent 70%),
     radial-gradient(620px circle at 100% 26%, rgba(34, 170, 220, 0.2), transparent 70%),
     radial-gradient(560px circle at 0% 100%, rgba(79, 70, 229, 0.22), transparent 70%);
-  --tinta-grafico: #9aa4c6; --grade-grafico: rgba(255, 255, 255, 0.08);
+  
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
@@ -42,7 +42,7 @@
     --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(147, 153, 255, 0.5), transparent 70%),
       radial-gradient(620px circle at 100% 26%, rgba(125, 211, 252, 0.5), transparent 70%),
       radial-gradient(560px circle at 0% 100%, rgba(165, 180, 252, 0.4), transparent 70%);
-    --tinta-grafico: #5f6890; --grade-grafico: rgba(28, 36, 90, 0.1);
+    
     color-scheme: light;
   }
 }
@@ -60,7 +60,7 @@
   --fundo-luz: radial-gradient(640px circle at 6% 0%, rgba(147, 153, 255, 0.5), transparent 70%),
     radial-gradient(620px circle at 100% 26%, rgba(125, 211, 252, 0.5), transparent 70%),
     radial-gradient(560px circle at 0% 100%, rgba(165, 180, 252, 0.4), transparent 70%);
-  --tinta-grafico: #5f6890; --grade-grafico: rgba(28, 36, 90, 0.1);
+  
   color-scheme: light;
 }
 

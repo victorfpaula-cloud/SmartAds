@@ -335,7 +335,7 @@ export default function PainelContas({
                           ) : (
                             <span
                               title="Sem Instagram vinculado a essa Página: Radar de posts, boost e relatório orgânico não funcionam nessa unidade."
-                              className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400"
+                              className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn"
                             >
                               Sem Instagram
                             </span>
@@ -484,7 +484,7 @@ function AvisoCAPI() {
   return (
     <div className="cartao-vidro flex flex-col gap-2.5 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex items-start gap-2.5">
-        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500/30 to-indigo-500/5 text-indigo-200">
+        <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500/30 to-indigo-500/5 text-accent-strong">
           <Sparkle size={13} weight="fill" />
         </div>
         <p className="text-xs leading-relaxed text-neutral-300">
