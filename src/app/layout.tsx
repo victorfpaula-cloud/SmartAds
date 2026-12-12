@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { lerAcesso } from "@/lib/acesso";
+import { Suspense } from "react";
 import ModoConsulta from "@/components/ModoConsulta";
 
 export const metadata: Metadata = {
@@ -52,12 +53,18 @@ const fonteCorpo = localFont({
 const SCRIPT_TEMA =
   "try{var t=localStorage.getItem('smartads-tema');if(t==='claro'||t==='escuro')document.documentElement.setAttribute('data-tema',t)}catch(e){}";
 
-export default async function RootLayout({
+/** O aviso de "acesso só de consulta" busca o acesso por conta própria, fora do caminho da página:
+ * o layout não espera mais o login ser validado para começar a mostrar a tela. */
+async function AvisoModoConsulta() {
+  const acesso = await lerAcesso().catch(() => null);
+  return acesso?.restrito && !acesso.podeEditar ? <ModoConsulta /> : null;
+}
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const acesso = await lerAcesso().catch(() => null);
   return (
     <html lang="pt-BR" className={`${fonteDisplay.variable} ${fonteCorpo.variable}`} suppressHydrationWarning>
       <head>
@@ -68,7 +75,9 @@ export default async function RootLayout({
             um gradiente radial já é suave até "transparent" sozinho. As cores vêm do tema. */}
         <div className="fundo-app min-h-dvh">
           {children}
-          {acesso?.restrito && !acesso.podeEditar && <ModoConsulta />}
+          <Suspense fallback={null}>
+            <AvisoModoConsulta />
+          </Suspense>
         </div>
       </body>
     </html>
