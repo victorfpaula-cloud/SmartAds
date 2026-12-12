@@ -81,7 +81,7 @@ export default async function AnalisePage({ searchParams }: { searchParams: { di
       <Cabecalho ativo="/analise" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
-        <p className="mt-1 text-sm text-neutral-400">Quanto cada unidade investiu e o que voltou, com o mesmo filtro em todas as abas.</p>
+        <p className="mt-1 text-sm text-neutral-400">Quanto cada unidade investiu e o que voltou, com o mesmo filtro nas abas Rede e Unidades (Campanhas mostra o mês atual).</p>
 
         <div className="cartao-vidro mt-5 flex flex-col gap-3 p-3.5">
           <div className="flex flex-wrap gap-1.5">
