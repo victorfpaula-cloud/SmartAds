@@ -36,6 +36,22 @@ function alvoDaConexao(conexaoId?: string | null) {
  * chamando essa aqui. Sem `conexaoId`, usa a conexão principal.
  */
 export async function obterTokenValido(conexaoId?: string | null): Promise<string> {
+  // Um relatório faz dezenas de chamadas à Meta em seguida: sem isso, cada uma lia o token no banco.
+  const chave = conexaoId ?? "default";
+  const guardado = CACHE_TOKEN.get(chave);
+  if (guardado && guardado.ate > Date.now()) return guardado.token;
+  const token = await lerTokenDoBanco(conexaoId);
+  CACHE_TOKEN.set(chave, { token, ate: Date.now() + 60_000 });
+  return token;
+}
+
+/** Esquece o token guardado (renovou, desconectou ou reconectou: o próximo uso lê o novo do banco). */
+export function esquecerTokenGuardado(conexaoId?: string | null) {
+  CACHE_TOKEN.delete(conexaoId ?? "default");
+}
+const CACHE_TOKEN = new Map<string, { token: string; ate: number }>();
+
+async function lerTokenDoBanco(conexaoId?: string | null): Promise<string> {
   const supabase = criarClienteAdmin();
   const alvo = alvoDaConexao(conexaoId);
   const { data, error } = await supabase
@@ -88,6 +104,7 @@ async function renovarToken(tokenAtual: string, conexaoId?: string | null): Prom
 
   // Sem expires_in a Meta diz que o token não tem vencimento: guarda null em vez de inventar 60 dias.
   const expiraEm = corpo.expires_in ? new Date(Date.now() + corpo.expires_in * 1000) : null;
+  esquecerTokenGuardado(conexaoId);
   const supabase = criarClienteAdmin();
   const alvo = alvoDaConexao(conexaoId);
   await supabase
@@ -105,6 +122,7 @@ async function renovarToken(tokenAtual: string, conexaoId?: string | null): Prom
 }
 
 async function marcarDesconectado(motivo: string, conexaoId?: string | null) {
+  esquecerTokenGuardado(conexaoId);
   const supabase = criarClienteAdmin();
   const alvo = alvoDaConexao(conexaoId);
   await supabase
@@ -124,6 +142,7 @@ export async function concluirLogin(
   redirectUri: string,
   opcoes: { novaConexao?: boolean } = {}
 ): Promise<{ conexaoId: string | null }> {
+  CACHE_TOKEN.clear();
   const urlToken = new URL(`${BASE_URL}/oauth/access_token`);
   urlToken.searchParams.set("client_id", process.env.META_APP_ID!);
   urlToken.searchParams.set("client_secret", process.env.META_APP_SECRET!);
@@ -181,6 +200,7 @@ export async function concluirLogin(
 /** Desconecta manualmente (botão "Desconectar" nas configurações) — não revoga o token na Meta,
  * só para de usar ele; revogar de verdade é feito pelo próprio usuário nas configurações da Meta. */
 export async function desconectar(): Promise<void> {
+  CACHE_TOKEN.clear();
   const supabase = criarClienteAdmin();
   await supabase
     .from("smartads_meta_status")

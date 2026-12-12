@@ -63,8 +63,8 @@ export default async function Cabecalho({
   geralHref?: string;
   empresa?: { id: string; nome: string };
 }) {
-  const acesso = await lerAcesso();
-  const ambiente = PAGINAS_GERAIS.includes(ativo) ? null : await lerAmbiente();
+  const [acesso, ambienteLido] = await Promise.all([lerAcesso(), PAGINAS_GERAIS.includes(ativo) ? Promise.resolve(null) : lerAmbiente()]);
+  const ambiente = ambienteLido;
   // Usuário restrito nunca vê o menu geral (contas, acessos) e só volta ao Início se tiver mais de uma empresa.
   const itens = ambiente ? menuDoAmbiente(ambiente) : acesso.restrito ? [MENU_GERAL[0]] : MENU_GERAL;
   const podeVoltar = !acesso.restrito || acesso.empresas.length > 1;
