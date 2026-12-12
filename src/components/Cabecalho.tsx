@@ -71,7 +71,8 @@ function navegacaoMovel(a: Ambiente | null, restrito: boolean, podeVoltar: boole
         { titulo: "Dinheiro e relatórios", itens: [{ href: limpar("/financeiro"), label: "Financeiro", tambem: ["/financeiro"] }, { href: limpar("/relatorios"), label: "Relatórios", tambem: ["/relatorios", "/relatorio-ads"] }] },
         ...ajustesGrupo,
       ],
-      acoes: [{ href: "/campanhas/nova", label: "Nova campanha", descricao: "Escolha a conta e o objetivo" }, { href: limpar("/boost"), label: "Boost", descricao: "Ajustar o boost das contas" }],
+      // A campanha nasce dentro de uma franquia ou conta única: na visão geral o caminho é escolher a conta.
+      acoes: [{ href: "/", label: "Escolher uma conta", descricao: "Entre numa franquia ou conta única para criar a campanha" }, { href: limpar("/boost"), label: "Boost", descricao: "Ajustar o boost das contas" }],
     };
   }
   if (a.tipo === "franquia") {
@@ -156,9 +157,10 @@ export default async function Cabecalho({
                   <Link
                     prefetch={false}
                     href={limpar("/")}
+                    aria-label="Voltar ao Início"
                     className="flex shrink-0 items-center gap-1 text-xs font-medium text-neutral-400 hover:text-neutral-200"
                   >
-                    <ArrowLeft size={13} /> Início
+                    <ArrowLeft size={13} /> <span className="hidden sm:inline">Início</span>
                   </Link>
                 )}
                 <span className="flex min-w-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent-strong">
@@ -177,7 +179,7 @@ export default async function Cabecalho({
             <button
               type="submit"
               aria-label="Sair"
-              className="botao-icone-vidro h-9 shrink-0 gap-1.5 rounded-lg px-3 text-xs font-medium text-neutral-400"
+              className="botao-icone-vidro h-10 shrink-0 gap-1.5 rounded-lg px-3 text-xs font-medium text-neutral-400 sm:h-9"
             >
               <SignOut size={16} />
               <span className="hidden sm:inline">Sair</span>

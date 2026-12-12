@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   House,
   Binoculars,
@@ -53,7 +53,8 @@ export function BotaoMenuMovel() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(EVENTO_MENU))}
-      className="botao-icone-vidro flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-neutral-200 sm:hidden"
+      aria-haspopup="dialog"
+      className="botao-icone-vidro flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-neutral-200 sm:hidden"
     >
       <List size={16} />
       Menu
@@ -89,6 +90,8 @@ export default function NavegacaoMovel({
 }) {
   const caminho = usePathname() ?? "/";
   const [aberta, setAberta] = useState<null | "menu" | "criar">(null);
+  const botaoFechar = useRef<HTMLButtonElement>(null);
+  const origemDoFoco = useRef<HTMLElement | null>(null);
 
   useEffect(() => setAberta(null), [caminho]);
 
@@ -97,6 +100,17 @@ export default function NavegacaoMovel({
     window.addEventListener(EVENTO_MENU, abrir);
     return () => window.removeEventListener(EVENTO_MENU, abrir);
   }, []);
+
+  // Ao abrir, o foco vai para o botão Fechar; ao fechar, volta ao botão que abriu.
+  useEffect(() => {
+    if (aberta) {
+      origemDoFoco.current = document.activeElement as HTMLElement | null;
+      botaoFechar.current?.focus();
+    } else if (origemDoFoco.current) {
+      origemDoFoco.current.focus?.();
+      origemDoFoco.current = null;
+    }
+  }, [aberta]);
 
   useEffect(() => {
     if (!aberta) return;
@@ -150,6 +164,7 @@ export default function NavegacaoMovel({
           <button
             type="button"
             aria-label="Criar"
+            aria-haspopup="dialog"
             onClick={() => setAberta("criar")}
             className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/40"
           >
@@ -166,15 +181,16 @@ export default function NavegacaoMovel({
             role="dialog"
             aria-modal="true"
             aria-label={aberta === "menu" ? "Menu" : "Criar"}
-            className="absolute inset-x-0 bottom-0 flex max-h-[88%] flex-col gap-3 overflow-y-auto rounded-t-3xl border-t border-white/10 bg-ink-900 px-4 pt-4"
+            className="absolute inset-x-0 bottom-0 flex max-h-[88%] flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/10 bg-ink-900 px-4 pt-4"
             style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 20px)" }}
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold text-neutral-100">{aberta === "menu" ? "Menu" : "Criar"}</h2>
               <button
+                ref={botaoFechar}
                 type="button"
                 onClick={() => setAberta(null)}
-                className="botao-icone-vidro flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-neutral-200"
+                className="botao-icone-vidro flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-neutral-200"
               >
                 <X size={14} /> Fechar
               </button>
@@ -186,6 +202,7 @@ export default function NavegacaoMovel({
                   <li key={a.href}>
                     <Link
                       href={a.href}
+                      onClick={() => setAberta(null)}
                       prefetch={a.href.startsWith("/api/") ? false : undefined}
                       className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5"
                     >
@@ -205,6 +222,7 @@ export default function NavegacaoMovel({
                       <Link
                         key={i.href + i.label}
                         href={i.href}
+                        onClick={() => setAberta(null)}
                         prefetch={i.href.startsWith("/api/") ? false : undefined}
                         aria-current={ligado ? "page" : undefined}
                         className={`flex min-h-[48px] flex-col justify-center rounded-xl border px-4 py-2.5 ${

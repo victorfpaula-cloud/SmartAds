@@ -130,7 +130,7 @@ export default async function SaudeDaRedePage({ searchParams }: { searchParams: 
         <AbasSaudeRede />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">Saúde da rede · {ambiente.nome}</h1>
+            <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
             <p className="mt-1 max-w-2xl text-sm text-neutral-400">
               A soma de todas as unidades: alcance, visualizações, interações e seguidores (Instagram, orgânico + tráfego) e o
               que os anúncios estão entregando. Os números ficam guardados — clique em Atualizar para buscar de novo na Meta.

@@ -55,7 +55,7 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
           <div>
             <h1 className="font-display text-2xl font-bold">{empresa.nome}</h1>
             <p className="mt-1 text-sm text-neutral-400">
-              Visão geral da conta:{" "}
+              Resumo da conta:{" "}
               {situacao && <span className={`font-semibold ${tomSituacao[situacao.tom]}`}>{situacao.texto}</span>}
               {situacao?.detalhe ? ` — ${situacao.detalhe}` : ""}
             </p>
