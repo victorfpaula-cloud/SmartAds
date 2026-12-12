@@ -3,6 +3,7 @@ import { SignOut, ArrowLeft, Buildings, Storefront } from "@phosphor-icons/react
 import { lerAmbiente, type Ambiente } from "@/lib/ambiente";
 import { lerAcesso } from "@/lib/acesso";
 import MenuNavegacao, { type ItemMenu } from "@/components/MenuNavegacao";
+import NavegacaoMovel, { BotaoMenuMovel, type GrupoMenu, type ItemBarra, type ItemLista } from "@/components/NavegacaoMovel";
 
 // Páginas da visão geral (fora de qualquer ambiente): o menu é só o de gerenciar as contas.
 const PAGINAS_GERAIS = ["/", "/contas", "/login", "/admin/usuarios"];
@@ -23,7 +24,7 @@ const MENU_GERAL: ItemMenu[] = [
 function menuDoAmbiente(a: Ambiente): ItemMenu[] {
   if (a.tipo === "franquia") {
     return [
-      { href: "/estrategias", label: "Visão geral", icone: "inicio" },
+      { href: "/estrategias", label: "Resumo", icone: "inicio" },
       {
         href: "/campanhas",
         label: "Campanhas",
@@ -31,7 +32,7 @@ function menuDoAmbiente(a: Ambiente): ItemMenu[] {
         tambem: ["/campanhas/conta", "/campanhas/nova"],
       },
       { href: "/estrategias/alertas", label: "Alertas", icone: "alertas" },
-      { href: "/estrategias/saude-rede", label: "Saúde da rede", icone: "saude", tambem: ["/estrategias/analise-trafego", "/estrategias/ranking"] },
+      { href: "/estrategias/saude-rede", label: "Análise", icone: "saude", tambem: ["/estrategias/analise-trafego", "/estrategias/ranking"] },
       { href: "/estrategias/postagens", label: "Radar de posts", icone: "radar" },
       { href: "/boost", label: "Unidades", icone: "unidades", tambem: ["/delivery", "/publicos", "/estrategias/semaforo", "/unidade"] },
       { href: "/financeiro", label: "Financeiro", icone: "financeiro", tambem: ["/financeiro/investimentos"] },
@@ -39,7 +40,7 @@ function menuDoAmbiente(a: Ambiente): ItemMenu[] {
     ];
   }
   return [
-    { href: `/central/${a.id}`, label: "Visão geral", icone: "inicio" },
+    { href: `/central/${a.id}`, label: "Resumo", icone: "inicio" },
     { href: "/campanhas", label: "Campanhas", icone: "campanhas", tambem: ["/campanhas/conta", "/campanhas/nova"] },
     { href: "/delivery", label: "Delivery", icone: "delivery" },
     { href: "/boost", label: "Boost", icone: "boost", tambem: ["/unidade"] },
@@ -47,6 +48,74 @@ function menuDoAmbiente(a: Ambiente): ItemMenu[] {
     { href: "/relatorios", label: "Relatórios", icone: "relatorios", tambem: ["/relatorio-ads"] },
     { href: "/publicos", label: "Públicos", icone: "publicos" },
   ];
+}
+
+/** Navegação do celular: 4 destinos na barra de baixo, o "+" de criar e a lista completa do botão Menu. */
+function navegacaoMovel(a: Ambiente | null, restrito: boolean, podeVoltar: boolean): { barra: ItemBarra[]; grupos: GrupoMenu[]; acoes: ItemLista[] } {
+  const ajustes: ItemLista[] = [
+    ...(a && podeVoltar ? [{ href: limpar("/"), label: "Trocar de conta", descricao: "Voltar ao Início" }] : []),
+    ...(!restrito ? [{ href: "/contas", label: "Contas e conexões", descricao: "Meta, Instagram e páginas" }, { href: "/admin/usuarios", label: "Acessos", descricao: "Quem pode entrar" }] : []),
+  ];
+  const ajustesGrupo: GrupoMenu[] = ajustes.length ? [{ titulo: "Ajustes", itens: ajustes }] : [];
+
+  if (!a) {
+    return {
+      barra: [
+        { href: "/", label: "Início", icone: "inicio" },
+        { href: limpar("/boost"), label: "Boost", icone: "boost", tambem: ["/boost"] },
+        { href: limpar("/financeiro"), label: "Financeiro", icone: "financeiro", tambem: ["/financeiro"] },
+        { href: limpar("/relatorios"), label: "Relatórios", icone: "analise", tambem: ["/relatorios", "/relatorio-ads"] },
+      ],
+      grupos: [
+        { titulo: "Todo dia", itens: [{ href: "/", label: "Início", descricao: "Suas contas e o que precisa de você" }, { href: limpar("/boost"), label: "Boost", descricao: "Liga, desliga e ajusta", tambem: ["/boost"] }] },
+        { titulo: "Dinheiro e relatórios", itens: [{ href: limpar("/financeiro"), label: "Financeiro", tambem: ["/financeiro"] }, { href: limpar("/relatorios"), label: "Relatórios", tambem: ["/relatorios", "/relatorio-ads"] }] },
+        ...ajustesGrupo,
+      ],
+      acoes: [{ href: "/campanhas/nova", label: "Nova campanha", descricao: "Escolha a conta e o objetivo" }, { href: limpar("/boost"), label: "Boost", descricao: "Ajustar o boost das contas" }],
+    };
+  }
+  if (a.tipo === "franquia") {
+    return {
+      barra: [
+        { href: "/estrategias", label: "Resumo", icone: "inicio" },
+        { href: "/estrategias/postagens", label: "Radar", icone: "radar" },
+        { href: "/boost", label: "Boost", icone: "boost", tambem: ["/unidade"] },
+        { href: "/estrategias/saude-rede", label: "Análise", icone: "analise", tambem: ["/estrategias/analise-trafego", "/estrategias/ranking"] },
+      ],
+      grupos: [
+        { titulo: "Todo dia", itens: [{ href: "/estrategias", label: "Resumo", descricao: "O que precisa de você" }, { href: "/estrategias/postagens", label: "Radar de posts", descricao: "Todas as unidades de uma vez" }, { href: "/boost", label: "Boost", descricao: "Liga, desliga e ajusta", tambem: ["/unidade"] }] },
+        { titulo: "Campanhas", itens: [{ href: "/campanhas", label: "Campanhas", descricao: "No ar e últimas 24h", tambem: ["/campanhas/conta", "/campanhas/nova", "/campanhas/24h"] }, { href: "/delivery", label: "Delivery", descricao: "Links do iFood e WhatsApp" }, { href: "/publicos", label: "Públicos", descricao: "Localização e interesse" }] },
+        { titulo: "Acompanhar", itens: [{ href: "/estrategias/saude-rede", label: "Análise", descricao: "Números da rede, tráfego e ranking", tambem: ["/estrategias/analise-trafego", "/estrategias/ranking"] }, { href: "/estrategias/alertas", label: "Alertas", descricao: "Saldo, conta, boost e posts" }, { href: "/estrategias/semaforo", label: "Semáforo", descricao: "Visão rápida de cada unidade" }] },
+        { titulo: "Dinheiro e relatórios", itens: [{ href: "/financeiro", label: "Financeiro", tambem: ["/financeiro/investimentos"] }, { href: "/relatorios", label: "Relatórios", tambem: ["/relatorio-ads"] }] },
+        ...ajustesGrupo,
+      ],
+      acoes: [
+        { href: "/campanhas/nova", label: "Nova campanha", descricao: "Escolha a unidade e o objetivo" },
+        { href: "/campanhas/nova-rede", label: "A mesma campanha em várias unidades", descricao: "Cria de uma vez em todas as que você escolher" },
+        { href: "/delivery", label: "Delivery", descricao: "iFood e WhatsApp" },
+        { href: "/boost", label: "Boost", descricao: "Ajustar o boost das unidades" },
+      ],
+    };
+  }
+  return {
+    barra: [
+      { href: `/central/${a.id}`, label: "Resumo", icone: "inicio" },
+      { href: "/campanhas", label: "Campanhas", icone: "campanhas", tambem: ["/campanhas/conta", "/campanhas/nova"] },
+      { href: "/boost", label: "Boost", icone: "boost", tambem: ["/unidade"] },
+      { href: "/financeiro", label: "Financeiro", icone: "financeiro", tambem: ["/financeiro/investimentos"] },
+    ],
+    grupos: [
+      { titulo: "Todo dia", itens: [{ href: `/central/${a.id}`, label: "Resumo", descricao: "O que precisa de você" }, { href: "/campanhas", label: "Campanhas", descricao: "O que está no ar", tambem: ["/campanhas/conta", "/campanhas/nova"] }, { href: "/boost", label: "Boost", descricao: "Liga, desliga e ajusta", tambem: ["/unidade"] }] },
+      { titulo: "Campanhas", itens: [{ href: "/delivery", label: "Delivery", descricao: "Links do iFood e WhatsApp" }, { href: "/publicos", label: "Públicos", descricao: "Localização e interesse" }] },
+      { titulo: "Dinheiro e relatórios", itens: [{ href: "/financeiro", label: "Financeiro", tambem: ["/financeiro/investimentos"] }, { href: "/relatorios", label: "Relatórios", tambem: ["/relatorio-ads"] }] },
+      ...ajustesGrupo,
+    ],
+    acoes: [
+      { href: "/campanhas/nova", label: "Nova campanha", descricao: "Escolha o objetivo" },
+      { href: "/delivery", label: "Delivery", descricao: "iFood e WhatsApp" },
+      { href: "/boost", label: "Boost", descricao: "Ajustar o boost da conta" },
+    ],
+  };
 }
 
 /** Menu do topo. Dois modos, sem misturar: a visão geral (gerenciar as contas) e o ambiente de uma
@@ -67,8 +136,10 @@ export default async function Cabecalho({
   const itens = ambiente ? menuDoAmbiente(ambiente) : acesso.restrito ? [MENU_GERAL[0]] : MENU_GERAL;
   const podeVoltar = !acesso.restrito || acesso.empresas.length > 1;
   const Icone = ambiente?.tipo === "franquia" ? Buildings : Storefront;
+  const movel = navegacaoMovel(ambiente, acesso.restrito, podeVoltar);
 
   return (
+    <>
     <header
       className="barra-vidro sticky top-0 z-20 border-b"
       // O iPad/iPhone em tela cheia tem uma barra de status em cima: o respiro extra evita o menu
@@ -100,6 +171,8 @@ export default async function Cabecalho({
               </>
             )}
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          <BotaoMenuMovel />
           <form action="/api/auth/logout" method="POST">
             <button
               type="submit"
@@ -107,12 +180,17 @@ export default async function Cabecalho({
               className="botao-icone-vidro h-9 shrink-0 gap-1.5 rounded-lg px-3 text-xs font-medium text-neutral-400"
             >
               <SignOut size={16} />
-              Sair
+              <span className="hidden sm:inline">Sair</span>
             </button>
           </form>
+          </div>
         </div>
-        <MenuNavegacao itens={itens} />
+        <div className="hidden sm:block">
+          <MenuNavegacao itens={itens} />
+        </div>
       </div>
     </header>
+    <NavegacaoMovel barra={movel.barra} grupos={movel.grupos} acoes={movel.acoes} />
+    </>
   );
 }
