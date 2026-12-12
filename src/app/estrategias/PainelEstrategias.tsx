@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { obterResumoPorUnidade, type UnidadeRedeResumo } from "@/lib/campanhasRede";
 import { gerarAlertas, type Alerta } from "@/lib/alertas";
-import { coletarFinanceiro, unicasPorContaDeAnuncio } from "@/lib/financeiro/coletarFinanceiro";
+import { coletarFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { ehUnidadeFora } from "@/lib/saudeRede";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
 
@@ -13,7 +13,8 @@ type Estado = "ok" | "espera" | "falha" | "off";
 /** Como está o boost da unidade agora (só o que o app já guarda; nada de chamar a Meta). */
 function estadoDoBoost(u: UnidadeRedeResumo): Estado {
   if (!u.boost.ativo) return "off";
-  if (u.boost.falha) return "falha";
+  // Sem Instagram vinculado o boost não tem de onde tirar o post: conta como falha, não como espera.
+  if (u.boost.falha || !u.boost.temInstagram) return "falha";
   return u.boost.noAr > 0 ? "ok" : "espera";
 }
 
@@ -34,7 +35,7 @@ export default async function PainelEstrategias({ empresaId }: { empresaId: stri
     gerarAlertas(empresaId).catch(() => [] as Alerta[]),
     coletarFinanceiro(empresaId).catch(() => []),
   ]);
-  const saldoPorConta = new Map(unicasPorContaDeAnuncio(financeiro).map((c) => [c.contaId, c.saldoDisponivelCentavos]));
+  const saldoPorConta = new Map(financeiro.map((c) => [c.contaId, c.saldoDisponivelCentavos]));
   const lista = unidades.filter((u) => !ehUnidadeFora(u.clienteNome));
 
   const comBoost = lista.filter((u) => u.boost.ativo);

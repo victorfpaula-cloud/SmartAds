@@ -1,3 +1,4 @@
+import * as React from "react";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { atualizarCacheFinanceiroDaConta, diasRestantesNoMes } from "@/lib/financeiro/atualizarCacheFinanceiro";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
@@ -78,7 +79,12 @@ export function calcularPlanejamento(conta: ContaFinanceiro, hoje: Date = new Da
  * rodar pela primeira vez). Também soma quanto já está planejado mas ainda não começou a gastar
  * (etapas de Plano de Execução aguardando + ajustes de orçamento sugeridos pelo Diagnóstico ainda
  * não decididos) — isso sim é sempre ao vivo, é consulta só no Supabase, não na Meta. */
-export async function coletarFinanceiro(empresaId?: string): Promise<ContaFinanceiro[]> {
+// Na mesma renderização o Início chamava isso duas vezes (direto e dentro de gerarAlertas): o
+// cache() do React junta numa só. Fora do Next (testes, cron) cai para a função direta.
+const juntarChamadas: <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => R = (React as any).cache ?? ((f: any) => f);
+export const coletarFinanceiro = juntarChamadas(coletarFinanceiroSemCache);
+
+async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinanceiro[]> {
   const supabase = criarClienteAdmin();
 
   let consultaClientes = supabase
