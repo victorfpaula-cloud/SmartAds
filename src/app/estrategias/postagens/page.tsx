@@ -9,7 +9,8 @@ import {
   type ComparativoRede,
 } from "@/lib/relatorioPostagens";
 import { diasEntreEmSaoPaulo } from "@/lib/tempoSaoPaulo";
-import { WarningCircle, InstagramLogo, DownloadSimple, GridFour, CircleDashed, FilmStrip } from "@phosphor-icons/react/dist/ssr";
+import { WarningCircle, InstagramLogo, DownloadSimple, GridFour, CircleDashed, FilmStrip, CheckCircle, Clock, ImageBroken, LinkBreak } from "@phosphor-icons/react/dist/ssr";
+import type { Icon } from "@phosphor-icons/react";
 import BotaoAtualizarRadar from "./BotaoAtualizarRadar";
 import BotaoEnviarRelatorio from "./BotaoEnviarRelatorio";
 
@@ -95,6 +96,9 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
     };
   });
 
+  const mediasDia = unidades.map((u) => u.storiesMediaDia).filter((v): v is number => v !== null);
+  const mediaStories = mediasDia.length > 0 ? mediasDia.reduce((a, b) => a + b, 0) / mediasDia.length : 0;
+
   // Contagens e filtro (só unidades com Instagram vinculado entram nos filtros de dias/stories).
   const comInsta = unidades.filter((u) => u.instagramVinculado);
   const atras = comInsta.filter((u) => u.precisaAtencao || u.ultimoPostEm === null);
@@ -164,9 +168,9 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
         ) : ordenadas.length === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-400">Nenhuma unidade neste filtro.</p>
         ) : (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          <div role="list" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {ordenadas.map((unidade) => (
-              <CardUnidade key={unidade.contaId} unidade={unidade} />
+              <CardUnidade key={unidade.contaId} unidade={unidade} mediaPosts={mediaRede} mediaStories={mediaStories} />
             ))}
           </div>
         )}
@@ -193,192 +197,169 @@ const CLASSE_COMPARATIVO_CURTO: Record<ComparativoRede, string> = {
   sem_base: "",
 };
 
-// Semáforo ao lado do nome: vermelho quando precisa de atenção (sem post ou alerta crítico de
-// ritmo), amarelo quando abaixo da média, verde quando acima, azul no "normal" (na média ou sem
-// base de comparação ainda). Só aparece pra unidade com Instagram vinculado — sem dado, sem status.
-function corSemaforo(unidade: CardData): string | null {
-  if (!unidade.instagramVinculado) return null;
-  if (unidade.ultimoPostEm === null || unidade.precisaAtencao || unidade.comparativo === "critico") {
-    return "bg-danger";
-  }
-  if (unidade.comparativo === "abaixo") return "bg-amber-400";
-  if (unidade.comparativo === "acima") return "bg-ok";
-  return "bg-sky-400";
+type ChaveEstado = "hoje" | "ok" | "atencao" | "critico" | "sempost" | "semInsta";
+const ESTADO: Record<ChaveEstado, { cor: "ok" | "warn" | "danger" | "neutral"; Icone: Icon; rotulo: string }> = {
+  hoje: { cor: "ok", Icone: CheckCircle, rotulo: "Postou hoje" },
+  ok: { cor: "ok", Icone: CheckCircle, rotulo: "Em dia" },
+  atencao: { cor: "warn", Icone: Clock, rotulo: "Atenção" },
+  critico: { cor: "danger", Icone: WarningCircle, rotulo: "Crítico" },
+  sempost: { cor: "danger", Icone: ImageBroken, rotulo: "Nenhum post" },
+  semInsta: { cor: "neutral", Icone: LinkBreak, rotulo: "Sem Instagram" },
+};
+// Classes completas (o Tailwind não gera classe montada por template).
+const COR = {
+  ok: { faixa: "bg-ok", selo: "bg-ok/15 text-ok border-ok/30", num: "text-ok", barra: "bg-ok" },
+  warn: { faixa: "bg-warn", selo: "bg-warn/15 text-warn border-warn/30", num: "text-warn", barra: "bg-warn" },
+  danger: { faixa: "bg-danger", selo: "bg-danger/15 text-danger border-danger/30", num: "text-danger", barra: "bg-danger" },
+  neutral: { faixa: "bg-white/20", selo: "bg-white/[0.06] text-neutral-400 border-white/10", num: "text-neutral-500", barra: "bg-neutral-500" },
+} as const;
+
+/** O estado do cartão num lugar só: cor + ícone + palavra (a cor nunca é o único sinal). */
+function estadoUnidade(u: CardData): ChaveEstado {
+  if (!u.instagramVinculado) return "semInsta";
+  if (u.ultimoPostEm === null) return "sempost";
+  if (u.precisaAtencao || u.comparativo === "critico") return "critico";
+  if (u.diasSemPostar === 0) return "hoje";
+  if (u.comparativo === "abaixo") return "atencao";
+  return "ok";
 }
 
-function CardUnidade({ unidade }: { unidade: CardData }) {
-  const semaforo = corSemaforo(unidade);
-  const conteudo = (() => {
-    if (!unidade.instagramVinculado) {
-      return {
-        classe: "border-white/10 bg-white/[0.02]",
-        corpo: (
-          <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1.5 text-center">
-            <InstagramLogo size={18} className="text-neutral-600" />
-            <p className="text-[11px] text-neutral-500">Instagram não vinculado</p>
-          </div>
-        ),
-      };
-    }
+/** Barra de 0 a 2x a média da rede; a marca no meio é a própria média. */
+function BarraContraRede({ valor, media, cor }: { valor: number; media: number; cor: string }) {
+  return (
+    <div className="relative mt-2 h-1.5 rounded-full bg-white/10" aria-hidden="true">
+      <div className={`h-full rounded-full ${cor}`} style={{ width: `${Math.min(100, (valor / Math.max(1, media * 2)) * 100)}%` }} />
+      <span className="absolute -bottom-0.5 -top-0.5 left-1/2 w-0.5 rounded bg-neutral-100/70" />
+    </div>
+  );
+}
 
-    if (unidade.ultimoPostEm === null) {
-      return {
-        classe: "border-danger/30 bg-danger/10",
-        corpo: (
-          <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1.5 text-center">
-            <WarningCircle size={18} weight="fill" className="text-danger" />
-            <p className="text-[11px] font-medium text-danger">Nenhum post encontrado</p>
-          </div>
-        ),
-      };
-    }
+function CardUnidade({ unidade, mediaPosts, mediaStories }: { unidade: CardData; mediaPosts: number; mediaStories: number }) {
+  const chave = estadoUnidade(unidade);
+  const e = ESTADO[chave];
+  const c = COR[e.cor];
+  const Icone = e.Icone;
+  const critico = chave === "critico" || chave === "sempost";
+  const dias = unidade.diasSemPostar;
 
-    if (unidade.precisaAtencao) {
-      return {
-        classe: "border-danger/30 bg-danger/10",
-        corpo: (
-          <div className="mt-3 flex flex-1 flex-col items-center justify-center text-center">
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <WarningCircle size={14} weight="fill" className="shrink-0 text-danger" />
-              <p className="text-sm font-bold text-neutral-100">
-                {formatarData(unidade.ultimoPostEm)}{" "}
-                <span className="font-normal text-neutral-400">{formatarHora(unidade.ultimoPostEm)}</span>
-              </p>
-              <span className="text-neutral-600">–</span>
-              <span className="rounded-full border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-danger">
-                {unidade.diasSemPostar} dias sem postar
-              </span>
-            </div>
-          </div>
-        ),
-      };
-    }
+  const comPosts = unidade.instagramVinculado && !!unidade.comparativo && unidade.comparativo !== "sem_base";
+  const comStories = unidade.instagramVinculado && unidade.storiesMediaDia !== null;
+  const compStories = unidade.storiesComparativo && unidade.storiesComparativo !== "sem_base" ? unidade.storiesComparativo : null;
+  const falado = [
+    unidade.clienteNome,
+    e.rotulo,
+    unidade.ultimoPostEm ? (dias === 0 ? "postou hoje" : `${dias} dias sem postar`) : "",
+    unidade.instagramVinculado ? `${unidade.totalPostagens} posts em 30 dias` : "",
+    unidade.instagramVinculado ? `${unidade.storiesHoje} stories hoje` : "",
+  ].filter(Boolean).join(", ");
 
-    // Data/hora e "há X dias" (ou "Postou hoje") numa linha só, com o adesivinho depois de um
-    // tracinho — antes eram duas linhas centralizadas, ocupando mais altura do card à toa.
-    return {
-      classe: "border-white/10 bg-white/[0.02]",
-      corpo: (
-        <div className="mt-3 flex flex-1 flex-col items-center justify-center text-center">
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <p className="text-sm font-bold text-neutral-100">
-              {formatarData(unidade.ultimoPostEm)}{" "}
-              <span className="font-normal text-neutral-400">{formatarHora(unidade.ultimoPostEm)}</span>
-            </p>
-            <span className="text-neutral-600">–</span>
-            <span
-              className={`rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                unidade.diasSemPostar === 0
-                  ? "border-ok/40 bg-ok/10 text-ok"
-                  : "border-white/10 bg-white/[0.03] text-neutral-400"
-              }`}
-            >
-              {unidade.diasSemPostar === 0
-                ? "Postou hoje"
-                : `há ${unidade.diasSemPostar} dia${unidade.diasSemPostar !== 1 ? "s" : ""}`}
-            </span>
-          </div>
-        </div>
-      ),
-    };
-  })();
-
-  // "Adesivos": cada métrica (posts/comparativo, stories) mora no seu próprio subcontainer, com o
-  // status (rótulo colorido) numa linha e a contagem em outra — antes vinham juntos numa linha só
-  // com truncate, e "abaixo da média"/"na média" cortava no meio em cards estreitos.
-  //
-  // O rótulo tem altura mínima fixa (min-h) só o bastante pra 1 linha — com os cards mais largos de
-  // agora o rótulo quase nunca quebra, então uma reserva de 2 linhas (como era antes) deixava um
-  // vão vazio grande demais entre o rótulo e a contagem embaixo. Uma reserva pequena ainda evita o
-  // desalinhamento entre os dois adesivos lado a lado no raro caso de um rótulo quebrar mesmo assim.
-  //
-  // Ordem: [posts] [stories — média e mês] na primeira linha, e "Stories hoje" sozinho ocupando a
-  // linha de baixo inteira. Os dois de cima ficam lado a lado (mesma altura pela grade) e cada um
-  // abre com o nome da mídia ("Posts" / "Stories") pra não confundir um com o outro.
-  const adesivos: React.ReactNode[] = [];
-  const comPosts = !!unidade.comparativo && unidade.comparativo !== "sem_base";
-  if (comPosts && unidade.comparativo) {
-    adesivos.push(
-      <div key="posts" className="rounded-lg bg-white/[0.04] px-2 py-1.5">
-        <p className="min-h-[11px] leading-tight text-[8.5px] font-bold uppercase tracking-wide">
-          <span className="text-neutral-400">Posts · </span>
-          <span className={CLASSE_COMPARATIVO_CURTO[unidade.comparativo]}>{ROTULO_COMPARATIVO_CURTO[unidade.comparativo]}</span>
-        </p>
-        <p className="mt-0.5 flex items-center gap-1 text-[10.5px] font-semibold text-neutral-300">
-          <GridFour size={11} weight="bold" className="shrink-0 text-neutral-500" />
-          {unidade.totalPostagens} {unidade.totalPostagens === 1 ? "post" : "posts"}
-        </p>
-      </div>
-    );
-  }
-
-  if (unidade.instagramVinculado && unidade.storiesMediaDia !== null) {
-    // Mesmo desenho do adesivo de posts: mídia + status colorido em cima, dados embaixo. O status vem
-    // da média de stories por dia contra a da rede.
-    const comparativo = unidade.storiesComparativo;
-    const semBase = !comparativo || comparativo === "sem_base";
-    adesivos.push(
-      <div
-        key="stories-mes"
-        className={`rounded-lg bg-white/[0.04] px-2 py-1.5 ${comPosts ? "" : "col-span-2"}`}
-        title={`Média de ${unidade.storiesMediaDia.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} stories por dia e ${unidade.storiesMes} no total, contando só os dias em que já há coleta`}
-      >
-        <p className="min-h-[11px] leading-tight text-[8.5px] font-bold uppercase tracking-wide">
-          <span className="text-neutral-400">Stories</span>
-          {!semBase && (
-            <>
-              <span className="text-neutral-400"> · </span>
-              <span className={CLASSE_COMPARATIVO_CURTO[comparativo]}>{ROTULO_COMPARATIVO_CURTO[comparativo]}</span>
-            </>
-          )}
-        </p>
-        <p className="mt-0.5 flex items-start gap-1 text-[10.5px] font-semibold leading-tight text-neutral-300">
-          <FilmStrip size={11} weight="bold" className="mt-px shrink-0 text-neutral-500" />
-          <span>
-            {formatarMediaStories(unidade.storiesMediaDia)}/dia · {unidade.storiesMes}/mês
-          </span>
-        </p>
-      </div>
-    );
-  }
-
-  if (unidade.instagramVinculado) {
-    adesivos.push(
-      <div key="stories" className="col-span-2 rounded-lg bg-white/[0.04] px-2 py-1.5">
-        <p
-          className={`min-h-[11px] leading-tight text-[8.5px] font-bold uppercase tracking-wide ${unidade.storiesHoje > 0 ? "text-accent-strong" : "text-neutral-600"}`}
-        >
-          Stories hoje
-        </p>
-        <p className={`mt-0.5 flex items-center gap-1 text-[10.5px] font-semibold ${unidade.storiesHoje > 0 ? "text-neutral-200" : "text-neutral-500"}`}>
-          <CircleDashed size={11} weight="bold" className="shrink-0" />
-          {unidade.storiesHoje} {unidade.storiesHoje === 1 ? "story" : "stories"}
-        </p>
-      </div>
-    );
-  }
-
-  // min-h fixo: sem isso cada card ficava do tamanho do próprio conteúdo — unidade sem Instagram
-  // (só ícone + texto) bem mais baixa que unidade com os dois adesivos + data. O corpo abaixo usa
-  // flex-1 justify-center, então preenche esse espaço extra centralizado em vez de esticar feio.
   return (
     <Link
       href={`/estrategias/postagens/${unidade.contaId}`}
-      className={`flex min-h-[176px] flex-col rounded-xl border p-3 transition hover:border-accent/40 ${conteudo.classe}`}
+      aria-label={falado}
+      className={`cartao-vidro group relative block min-h-[88px] overflow-hidden p-4 pl-5 transition hover:border-accent/40 active:scale-[0.99] motion-reduce:transition-none ${chave === "semInsta" ? "opacity-80" : ""} ${critico ? "border-danger/30" : ""}`}
     >
-      <div>
-        <div className="flex items-center gap-1.5">
-          {semaforo && <span className={`h-2 w-2 shrink-0 rounded-full ${semaforo}`} title="Status da unidade" />}
-          <p className="truncate text-xs font-semibold text-neutral-200">{unidade.clienteNome}</p>
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${c.faixa}`} />
+      {critico && <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-danger/[0.06]" />}
+
+      <header className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-[15px] font-semibold leading-tight text-neutral-100">{unidade.clienteNome}</h2>
+          {unidade.instagramUsername && (
+            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-neutral-400">
+              <InstagramLogo size={13} className="shrink-0 text-neutral-500" aria-hidden="true" />@{unidade.instagramUsername}
+            </p>
+          )}
         </div>
-        {unidade.instagramUsername && (
-          <p className="truncate text-[10.5px] text-neutral-500">@{unidade.instagramUsername}</p>
-        )}
-        {adesivos.length > 0 && (
-          <div className={`mt-2.5 grid gap-1.5 ${adesivos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>{adesivos}</div>
-        )}
-      </div>
-      {conteudo.corpo}
+        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${c.selo}`}>
+          <Icone size={14} weight="fill" aria-hidden="true" />
+          {e.rotulo}
+        </span>
+      </header>
+
+      {chave === "semInsta" && (
+        <div className="relative mt-3 flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-5 text-center">
+          <InstagramLogo size={20} className="text-neutral-500" aria-hidden="true" />
+          <p className="text-xs text-neutral-400">Instagram não vinculado</p>
+        </div>
+      )}
+
+      {chave === "sempost" && (
+        <div className="relative mt-3 rounded-xl bg-danger/10 px-3 py-3">
+          <p className="text-sm font-semibold text-danger">Nenhum post encontrado</p>
+        </div>
+      )}
+
+      {unidade.instagramVinculado && unidade.ultimoPostEm !== null && (
+        <div className="relative mt-3 flex items-end justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Último post</p>
+            <p className="text-sm font-semibold tabular-nums text-neutral-200">
+              {formatarData(unidade.ultimoPostEm)} <span className="font-normal text-neutral-400">{formatarHora(unidade.ultimoPostEm)}</span>
+            </p>
+          </div>
+          <p className={`text-right font-display leading-none ${c.num}`}>
+            {dias === 0 ? (
+              <span className="text-xl font-bold">Hoje</span>
+            ) : (
+              <>
+                <span className="text-3xl font-bold tabular-nums">{dias}</span>
+                <span className="ml-1 text-xs font-semibold">{dias === 1 ? "dia" : "dias"} sem postar</span>
+              </>
+            )}
+          </p>
+        </div>
+      )}
+
+      {(comPosts || comStories) && (
+        <div className={`relative mt-2 grid gap-2 ${comPosts && comStories ? "grid-cols-2" : "grid-cols-1"}`}>
+          {comPosts && unidade.comparativo && (
+            <section className="rounded-xl bg-white/[0.04] p-2.5" aria-label={`Posts em 30 dias: ${unidade.totalPostagens}`}>
+              <p className="flex items-center justify-between gap-1 text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                <span className="inline-flex items-center gap-1"><GridFour size={12} weight="bold" aria-hidden="true" />Posts 30d</span>
+              </p>
+              <p className="mt-1 text-lg font-bold leading-none tabular-nums text-neutral-100">
+                {unidade.totalPostagens}
+                <span className="ml-1 text-xs font-medium text-neutral-400">{unidade.totalPostagens === 1 ? "post" : "posts"}</span>
+              </p>
+              <p className={`mt-1 text-[11px] font-semibold ${CLASSE_COMPARATIVO_CURTO[unidade.comparativo]}`}>{ROTULO_COMPARATIVO_CURTO[unidade.comparativo]}</p>
+              <BarraContraRede valor={unidade.totalPostagens} media={mediaPosts} cor={unidade.comparativo === "abaixo" ? COR.warn.barra : unidade.comparativo === "critico" ? COR.danger.barra : COR.ok.barra} />
+            </section>
+          )}
+          {comStories && unidade.storiesMediaDia !== null && (
+            <section
+              className="rounded-xl bg-white/[0.04] p-2.5"
+              aria-label={`Stories: média de ${formatarMediaStories(unidade.storiesMediaDia)} por dia e ${unidade.storiesMes} no mês`}
+              title={`Média de ${unidade.storiesMediaDia.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} stories por dia e ${unidade.storiesMes} no total, contando só os dias em que já há coleta`}
+            >
+              <p className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-neutral-500">
+                <FilmStrip size={12} weight="bold" aria-hidden="true" />Stories
+              </p>
+              <p className="mt-1 text-lg font-bold leading-none tabular-nums text-neutral-100">
+                {formatarMediaStories(unidade.storiesMediaDia)}
+                <span className="ml-1 text-xs font-medium text-neutral-400">/dia</span>
+              </p>
+              <p className="mt-1 text-[11px] text-neutral-400">
+                {unidade.storiesMes} no mês
+                {compStories && <span className={`font-semibold ${CLASSE_COMPARATIVO_CURTO[compStories]}`}> · {ROTULO_COMPARATIVO_CURTO[compStories]}</span>}
+              </p>
+              <BarraContraRede valor={unidade.storiesMediaDia} media={mediaStories} cor="bg-accent-strong" />
+            </section>
+          )}
+        </div>
+      )}
+
+      {unidade.instagramVinculado && (
+        <div className="relative mt-2 flex min-h-11 items-center justify-between rounded-xl bg-white/[0.04] px-3">
+          <span className={`inline-flex items-center gap-1.5 text-sm ${unidade.storiesHoje > 0 ? "font-semibold text-accent-strong" : "text-neutral-400"}`}>
+            <CircleDashed size={16} weight="bold" aria-hidden="true" />
+            Stories hoje
+          </span>
+          <span className={`text-base font-bold tabular-nums ${unidade.storiesHoje > 0 ? "text-neutral-100" : "text-neutral-500"}`}>
+            {unidade.storiesHoje > 0 ? unidade.storiesHoje : "nenhum"}
+          </span>
+        </div>
+      )}
     </Link>
   );
 }
