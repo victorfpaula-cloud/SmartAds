@@ -63,7 +63,6 @@ export const ROTINAS: Record<string, { rotulo: string; intervaloHoras: number | 
   "campanhas-rede": { rotulo: "Campanhas da rede", intervaloHoras: 24 },
   seguidores: { rotulo: "Histórico de seguidores", intervaloHoras: 24 },
   semaforo: { rotulo: "Semáforo das unidades", intervaloHoras: 24 },
-  automacao: { rotulo: "Automações", intervaloHoras: 24 },
   alertas: { rotulo: "E-mail de alertas", intervaloHoras: 24 },
   "relatorio-mensal": { rotulo: "Relatório mensal por unidade", intervaloHoras: null },
   "relatorio-semanal-unidades": { rotulo: "Relatório semanal por unidade", intervaloHoras: null },
