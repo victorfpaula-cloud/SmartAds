@@ -19,6 +19,12 @@ const rotuloPosts = (n: number) => (n >= 10 ? "Todos do dia" : n === 1 ? "1 por 
  * por dia e datas especiais) é configurado dentro do "Configurar" dela. */
 export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: UnidadeBoost[] }) {
   const [unidades, setUnidades] = useState(unidadesIniciais);
+  // Sempre: contas com o boost ligado em cima, desligadas embaixo (e por nome dentro de cada grupo).
+  const ordenadas = [...unidades].sort(
+    (a, b) =>
+      Number(Boolean(b.conta.boost_automatico_ativo)) - Number(Boolean(a.conta.boost_automatico_ativo)) ||
+      a.clienteNome.localeCompare(b.clienteNome, "pt-BR")
+  );
   const [editando, setEditando] = useState<UnidadeBoost | null>(null);
   const [trocando, setTrocando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -70,7 +76,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
 
       {/* Celular: uma ficha por conta, sem rolagem lateral. */}
       <ul className="mt-6 flex flex-col gap-3 sm:hidden">
-        {unidades.map((u) => {
+        {ordenadas.map((u) => {
           const c = u.conta;
           const tipo = (c.boost_tipo_entrega ?? "engajamento") as TipoEntregaBoost;
           const orc = c.boost_automatico_orcamento_centavos;
@@ -143,7 +149,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {unidades.map((u) => {
+              {ordenadas.map((u) => {
                 const c = u.conta;
                 const tipo = (c.boost_tipo_entrega ?? "engajamento") as TipoEntregaBoost;
                 const orc = c.boost_automatico_orcamento_centavos;
