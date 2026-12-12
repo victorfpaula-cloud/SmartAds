@@ -98,8 +98,12 @@ function ChipConta({ podeVoltar, children }: { podeVoltar: boolean; children: Re
  * página em que a pessoa está. */
 export default async function Cabecalho({
   ativo,
+  unidade,
 }: {
   ativo: string;
+  /** Dentro da página de uma unidade a barra vira a dela (Resumo, Boost, Campanhas, Posts,
+   * Financeiro), como se fosse uma conta única. */
+  unidade?: { id: string; nome: string };
   rede?: boolean;
   geralHref?: string;
   empresa?: { id: string; nome: string };
@@ -107,11 +111,23 @@ export default async function Cabecalho({
   const [acesso, ambiente] = await Promise.all([lerAcesso(), PAGINAS_GERAIS.includes(ativo) ? Promise.resolve(null) : lerAmbiente()]);
   // Usuário restrito só volta ao Início se tiver mais de uma empresa.
   const podeVoltar = !acesso.restrito || acesso.empresas.length > 1;
-  const itens = abasDoModo(ambiente, acesso.restrito);
+  const aba = (a: string) => `/unidade/${unidade?.id}?aba=${a}`;
+  const itens: ItemMenu[] =
+    unidade && ambiente
+      ? [
+          { href: aba("resumo"), label: "Resumo", icone: "inicio" },
+          { href: aba("boost"), label: "Boost", icone: "boost" },
+          { href: aba("campanhas"), label: "Campanhas", icone: "campanhas" },
+          { href: aba("posts"), label: "Posts", icone: "radar" },
+          { href: aba("financeiro"), label: "Financeiro", icone: "resultados" },
+        ]
+      : abasDoModo(ambiente, acesso.restrito);
+  const voltarUnidade = ambiente?.tipo === "franquia" ? "/estrategias" : `/central/${ambiente?.id}`;
   const Icone = ambiente?.tipo === "franquia" ? Buildings : Storefront;
 
   const barra: ItemBarra[] = itens.map((i) => ({ href: i.href, label: i.label, icone: i.icone as ItemBarra["icone"], tambem: i.tambem }));
   const ajustes: ItemLista[] = [
+    ...(unidade ? [{ href: `/unidade/${unidade.id}?aba=ajustes`, label: "Configurações da unidade", descricao: "Delivery, e-mail do relatório, públicos e PDF" }] : []),
     ...(ambiente && podeVoltar ? [{ href: limpar("/"), label: "Trocar de conta", descricao: "Voltar ao Início" }] : []),
     ...(!acesso.restrito
       ? [
@@ -138,7 +154,12 @@ export default async function Cabecalho({
               <Link href="/" prefetch={false} className="font-display text-[17px] font-bold tracking-tight text-neutral-100">
                 Smart<span className="text-accent-strong">Ads</span>
               </Link>
-              {ambiente && (
+              {unidade && ambiente && (
+                <Link href={voltarUnidade} prefetch={false} className="flex shrink-0 items-center gap-1 text-xs font-semibold text-neutral-400 hover:text-neutral-200">
+                  ← <span className="max-w-[7rem] truncate">{ambiente.nome}</span>
+                </Link>
+              )}
+              {ambiente && !unidade && (
                 <ChipConta podeVoltar={podeVoltar}>
                   <Icone size={13} weight="fill" className="shrink-0" />
                   <span className="truncate">{ambiente.nome}</span>

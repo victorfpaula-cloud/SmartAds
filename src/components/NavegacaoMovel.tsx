@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import SeletorTema from "@/components/SeletorTema";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   House,
@@ -105,6 +105,7 @@ export default function NavegacaoMovel({
   acoes: ItemLista[];
 }) {
   const caminho = usePathname() ?? "/";
+  const abaAberta = useSearchParams()?.get("aba") ?? "resumo";
   const [aberta, setAberta] = useState<null | "menu" | "criar">(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const folha = useRef<HTMLDivElement>(null);
@@ -174,7 +175,8 @@ export default function NavegacaoMovel({
 
   const botaoBarra = (b: ItemBarra) => {
     const Ico = ICONES[b.icone];
-    const ligado = ativoBarra === b.href;
+    // Abas de unidade (?aba=) acendem pela aba aberta; as outras, pelo caminho.
+    const ligado = b.href.includes("?aba=") ? caminho.startsWith("/unidade/") && b.href.endsWith(`?aba=${abaAberta}`) : ativoBarra === b.href;
     return (
       <Link
         key={b.href}
