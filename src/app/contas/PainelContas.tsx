@@ -273,9 +273,9 @@ export default function PainelContas({
             </div>
           )}
           <p className="text-[11px] leading-relaxed text-neutral-500">
-            Franquia libera comparação entre unidades (semáforo, mediana da rede no diagnóstico).
-            Empresa individual fica com o essencial: campanhas, insights do Gemini e piloto
-            automático, sem comparação com outros negócios.
+            Franquia libera comparação entre unidades (semáforo, análise da rede).
+            Empresa individual fica com o essencial: campanhas e boost, sem comparação com
+            outros negócios.
           </p>
         </form>
 

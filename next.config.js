@@ -10,6 +10,9 @@ const nextConfig = {
       { source: "/estrategias/planos/:path*", destination: "/estrategias", permanent: false },
       { source: "/estrategias/calendario", destination: "/estrategias", permanent: false },
       { source: "/campanhas/nova-do-plano/:path*", destination: "/campanhas", permanent: false },
+      // Automação e Diagnóstico por IA também saíram.
+      { source: "/automacao", destination: "/", permanent: false },
+      { source: "/estrategias/diagnostico/:path*", destination: "/estrategias/semaforo", permanent: false },
     ];
   },
   async headers() {

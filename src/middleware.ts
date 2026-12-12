@@ -6,7 +6,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
 const PAGINAS_RESTRITO = [
   "/estrategias", "/campanhas", "/boost", "/delivery", "/publicos", "/financeiro",
-  "/relatorios", "/relatorio-ads", "/automacao", "/central", "/unidade",
+  "/relatorios", "/relatorio-ads", "/central", "/unidade",
 ];
 // APIs que mexem em contas/clientes/conexões ou devolvem dados de TODAS as empresas: nunca pra restrito.
 const API_BLOQUEADA = [
@@ -16,7 +16,7 @@ const API_BLOQUEADA = [
 // POSTs que só consultam/atualizam números: liberados mesmo pra quem não pode editar.
 const API_LEITURA = [
   "/api/auth/logout", "/api/saude-rede", "/api/relatorio-ads", "/api/relatorio-rede", "/api/analise-trafego", "/api/financeiro/atualizar",
-  "/api/estrategias/postagens/atualizar", "/api/ia/resumo",
+  "/api/estrategias/postagens/atualizar",
 ];
 // Mesmo nome de COOKIE_AMBIENTE (src/lib/ambiente.ts) — repetido aqui porque aquele arquivo usa APIs
 // de servidor que o middleware não carrega.
@@ -38,7 +38,7 @@ async function foraDoEscopo(ids: string[], empresas: string[]): Promise<boolean>
   };
   const [porConta, porCliente, porEmpresa] = await Promise.all([
     Promise.all(
-      ["smartads_campanhas_criadas", "smartads_regras_automacao", "smartads_investimentos", "smartads_sugestoes", "smartads_diagnosticos"].map((t) => doFilho(t, "conta_id"))
+      ["smartads_campanhas_criadas", "smartads_investimentos"].map((t) => doFilho(t, "conta_id"))
     ),
     Promise.all(["smartads_publicos_salvos"].map((t) => doFilho(t, "cliente_id"))),
     Promise.all(["smartads_boost_rede_regras"].map((t) => doFilho(t, "empresa_id"))),
