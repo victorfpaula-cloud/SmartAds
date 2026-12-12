@@ -1,3 +1,4 @@
+import * as React from "react";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import type { DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
 
@@ -23,7 +24,12 @@ export interface ContaDaRede {
 /** Unidades tiradas de todos os relatórios da rede (a pedido do dono, enquanto os números não são confirmados). */
 export const ehUnidadeFora = (nome: string | null | undefined) => /bebedouro/i.test(nome ?? "");
 
-export async function listarContasDaRede(empresaId: string): Promise<ContaDaRede[]> {
+// Na mesma renderização, a tela chamava isso 3 vezes para a mesma empresa: o cache() do React junta numa só.
+// (fora do Next, como nos testes, o React não tem cache(): cai para a função direta)
+const juntarChamadas: <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => R = (React as any).cache ?? ((f: any) => f);
+export const listarContasDaRede = juntarChamadas(listarContasDaRedeSemCache);
+
+async function listarContasDaRedeSemCache(empresaId: string): Promise<ContaDaRede[]> {
   const { data } = await criarClienteAdmin()
     .from("smartads_clientes")
     .select("nome, smartads_contas_meta(id, ativo, boost_automatico_ativo, instagram_username, meta_ad_account_id, instagram_business_id)")
