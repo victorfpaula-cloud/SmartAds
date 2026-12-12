@@ -20,6 +20,45 @@ const rotuloPosts = (n: number) => (n >= 10 ? "Todos do dia" : n === 1 ? "1 por 
 export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: UnidadeBoost[] }) {
   const [unidades, setUnidades] = useState(unidadesIniciais);
   const [editando, setEditando] = useState<UnidadeBoost | null>(null);
+  const [trocando, setTrocando] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  /** Chave rápida (celular): liga/desliga com a configuração que a conta já tem. Se faltar público
+   * ou orçamento para ligar, abre o "Configurar" em vez de tentar. */
+  async function alternar(u: UnidadeBoost) {
+    const c = u.conta;
+    const ligar = !c.boost_automatico_ativo;
+    if (ligar && (!c.boost_automatico_publico_id || !c.boost_automatico_orcamento_centavos)) {
+      setEditando(u);
+      return;
+    }
+    setAviso(null);
+    setTrocando(c.id);
+    try {
+      const r = await fetch(`/api/contas-meta/${c.id}/boost-automatico`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ativo: ligar,
+          publicoId: c.boost_automatico_publico_id,
+          orcamentoCentavos: c.boost_automatico_orcamento_centavos,
+          duracaoDias: c.boost_automatico_duracao_dias ?? 3,
+          tipoEntrega: c.boost_tipo_entrega ?? "engajamento",
+          postsPorDia: c.boost_posts_por_dia ?? 1,
+        }),
+      });
+      if (!r.ok) {
+        const corpo = await r.json().catch(() => ({}));
+        setAviso(corpo.erro || "Não consegui salvar. Tente de novo.");
+      } else {
+        setUnidades((atual) => atual.map((x) => (x.conta.id === c.id ? { ...x, conta: { ...x.conta, boost_automatico_ativo: ligar } } : x)));
+      }
+    } catch {
+      setAviso("Sem conexão. Tente de novo.");
+    } finally {
+      setTrocando(null);
+    }
+  }
 
   if (unidades.length === 0) {
     return <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-500">Nenhuma conta ativa neste ambiente.</p>;
@@ -27,7 +66,69 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
 
   return (
     <>
-      <section className="cartao-vidro mt-6 overflow-hidden">
+      {aviso && <p className="mt-4 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">{aviso}</p>}
+
+      {/* Celular: uma ficha por conta, sem rolagem lateral. */}
+      <ul className="mt-6 flex flex-col gap-3 sm:hidden">
+        {unidades.map((u) => {
+          const c = u.conta;
+          const tipo = (c.boost_tipo_entrega ?? "engajamento") as TipoEntregaBoost;
+          const orc = c.boost_automatico_orcamento_centavos;
+          const dur = c.boost_automatico_duracao_dias ?? 3;
+          const custo = orc ? custoPorBoostCentavos(orc, dur, tipo) : null;
+          const semPublico = c.boost_automatico_ativo && !c.boost_automatico_publico_id;
+          return (
+            <li key={c.id} className="cartao-vidro p-4">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <Link href={`/unidade/${c.id}`} className="block truncate text-base font-semibold text-neutral-100">{u.clienteNome}</Link>
+                  <p className={`text-xs font-semibold ${c.boost_automatico_ativo ? "text-ok" : "text-neutral-500"}`}>
+                    {c.boost_automatico_ativo ? "Boost ligado" : "Boost desligado"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(c.boost_automatico_ativo)}
+                  aria-label={`Boost de ${u.clienteNome}`}
+                  disabled={trocando === c.id}
+                  onClick={() => alternar(u)}
+                  className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${c.boost_automatico_ativo ? "bg-accent" : "bg-white/20"}`}
+                >
+                  <span className={`absolute top-1 h-6 w-6 rounded-full bg-on-accent shadow transition-all ${c.boost_automatico_ativo ? "left-[28px]" : "left-1"}`} />
+                </button>
+              </div>
+              {semPublico && <p className="mt-2 text-xs text-warn">Falta escolher o público.</p>}
+              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-sm">
+                <div>
+                  <dt className="text-[11px] text-neutral-500">Por dia</dt>
+                  <dd className="font-semibold text-neutral-100">{orc ? reais(orc) : "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-neutral-500">Entrega</dt>
+                  <dd className="font-semibold text-neutral-100">{ROTULO_ENTREGA[tipo]}</dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-neutral-500">Posts</dt>
+                  <dd className="font-semibold text-neutral-100">{rotuloPosts(c.boost_posts_por_dia ?? 1)}</dd>
+                </div>
+              </dl>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="text-xs text-neutral-500">{custo ? `Custo por boost: ${reais(custo)} (${dur} dias)` : "Sem valor definido"}</p>
+                <button
+                  type="button"
+                  onClick={() => setEditando(u)}
+                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[13px] font-semibold text-neutral-100"
+                >
+                  Editar
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <section className="cartao-vidro mt-6 hidden overflow-hidden sm:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>

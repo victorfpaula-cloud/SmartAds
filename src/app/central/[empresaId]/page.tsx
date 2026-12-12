@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
+import VoltarParaContas from "@/components/VoltarParaContas";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
 import { gerarAlertas } from "@/lib/alertas";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
@@ -54,6 +55,7 @@ export default async function VisaoGeralDaContaPage({ params }: { params: Promis
     <>
       <Cabecalho ativo="/central" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+        <VoltarParaContas />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold">Início</h1>
