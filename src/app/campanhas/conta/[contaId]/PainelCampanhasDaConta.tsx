@@ -529,6 +529,7 @@ function ModalAnotacoes({ campanha, onFechar }: { campanha: Campanha; onFechar: 
   }
 
   async function excluir(id: string) {
+    if (!window.confirm("Excluir esta anotação?")) return;
     setAnotacoes((atual) => atual?.filter((a) => a.id !== id) ?? null);
     await fetch(`/api/anotacoes/${id}`, { method: "DELETE" });
   }

@@ -38,6 +38,10 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
       setEditando(u);
       return;
     }
+    const pergunta = ligar
+      ? `Ligar o boost automático de ${u.clienteNome}? Os posts novos passam a ser impulsionados com o orçamento já configurado.`
+      : `Desligar o boost automático de ${u.clienteNome}? Os posts novos deixam de ser impulsionados.`;
+    if (!window.confirm(pergunta)) return;
     setAviso(null);
     setTrocando(c.id);
     try {

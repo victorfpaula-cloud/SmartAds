@@ -83,6 +83,10 @@ export default function LinhaUnidadeRede({
       return;
     }
     const novoAtivo = !boostLigado;
+    const pergunta = novoAtivo
+      ? `Ligar o boost automático de ${unidade.clienteNome}? Os posts novos passam a ser impulsionados com o orçamento já configurado.`
+      : `Desligar o boost automático de ${unidade.clienteNome}? Os posts novos deixam de ser impulsionados.`;
+    if (!window.confirm(pergunta)) return;
     setAlternando(true);
     const resposta = await fetch(`/api/contas-meta/${unidade.contaId}/boost-automatico`, {
       method: "PATCH",

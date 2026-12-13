@@ -131,6 +131,10 @@ export default function ModalBoostAutomatico({
     ) {
       return;
     }
+    // Desligar pelo formulário também pede confirmação (só quando estava ligado antes).
+    if (!ativo && conta.boost_automatico_ativo && !window.confirm("Desligar o boost automático desta conta? Os posts novos deixam de ser impulsionados.")) {
+      return;
+    }
 
     setSalvando(true);
     const resposta = await fetch(`/api/contas-meta/${conta.id}/boost-automatico`, {

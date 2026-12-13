@@ -125,7 +125,7 @@ function LinhaUsuario({ u, empresas, nomeEmpresa, ocupado, chamar }: {
           <button className={botao} disabled={ocupado} onClick={() => setEditando(!editando)}>Empresas</button>
           <button className={botao} disabled={ocupado} onClick={() => chamar(url, "PATCH", { podeEditar: !u.podeEditar }, u.podeEditar ? "Agora só consulta." : "Agora pode editar.")}>{u.podeEditar ? "Tirar edição" : "Liberar edição"}</button>
           <button className={botao} disabled={ocupado} onClick={() => { const s = window.prompt("Nova senha (mínimo 8 caracteres):"); if (s) chamar(url, "PATCH", { senha: s }, "Senha alterada."); }}>Nova senha</button>
-          <button className={botao} disabled={ocupado} onClick={() => chamar(url, "PATCH", { bloqueado: !u.bloqueado }, u.bloqueado ? "Desbloqueado." : "Bloqueado — não consegue mais entrar.")}>{u.bloqueado ? "Desbloquear" : "Bloquear"}</button>
+          <button className={botao} disabled={ocupado} onClick={() => { if (!u.bloqueado && !window.confirm(`Bloquear ${u.nome || u.email}? A pessoa não consegue mais entrar.`)) return; chamar(url, "PATCH", { bloqueado: !u.bloqueado }, u.bloqueado ? "Desbloqueado." : "Bloqueado — não consegue mais entrar."); }}>{u.bloqueado ? "Desbloquear" : "Bloquear"}</button>
           <button className={`${botao} text-danger`} disabled={ocupado} onClick={() => { if (window.confirm(`Apagar o acesso de ${u.nome || u.email}?`)) chamar(url, "DELETE", undefined, "Acesso apagado."); }}>Apagar</button>
         </div>
       </div>
