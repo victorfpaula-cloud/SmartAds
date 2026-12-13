@@ -8,5 +8,7 @@ export async function POST(request: NextRequest) {
   const destino = request.nextUrl.clone();
   destino.pathname = "/login";
   destino.search = "";
-  return NextResponse.redirect(destino);
+  const resposta = NextResponse.redirect(destino);
+  resposta.cookies.delete("smartads_val");
+  return resposta;
 }

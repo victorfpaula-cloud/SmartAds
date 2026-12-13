@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { acessoDoUsuario } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
 
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
 const PAGINAS_RESTRITO = [
@@ -22,36 +23,6 @@ const API_LEITURA = [
 // de servidor que o middleware não carrega.
 const COOKIE_AMBIENTE = "smartads_ambiente";
 
-// A validação da sessão no servidor de Auth (getUser) é a parte lenta de toda navegação. Para quem
-// NÃO é restrito (o administrador), ela passa a valer por 1 hora: depois de validar, o servidor
-// grava este cookie assinado (HMAC com um segredo que só o servidor conhece, preso ao id do usuário
-// e à hora). Cookie falso, de outro usuário ou vencido não vale: cai na validação completa.
-// Usuário restrito é validado em TODA requisição (o escopo dele depende de a sessão ser verdadeira).
-const COOKIE_VALIDACAO = "smartads_val";
-const VALIDADE_MS = 60 * 60 * 1000;
-
-async function assinar(texto: string): Promise<string | null> {
-  const segredo = process.env.SMARTADS_COOKIE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!segredo) return null; // sem segredo, não há atalho: valida sempre
-  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(texto)));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function emitirValidacao(usuarioId: string): Promise<string | null> {
-  const ts = String(Date.now());
-  const sig = await assinar(`${usuarioId}.${ts}`);
-  return sig ? `${ts}.${sig}` : null;
-}
-
-async function validacaoVale(valor: string | undefined, usuarioId: string): Promise<boolean> {
-  if (!valor) return false;
-  const [ts, sig] = valor.split(".");
-  const quando = Number(ts);
-  if (!sig || !Number.isFinite(quando) || Date.now() - quando > VALIDADE_MS || quando > Date.now() + 60_000) return false;
-  const esperado = await assinar(`${usuarioId}.${ts}`);
-  return esperado !== null && esperado === sig;
-}
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const sob = (caminho: string, bases: string[]) => bases.some((b) => caminho === b || caminho.startsWith(b + "/"));
 
@@ -269,6 +240,6 @@ export const config = {
   // sugestão, não uma sessão logada — a própria rota confere o token antes de aplicar qualquer
   // coisa.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|logo.png|api/cron|api/auth/login|api/sugestoes/aprovar).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|logo.png|api/cron|api/sugestoes/aprovar).*)",
   ],
 };
