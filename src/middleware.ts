@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { acessoDoUsuario } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
 
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
 const PAGINAS_RESTRITO = [
@@ -21,6 +22,7 @@ const API_LEITURA = [
 // Mesmo nome de COOKIE_AMBIENTE (src/lib/ambiente.ts) — repetido aqui porque aquele arquivo usa APIs
 // de servidor que o middleware não carrega.
 const COOKIE_AMBIENTE = "smartads_ambiente";
+
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const sob = (caminho: string, bases: string[]) => bases.some((b) => caminho === b || caminho.startsWith(b + "/"));
 
@@ -114,7 +116,27 @@ export async function middleware(request: NextRequest) {
   if (session) {
     // Valida a sessão no servidor de Auth (não só decodifica o cookie): o papel de acesso não pode
     // ser forjado editando o cookie.
-    const { data: { user } } = await supabase.auth.getUser();
+    // Administrador com validação recente: confia na sessão por até 1 hora (ver acima).
+    const local = session.user;
+    let user: typeof local | null = null;
+    if (!acessoDoUsuario(local).restrito && (await validacaoVale(request.cookies.get(COOKIE_VALIDACAO)?.value, local.id))) {
+      user = local;
+    } else {
+      const { data } = await supabase.auth.getUser();
+      user = data.user;
+      if (user && !acessoDoUsuario(user).restrito) {
+        const valor = await emitirValidacao(user.id);
+        if (valor) {
+          response.cookies.set(COOKIE_VALIDACAO, valor, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: VALIDADE_MS / 1000,
+          });
+        }
+      }
+    }
     if (!user) {
       // Já na tela de login (sessão apagada/revogada): deixa abrir, senão vira redirecionamento infinito.
       if (request.nextUrl.pathname === "/login") return response;
