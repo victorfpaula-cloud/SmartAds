@@ -122,7 +122,7 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
   return (
     <>
       <Cabecalho ativo="/estrategias" />
-      <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
+      <main className="mx-auto max-w-6xl overflow-x-clip px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold">Radar de posts</h1>
@@ -137,7 +137,7 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
             </p>
             <p className="mt-1 text-[11px] text-neutral-600">Verificado às {horaVerificacao} · toque numa unidade para ver os últimos 30 dias</p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-start gap-2 sm:w-auto sm:shrink-0">
             <BotaoAtualizarRadar />
             <a
               href="/api/relatorios/postagens"
