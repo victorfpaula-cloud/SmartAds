@@ -151,6 +151,8 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
           </div>
         </div>
 
+        <GraficoRadar unidades={unidades} mediaPosts={mediaRede} />
+
         <nav aria-label="Filtrar unidades" className="scrollbar-none -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {FILTROS.map((x) => (
             <Link
@@ -303,15 +305,8 @@ function CardUnidade({ unidade, mediaPosts, mediaStories }: { unidade: CardData;
               {formatarData(unidade.ultimoPostEm)} <span className="font-normal text-neutral-400">{formatarHora(unidade.ultimoPostEm)}</span>
             </p>
           </div>
-          <p className={`text-right font-display leading-none ${c.num}`}>
-            {dias === 0 ? (
-              <span className="text-xl font-bold">Hoje</span>
-            ) : (
-              <>
-                <span className="text-3xl font-bold tabular-nums">{dias}</span>
-                <span className="ml-1 text-xs font-semibold">{dias === 1 ? "dia" : "dias"} sem postar</span>
-              </>
-            )}
+          <p className={`text-right text-sm font-semibold ${c.num}`}>
+            {dias === 0 ? "Hoje" : `${dias} ${dias === 1 ? "dia" : "dias"} sem postar`}
           </p>
         </div>
       )}
@@ -366,5 +361,83 @@ function CardUnidade({ unidade, mediaPosts, mediaStories }: { unidade: CardData;
         </div>
       )}
     </Link>
+  );
+}
+
+
+const COR_SEGMENTO: Record<ChaveEstado, { barra: string; rotulo: string }> = {
+  hoje: { barra: "bg-ok", rotulo: "Em dia" },
+  ok: { barra: "bg-ok", rotulo: "Em dia" },
+  atencao: { barra: "bg-warn", rotulo: "Atenção" },
+  critico: { barra: "bg-danger", rotulo: "Crítico" },
+  sempost: { barra: "bg-danger/60", rotulo: "Nenhum post" },
+  semInsta: { barra: "bg-neutral-500", rotulo: "Sem Instagram" },
+};
+
+/** Visão rápida das unidades: (1) como a rede está dividida por estado e (2) quantos posts cada
+ * unidade fez em 30 dias, com a média da rede marcada. Só HTML e CSS, sem biblioteca de gráfico. */
+function GraficoRadar({ unidades, mediaPosts }: { unidades: CardData[]; mediaPosts: number }) {
+  if (unidades.length === 0) return null;
+  const grupos = new Map<string, { qtd: number; barra: string }>();
+  for (const u of unidades) {
+    const c = COR_SEGMENTO[estadoUnidade(u)];
+    const g = grupos.get(c.rotulo) ?? { qtd: 0, barra: c.barra };
+    g.qtd += 1;
+    grupos.set(c.rotulo, g);
+  }
+  const ordemRotulos = ["Em dia", "Atenção", "Crítico", "Nenhum post", "Sem Instagram"];
+  const segmentos = ordemRotulos.filter((r) => grupos.has(r)).map((r) => ({ rotulo: r, ...grupos.get(r)! }));
+
+  const comDados = unidades.filter((u) => u.instagramVinculado).sort((a, b) => b.totalPostagens - a.totalPostagens || a.clienteNome.localeCompare(b.clienteNome));
+  const maximo = Math.max(1, ...comDados.map((u) => u.totalPostagens), mediaPosts);
+
+  return (
+    <section className="cartao-vidro mt-5 p-4" aria-labelledby="visao-radar">
+      <h2 id="visao-radar" className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+        Visão da rede
+      </h2>
+
+      <div
+        className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-white/10"
+        role="img"
+        aria-label={segmentos.map((s) => `${s.qtd} ${s.rotulo.toLowerCase()}`).join(", ")}
+      >
+        {segmentos.map((s) => (
+          <span key={s.rotulo} className={s.barra} style={{ width: `${(s.qtd / unidades.length) * 100}%` }} />
+        ))}
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
+        {segmentos.map((s) => (
+          <li key={s.rotulo} className="flex items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 rounded-full ${s.barra}`} aria-hidden="true" />
+            <span className="font-semibold tabular-nums text-neutral-100">{s.qtd}</span> {s.rotulo}
+          </li>
+        ))}
+      </ul>
+
+      {comDados.length > 0 && (
+        <>
+          <p className="mt-5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+            <span>Posts em 30 dias</span>
+            <span className="font-medium normal-case tracking-normal">| = média da rede ({mediaPosts.toLocaleString("pt-BR", { maximumFractionDigits: 1 })})</span>
+          </p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {comDados.map((u) => {
+              const estado = estadoUnidade(u);
+              return (
+                <li key={u.contaId} className="flex items-center gap-2 text-xs">
+                  <span className="w-24 shrink-0 truncate text-neutral-300 sm:w-32">{u.clienteNome}</span>
+                  <span className="relative h-2.5 flex-1 rounded-full bg-white/10" aria-hidden="true">
+                    <span className={`block h-full rounded-full ${COR_SEGMENTO[estado].barra}`} style={{ width: `${(u.totalPostagens / maximo) * 100}%` }} />
+                    <span className="absolute -bottom-0.5 -top-0.5 w-0.5 rounded bg-neutral-100/70" style={{ left: `${(mediaPosts / maximo) * 100}%` }} />
+                  </span>
+                  <span className="w-6 shrink-0 text-right font-semibold tabular-nums text-neutral-100">{u.totalPostagens}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
