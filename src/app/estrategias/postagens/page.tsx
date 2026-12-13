@@ -111,8 +111,13 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
     if (filtro === "story") return semStoryHoje;
     return unidades;
   })();
-  // Quem está há mais tempo sem postar vem primeiro; sem post nenhum vai ao topo.
-  const ordenadas = [...visiveis].sort((a, b) => (b.diasSemPostar ?? 9999) - (a.diasSemPostar ?? 9999) || a.clienteNome.localeCompare(b.clienteNome));
+  // Quem está há mais tempo sem postar vem primeiro; sem post nenhum vai ao topo; sem Instagram vinculado, no fim.
+  const ordenadas = [...visiveis].sort(
+    (a, b) =>
+      Number(b.instagramVinculado) - Number(a.instagramVinculado) || // sem Instagram (sem dados) sempre por último
+      (b.diasSemPostar ?? 9999) - (a.diasSemPostar ?? 9999) ||
+      a.clienteNome.localeCompare(b.clienteNome)
+  );
 
   return (
     <>
