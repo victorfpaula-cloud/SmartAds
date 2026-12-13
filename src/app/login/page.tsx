@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { criarClienteNavegador } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,10 +15,13 @@ export default function LoginPage() {
     setEnviando(true);
     setErro(null);
 
-    const supabase = criarClienteNavegador();
-    const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+    const resposta = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, senha }),
+    }).catch(() => null);
 
-    if (error) {
+    if (!resposta || !resposta.ok) {
       setErro("E-mail ou senha incorretos.");
       setEnviando(false);
       return;

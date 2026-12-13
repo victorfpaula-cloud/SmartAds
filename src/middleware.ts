@@ -21,6 +21,37 @@ const API_LEITURA = [
 // Mesmo nome de COOKIE_AMBIENTE (src/lib/ambiente.ts) — repetido aqui porque aquele arquivo usa APIs
 // de servidor que o middleware não carrega.
 const COOKIE_AMBIENTE = "smartads_ambiente";
+
+// A validação da sessão no servidor de Auth (getUser) é a parte lenta de toda navegação. Para quem
+// NÃO é restrito (o administrador), ela passa a valer por 1 hora: depois de validar, o servidor
+// grava este cookie assinado (HMAC com um segredo que só o servidor conhece, preso ao id do usuário
+// e à hora). Cookie falso, de outro usuário ou vencido não vale: cai na validação completa.
+// Usuário restrito é validado em TODA requisição (o escopo dele depende de a sessão ser verdadeira).
+const COOKIE_VALIDACAO = "smartads_val";
+const VALIDADE_MS = 60 * 60 * 1000;
+
+async function assinar(texto: string): Promise<string | null> {
+  const segredo = process.env.SMARTADS_COOKIE_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!segredo) return null; // sem segredo, não há atalho: valida sempre
+  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(texto)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function emitirValidacao(usuarioId: string): Promise<string | null> {
+  const ts = String(Date.now());
+  const sig = await assinar(`${usuarioId}.${ts}`);
+  return sig ? `${ts}.${sig}` : null;
+}
+
+async function validacaoVale(valor: string | undefined, usuarioId: string): Promise<boolean> {
+  if (!valor) return false;
+  const [ts, sig] = valor.split(".");
+  const quando = Number(ts);
+  if (!sig || !Number.isFinite(quando) || Date.now() - quando > VALIDADE_MS || quando > Date.now() + 60_000) return false;
+  const esperado = await assinar(`${usuarioId}.${ts}`);
+  return esperado !== null && esperado === sig;
+}
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const sob = (caminho: string, bases: string[]) => bases.some((b) => caminho === b || caminho.startsWith(b + "/"));
 
@@ -114,7 +145,27 @@ export async function middleware(request: NextRequest) {
   if (session) {
     // Valida a sessão no servidor de Auth (não só decodifica o cookie): o papel de acesso não pode
     // ser forjado editando o cookie.
-    const { data: { user } } = await supabase.auth.getUser();
+    // Administrador com validação recente: confia na sessão por até 1 hora (ver acima).
+    const local = session.user;
+    let user: typeof local | null = null;
+    if (!acessoDoUsuario(local).restrito && (await validacaoVale(request.cookies.get(COOKIE_VALIDACAO)?.value, local.id))) {
+      user = local;
+    } else {
+      const { data } = await supabase.auth.getUser();
+      user = data.user;
+      if (user && !acessoDoUsuario(user).restrito) {
+        const valor = await emitirValidacao(user.id);
+        if (valor) {
+          response.cookies.set(COOKIE_VALIDACAO, valor, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: VALIDADE_MS / 1000,
+          });
+        }
+      }
+    }
     if (!user) {
       // Já na tela de login (sessão apagada/revogada): deixa abrir, senão vira redirecionamento infinito.
       if (request.nextUrl.pathname === "/login") return response;
@@ -218,6 +269,6 @@ export const config = {
   // sugestão, não uma sessão logada — a própria rota confere o token antes de aplicar qualquer
   // coisa.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|logo.png|api/cron|api/sugestoes/aprovar).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|logo.png|api/cron|api/auth/login|api/sugestoes/aprovar).*)",
   ],
 };
