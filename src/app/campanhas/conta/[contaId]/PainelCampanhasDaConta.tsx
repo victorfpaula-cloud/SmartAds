@@ -334,7 +334,103 @@ export default function PainelCampanhasDaConta({
             {campanhas.length === 0 ? "Nenhuma campanha nessa conta ainda." : "Nenhuma campanha ativa ou recente."}
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Celular: uma ficha por campanha, sem rolagem lateral. */}
+          <ul className="divide-y divide-white/5 sm:hidden">
+            {campanhasExibidas.map((campanha) => {
+              const status = statusExibicao(campanha);
+              const periodo = formatarPeriodo(campanha);
+              const orc = formatarOrcamento(campanha);
+              const ativa = campanha.effective_status === "ACTIVE";
+              return (
+                <li key={campanha.id} className="p-4">
+                  <div className="flex items-start gap-3">
+                    {campanha.criativo?.thumbnailUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={campanha.criativo.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-12 w-12 shrink-0 rounded-lg border border-white/10 object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-snug text-neutral-100">{campanha.name}</p>
+                      <p className="mt-0.5 text-xs text-neutral-400">
+                        {campanha.local ? NOME_MODELO[campanha.local.tipo_modelo] ?? "-" : NOME_OBJETIVO[campanha.objective] ?? "-"}
+                        {periodo ? ` · ${periodo}` : ""}
+                      </p>
+                      {campanha.criativo?.legenda && (
+                        <p className="mt-0.5 truncate text-[11.5px] text-neutral-500">“{campanha.criativo.legenda}”</p>
+                      )}
+                    </div>
+                    {status.clicavel ? (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={ativa}
+                        aria-label={ativa ? `Pausar ${campanha.name}` : `Ativar ${campanha.name}`}
+                        onClick={() => alternarStatus(campanha)}
+                        disabled={executando === campanha.id}
+                        className={`relative h-8 w-14 shrink-0 rounded-full transition-colors disabled:opacity-50 ${ativa ? "bg-ok" : "bg-white/20"}`}
+                      >
+                        <span className={`absolute top-1 h-6 w-6 rounded-full bg-on-accent shadow transition-all ${ativa ? "left-[28px]" : "left-1"}`} />
+                      </button>
+                    ) : (
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${status.cor}`}>{status.rotulo}</span>
+                    )}
+                  </div>
+                  {status.clicavel && (
+                    <p className={`mt-1.5 text-xs font-semibold ${ativa ? "text-ok" : "text-neutral-400"}`}>
+                      {executando === campanha.id ? "Aplicando…" : status.rotulo}
+                    </p>
+                  )}
+                  {semSaldo && status.rotulo === "Ativa" && <p className="mt-1 text-[11px] font-semibold text-danger">Parada: sem saldo</p>}
+                  <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-sm">
+                    <div>
+                      <dt className="text-[11px] text-neutral-500">Orçamento</dt>
+                      <dd className="font-semibold text-neutral-100">{orc.valor}</dd>
+                      {orc.tipo && <dd className="text-[10.5px] text-neutral-500">{orc.tipo}</dd>}
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-neutral-500">Gasto no mês</dt>
+                      <dd className="font-semibold text-neutral-100">{formatoReal.format(campanha.gastoMesReais)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-neutral-500">Gasto total</dt>
+                      <dd className="font-semibold text-neutral-300">{formatarGasto(campanha.spendTotal)}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      onClick={() => editarOrcamento(campanha)}
+                      disabled={executando === campanha.id}
+                      className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-[13px] font-semibold text-accent-strong"
+                    >
+                      Orçamento
+                    </button>
+                    <button
+                      onClick={() => setCampanhaComNotas(campanha)}
+                      className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-[13px] font-semibold text-neutral-200"
+                    >
+                      Notas
+                    </button>
+                    {campanha.local && (
+                      <Link
+                        href={`/campanhas/duplicar/${campanha.local.id}`}
+                        className="rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-2 text-[13px] font-semibold text-neutral-200"
+                      >
+                        Duplicar
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-neutral-500">
@@ -451,6 +547,7 @@ export default function PainelCampanhasDaConta({
             </tbody>
           </table>
           </div>
+          </>
         )}
       </div>
 
