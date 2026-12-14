@@ -2,6 +2,7 @@ import Cabecalho from "@/components/Cabecalho";
 import { AbasCampanhas } from "@/components/AbasRede";
 import Link from "next/link";
 import { Plus, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import { redirect } from "next/navigation";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
 export default async function CampanhasPage() {
   const ambiente = await exigirAmbiente();
   const { unidades, atualizadoEm } = await obterResumoPorUnidade({ apenasFranquia: false, empresaId: ambiente.id });
+  // Conta única com uma conta só: não há o que escolher, então já abre as campanhas dela.
+  if (ambiente.tipo !== "franquia" && unidades.length === 1) redirect(`/campanhas/conta/${unidades[0].contaId}`);
 
   return (
     <>
