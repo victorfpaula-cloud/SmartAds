@@ -1,4 +1,5 @@
 import Cabecalho from "@/components/Cabecalho";
+import { AbasCampanhas } from "@/components/AbasRede";
 import Link from "next/link";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
@@ -47,18 +48,18 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
     <>
       <Cabecalho ativo="/campanhas" />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
-        <Link href="/campanhas" className="text-xs text-neutral-500 hover:text-neutral-300">
-          ← Campanhas
-        </Link>
+        <AbasCampanhas />
+        {ambiente?.tipo === "franquia" && (
+          <Link href="/campanhas" className="text-xs text-neutral-500 hover:text-neutral-300">
+            ← Todas as unidades
+          </Link>
+        )}
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">{nomeCliente}</h1>
             <p className="mt-1 text-sm text-neutral-400">{nomeConta}</p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <Link href="/campanhas/24h" className="rounded-lg border border-white/14 px-3.5 py-2 text-sm font-medium text-neutral-200 hover:bg-white/[0.04]">
-              Últimas 24h
-            </Link>
             <Link
               href={`/campanhas/nova/${contaId}`}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong"
