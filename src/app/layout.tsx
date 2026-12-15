@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { lerAcesso } from "@/lib/acesso";
 import { Suspense } from "react";
+import FeedbackDeNavegacao from "@/components/FeedbackDeNavegacao";
 import ModoConsulta from "@/components/ModoConsulta";
 
 export const metadata: Metadata = {
@@ -75,6 +76,9 @@ export default function RootLayout({
             um gradiente radial já é suave até "transparent" sozinho. As cores vêm do tema. */}
         <div className="fundo-app min-h-dvh">
           {children}
+          <Suspense fallback={null}>
+            <FeedbackDeNavegacao />
+          </Suspense>
           <Suspense fallback={null}>
             <AvisoModoConsulta />
           </Suspense>
