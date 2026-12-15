@@ -117,3 +117,9 @@ html { background-color: var(--fundo-app); }
     box-shadow: inset 0 1px 0 var(--vidro-brilho), 0 8px 30px -14px rgb(var(--accent) / 0.35);
   }
 }
+
+/* Link tocado enquanto a página nova carrega: fica mais apagado (ver FeedbackDeNavegacao). */
+a[data-nav-pendente] {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
