@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { acessoDoUsuario } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { chaveDosCabecalhos, decidirAcesso, normalizar, formatoDeChaveValido, hashChave, type EscopoAgente } from "@/lib/agente/politica";
 import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
 
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
@@ -75,7 +76,57 @@ async function foraDoEscopo(ids: string[], empresas: string[]): Promise<boolean>
  * ShoppingHub e no Chatbot Direct: troca consciente de segurança por velocidade, aceitável aqui
  * por ser um painel de uso interno com um único administrador de confiança.
  */
-export async function middleware(request: NextRequest) {
+/** Chamadas de agentes de IA (Authorization: Bearer sa_... ou x-api-key): a chave é conferida no
+ * banco (só o hash fica guardado), o escopo e a lista de rotas bloqueadas valem aqui, e as
+ * chamadas de escrita são registradas. Passa adiante com cabeçalhos x-agente-* que SÓ esta função
+ * define (os que vierem de fora são apagados). Sem sessão de usuário. */
+async function tratarAgente(request: NextRequest, event: NextFetchEvent, chave: string): Promise<NextResponse> {
+  const negar = (status: number, erro: string) => NextResponse.json({ erro }, { status });
+  if (!formatoDeChaveValido(chave)) return negar(401, "Chave inválida.");
+  const db = criarClienteAdmin();
+  const hash = await hashChave(chave);
+  const { data: registro, error: erroChave } = await db
+    .from("smartads_agent_keys")
+    .select("id, nome, escopo, revogada_em, ultimo_uso")
+    .eq("key_hash", hash)
+    .maybeSingle();
+  if (erroChave && erroChave.code !== "PGRST116") return negar(503, "Não consegui conferir a chave agora. Tente de novo.");
+  if (!registro || registro.revogada_em) return negar(401, "Chave inválida ou revogada.");
+
+  const escopo: EscopoAgente = registro.escopo === "total" ? "total" : "leitura";
+  const caminho = request.nextUrl.pathname;
+  const metodo = request.method;
+  const escrita = metodo !== "GET" && metodo !== "HEAD" && metodo !== "OPTIONS";
+  const registrar = (extra = "") => db.from("smartads_agent_log").insert({ key_id: registro.id, chave_nome: registro.nome, metodo, caminho: normalizar(caminho) + extra });
+  const decisao = decidirAcesso(escopo, metodo, caminho);
+  if (!decisao.ok) {
+    // Tentativa de escrita negada também fica registrada (melhor esforço).
+    if (escrita) event.waitUntil(Promise.resolve(registrar(" [negado]")).catch(() => undefined));
+    return negar(decisao.status, decisao.erro);
+  }
+  // Toda alteração só segue se o registro foi gravado: sem log, não há ação.
+  if (escrita) {
+    const { error: erroLog } = await registrar();
+    if (erroLog) return negar(503, "Não consegui registrar a ação do agente. Nada foi feito; tente de novo.");
+  }
+
+  // Último uso, no máximo 1 vez por minuto; e o registro de cada chamada que altera algo.
+  const agora = Date.now();
+  const tarefas: PromiseLike<unknown>[] = [];
+  if (!registro.ultimo_uso || agora - new Date(registro.ultimo_uso).getTime() > 60_000) {
+    tarefas.push(db.from("smartads_agent_keys").update({ ultimo_uso: new Date(agora).toISOString() }).eq("id", registro.id));
+  }
+  if (tarefas.length) event.waitUntil(Promise.all(tarefas).catch(() => undefined));
+
+  const cabecalhos = new Headers(request.headers);
+  for (const nome of Array.from(cabecalhos.keys())) if (nome.toLowerCase().startsWith("x-agente-")) cabecalhos.delete(nome);
+  cabecalhos.set("x-agente-chave-id", registro.id);
+  cabecalhos.set("x-agente-chave-nome", encodeURIComponent(registro.nome));
+  cabecalhos.set("x-agente-escopo", escopo);
+  return NextResponse.next({ request: { headers: cabecalhos } });
+}
+
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chaveAnonima = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -84,6 +135,16 @@ export async function middleware(request: NextRequest) {
       "NEXT_PUBLIC_SUPABASE_ANON_KEY não configurada — login desativado temporariamente."
     );
     return NextResponse.next();
+  }
+
+  // Agentes de IA: chave própria, sem sessão (ver tratarAgente). O OpenAPI é público.
+  const chaveAgente = request.nextUrl.pathname.startsWith("/api/") ? chaveDosCabecalhos(request.headers) : null;
+  if (chaveAgente) return tratarAgente(request, event, chaveAgente);
+  if (request.nextUrl.pathname === "/api/agente/openapi.json") return NextResponse.next();
+  // Os cabeçalhos x-agente-* só existem se o middleware os pôs depois de conferir uma chave: vindos
+  // de fora (navegador, sessão de usuário) seriam falsificação.
+  for (const nome of Array.from(request.headers.keys())) {
+    if (nome.toLowerCase().startsWith("x-agente-")) return NextResponse.json({ erro: "Cabeçalho não permitido." }, { status: 400 });
   }
 
   let response = NextResponse.next({ request });

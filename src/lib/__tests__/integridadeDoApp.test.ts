@@ -103,7 +103,7 @@ describe("acesso restrito", () => {
     expect(bloco).not.toBeNull();
     const liberadas = [...(bloco as RegExpMatchArray)[1].matchAll(/"(\/[^"]*)"/g)].map((m) => m[1]);
     // Telas que o usuário restrito não deve ver (ou que o middleware trata à parte).
-    const excecoes = new Set(["/", "/login", "/admin", "/contas", "/mais"]);
+    const excecoes = new Set(["/", "/login", "/admin", "/contas", "/mais", "/agentes"]);
     const raizes = [...new Set(paginas.map((p) => "/" + p.split("/")[1]).filter((p) => p !== "/"))];
     const fora = raizes.filter((r) => !excecoes.has(r) && !liberadas.includes(r));
     expect(fora).toEqual([]);

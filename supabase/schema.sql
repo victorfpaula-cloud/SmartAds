@@ -928,3 +928,32 @@ create table if not exists smartads_ciclo_saldo_cache (
   calculado_em timestamptz not null default now()
 );
 alter table smartads_ciclo_saldo_cache enable row level security;
+
+-- Acesso para agentes de IA (API + MCP): chaves (só o hash) e registro das alterações feitas por elas
+-- (ver docs/API-AGENTES.md). RLS ligado e SEM policies: só o servidor (service role) acessa.
+create table if not exists smartads_agent_keys (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  prefixo text not null,
+  key_hash text not null unique,
+  escopo text not null check (escopo in ('leitura','total')),
+  criada_em timestamptz not null default now(),
+  ultimo_uso timestamptz,
+  revogada_em timestamptz
+);
+create table if not exists smartads_agent_log (
+  id bigint generated always as identity primary key,
+  key_id uuid references smartads_agent_keys(id) on delete set null,
+  chave_nome text not null,
+  metodo text not null,
+  caminho text not null,
+  criada_em timestamptz not null default now()
+);
+create index if not exists smartads_agent_log_criada_idx on smartads_agent_log (criada_em desc);
+create index if not exists smartads_agent_log_key_idx on smartads_agent_log (key_id);
+alter table smartads_agent_keys enable row level security;
+alter table smartads_agent_log enable row level security;
+
+-- Colunas reservadas para um teto somado de gasto por agentes (ainda sem uso no código).
+alter table smartads_agent_log add column if not exists valor_diario_centavos integer;
+alter table smartads_agent_log add column if not exists ate timestamptz;

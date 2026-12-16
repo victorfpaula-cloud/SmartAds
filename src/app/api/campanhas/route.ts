@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { barrarExcessoDeCriacao, barrarGastoDeAgente, barrarOrcamentoDeCampanhaDeAgente, veioDeAgente } from "@/lib/agente/limite";
 import { criarCampanhaCompleta, type ParametrosCriarCampanha } from "@/lib/meta/criarCampanhaCompleta";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,16 @@ export async function POST(request: NextRequest) {
   if (!corpo?.contaId || !corpo.tipoModelo || !corpo.publico || !corpo.orcamento || !corpo.criativo) {
     return NextResponse.json({ erro: "Faltam campos obrigatórios." }, { status: 400 });
   }
+
+  // Agente de IA: o orçamento tem teto no servidor (ver lib/agente/limite.ts).
+  const barrado = barrarGastoDeAgente(request, corpo.orcamento?.valorCentavos, corpo.orcamento?.tipo);
+  if (barrado) return barrado;
+  const barradoDatas = barrarOrcamentoDeCampanhaDeAgente(request, corpo.orcamento);
+  if (barradoDatas) return barradoDatas;
+  const excesso = await barrarExcessoDeCriacao(request);
+  if (excesso) return excesso;
+  // "Ignorar o teto do mês" é só da pessoa, na tela: agente nunca passa por cima do teto da unidade.
+  if (veioDeAgente(request)) corpo.ignorarTeto = false;
 
   const resultado = await criarCampanhaCompleta(corpo);
 

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { barrarGastoDeAgente } from "@/lib/agente/limite";
 import { pausarCampanha, ativarCampanha, definirOrcamentoConjunto, contaDeAnuncioDoObjeto } from "@/lib/meta/api";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { registrarAcao } from "@/lib/meta/acoesLog";
@@ -20,6 +21,11 @@ export async function POST(request: NextRequest) {
   }
   if (corpo.acao === "orcamento" && (!Number.isInteger(corpo.valorCentavos) || corpo.valorCentavos <= 0)) {
     return NextResponse.json({ erro: "Informe um orçamento maior que zero." }, { status: 400 });
+  }
+
+  if (corpo.acao === "orcamento") {
+    const barrado = barrarGastoDeAgente(request, corpo.valorCentavos, corpo.tipo);
+    if (barrado) return barrado;
   }
 
   try {

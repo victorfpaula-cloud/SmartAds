@@ -1,3 +1,4 @@
+import { barrarGastoDeAgente } from "@/lib/agente/limite";
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 
@@ -35,6 +36,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       { erro: "Pra ligar, selecione um público salvo e informe um orçamento diário maior que zero." },
       { status: 400 }
     );
+  }
+
+  // Agente de IA: o teto conta o gasto real do boost (2 campanhas no tipo "ambos", vários posts por
+  // dia e a duração, que se sobrepõem). Desligar o boost não tem teto.
+  // Vale também com ativo=false: um valor gravado "desligado" poderia ser religado depois no toggle rápido.
+  if (ativo || corpo?.orcamentoCentavos != null) {
+    const multiplicador = (tipoEntrega === "ambos" ? 2 : 1) * postsPorDia * duracaoDias;
+    const barrado = barrarGastoDeAgente(request, corpo?.orcamentoCentavos, "diario", multiplicador);
+    if (barrado) return barrado;
   }
 
   const supabase = criarClienteAdmin();
