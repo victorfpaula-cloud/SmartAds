@@ -27,6 +27,9 @@ export async function POST(request: NextRequest) {
   if (veioDeAgente(request) && corpo.acao === "ativar") {
     return NextResponse.json({ erro: "Agentes não reativam campanhas. Reative pelo app." }, { status: 403 });
   }
+  if (corpo.acao === "orcamento" && veioDeAgente(request) && corpo.tipo !== "diario") {
+    return NextResponse.json({ erro: "Agentes só alteram orçamento diário." }, { status: 403 });
+  }
   if (corpo.acao === "orcamento") {
     const barrado = barrarGastoDeAgente(request, corpo.valorCentavos, corpo.tipo);
     if (barrado) return barrado;

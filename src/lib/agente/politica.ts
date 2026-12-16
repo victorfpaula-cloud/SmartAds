@@ -55,7 +55,7 @@ const PERMITIDAS_TOTAL: Array<[RegExp, string[]]> = [
   [/^\/api\/unidade-eventos$/, ["GET", "POST"]],
 ];
 
-const normalizar = (caminho: string) => caminho.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
+export const normalizar = (caminho: string) => caminho.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
 const sob = (caminho: string, base: string) => caminho === base || caminho.startsWith(base + "/");
 
 /** Fora da lista de permissões do agente? */

@@ -29,7 +29,12 @@ Um agente com chave total pode publicar campanhas; por isso o servidor aplica (v
 
 - **Teto por campanha/boost:** R$ 50 por dia (vitalício: R$ 50 x 30). Mude com `AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS`.
   No boost o teto conta o gasto real: duas campanhas no tipo "ambos" x posts por dia x duração.
-- **Até 10 campanhas criadas por dia, por chave.**
+- **Até 3 campanhas criadas por dia, por chave.**
+- **Toda campanha de agente precisa de data de fim, no máximo 30 dias à frente.** Vitalício exige início e fim,
+  e o valor por dia (valor / dias) também respeita o teto. Agente só altera orçamento **diário** de campanha existente.
+- **Agente só preenche links de delivery (WhatsApp/iFood) vazios**; trocar um link já cadastrado é só pelo app
+  (trocar o destino desviaria as mensagens dos clientes).
+- O boost também é checado ao gravar valor com o boost desligado (não dá para "esconder" um valor alto).
 - Valor ausente, inválido ou de tipo desconhecido é **recusado** (falha fechada).
 - Agente **não ignora o teto mensal** da unidade, **não reativa** campanhas pausadas e **não altera o teto mensal**.
 - Toda alteração só segue se o registro foi gravado (sem log, 503). Tentativas negadas também ficam no log.

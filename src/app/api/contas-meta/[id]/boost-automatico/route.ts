@@ -40,7 +40,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   // Agente de IA: o teto conta o gasto real do boost (2 campanhas no tipo "ambos", vários posts por
   // dia e a duração, que se sobrepõem). Desligar o boost não tem teto.
-  if (ativo) {
+  // Vale também com ativo=false: um valor gravado "desligado" poderia ser religado depois no toggle rápido.
+  if (ativo || corpo?.orcamentoCentavos != null) {
     const multiplicador = (tipoEntrega === "ambos" ? 2 : 1) * postsPorDia * duracaoDias;
     const barrado = barrarGastoDeAgente(request, corpo?.orcamentoCentavos, "diario", multiplicador);
     if (barrado) return barrado;

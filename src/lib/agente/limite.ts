@@ -9,7 +9,8 @@ export function limiteDiarioDoAgenteCentavos(): number {
   const v = Number(process.env.AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS);
   return Number.isFinite(v) && v > 0 ? v : 5000;
 }
-export const MAX_CAMPANHAS_POR_DIA_DO_AGENTE = 10;
+export const MAX_CAMPANHAS_POR_DIA_DO_AGENTE = 3;
+const MAX_DIAS_DE_CAMPANHA_DE_AGENTE = 30;
 
 /** A chamada veio de um agente? (o cabeçalho só existe se o middleware conferiu uma chave) */
 export const veioDeAgente = (request: NextRequest) => !!request.headers.get("x-agente-chave-id");
@@ -26,7 +27,8 @@ export function barrarGastoDeAgente(request: NextRequest, valorCentavos: unknown
   if (typeof valorCentavos !== "number" || !Number.isInteger(valorCentavos) || valorCentavos <= 0) {
     return negar(400, "Para agentes, o orçamento deve ser um número inteiro de centavos, maior que zero.");
   }
-  const teto = limiteDiarioDoAgenteCentavos() * (tipo === "vitalicio" ? 30 : 1);
+  // Vitalício é checado por barrarOrcamentoDeCampanhaDeAgente (valor por dia); aqui o teto total é diário x 30.
+  const teto = limiteDiarioDoAgenteCentavos() * (tipo === "vitalicio" ? MAX_DIAS_DE_CAMPANHA_DE_AGENTE : 1);
   const efetivo = valorCentavos * Math.max(1, multiplicador);
   if (efetivo <= teto) return null;
   return negar(
@@ -50,6 +52,31 @@ export async function barrarExcessoDeCriacao(request: NextRequest): Promise<Next
   if (error) return negar(503, "Não consegui conferir o limite diário de campanhas. Tente de novo.");
   if ((count ?? 0) > MAX_CAMPANHAS_POR_DIA_DO_AGENTE) {
     return negar(429, `Limite de ${MAX_CAMPANHAS_POR_DIA_DO_AGENTE} campanhas por dia para esta chave. Para mais, use o app.`);
+  }
+  return null;
+}
+
+const DIA = 86_400_000;
+const ts = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
+
+/** Orçamento de uma campanha NOVA criada por agente. Além do teto por valor: toda campanha precisa de
+ * data de fim (no máximo 30 dias à frente, senão rodaria para sempre) e o vitalício, que não tem valor
+ * por dia, precisa de início e fim para se calcular o gasto por dia (valor / dias <= teto diário). */
+export function barrarOrcamentoDeCampanhaDeAgente(request: NextRequest, orcamento: { tipo?: unknown; valorCentavos?: unknown; dataInicio?: unknown; dataFim?: unknown } | undefined): NextResponse | null {
+  if (!veioDeAgente(request)) return null;
+  const fim = ts(orcamento?.dataFim);
+  if (!Number.isFinite(fim)) return negar(400, "Para agentes, a campanha precisa de data de fim (dataFim).");
+  const agora = Date.now();
+  if (fim < agora - DIA) return negar(400, "A data de fim já passou.");
+  if (fim - agora > MAX_DIAS_DE_CAMPANHA_DE_AGENTE * DIA) return negar(400, `Para agentes, a campanha dura no máximo ${MAX_DIAS_DE_CAMPANHA_DE_AGENTE} dias.`);
+  if (orcamento?.tipo === "vitalicio") {
+    const inicio = ts(orcamento.dataInicio);
+    if (!Number.isFinite(inicio) || inicio >= fim) return negar(400, "Orçamento vitalício para agentes: informe dataInicio e dataFim válidas (início antes do fim).");
+    const dias = Math.max(1, Math.ceil((fim - Math.max(inicio, agora - DIA)) / DIA));
+    const porDia = (orcamento.valorCentavos as number) / dias;
+    if (typeof orcamento.valorCentavos === "number" && porDia > limiteDiarioDoAgenteCentavos()) {
+      return negar(403, `Esse orçamento vitalício dá ${reais(Math.round(porDia))} por dia; o limite para agentes é ${reais(limiteDiarioDoAgenteCentavos())} por dia.`);
+    }
   }
   return null;
 }

@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { acessoDoUsuario } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { chaveDosCabecalhos, decidirAcesso, formatoDeChaveValido, hashChave, type EscopoAgente } from "@/lib/agente/politica";
+import { chaveDosCabecalhos, decidirAcesso, normalizar, formatoDeChaveValido, hashChave, type EscopoAgente } from "@/lib/agente/politica";
 import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
 
 // Usuário restrito (ex.: gestora de uma franquia): só entra nas telas das empresas liberadas pra ele.
@@ -97,7 +97,7 @@ async function tratarAgente(request: NextRequest, event: NextFetchEvent, chave: 
   const caminho = request.nextUrl.pathname;
   const metodo = request.method;
   const escrita = metodo !== "GET" && metodo !== "HEAD" && metodo !== "OPTIONS";
-  const registrar = (extra = "") => db.from("smartads_agent_log").insert({ key_id: registro.id, chave_nome: registro.nome, metodo, caminho: caminho + extra });
+  const registrar = (extra = "") => db.from("smartads_agent_log").insert({ key_id: registro.id, chave_nome: registro.nome, metodo, caminho: normalizar(caminho) + extra });
   const decisao = decidirAcesso(escopo, metodo, caminho);
   if (!decisao.ok) {
     // Tentativa de escrita negada também fica registrada (melhor esforço).
