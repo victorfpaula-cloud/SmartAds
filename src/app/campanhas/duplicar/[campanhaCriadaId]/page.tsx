@@ -71,6 +71,7 @@ export default async function DuplicarCampanhaPage({
           modelo={modelo}
           valoresIniciais={valoresIniciais}
           etapaInicial={faltaData ? 2 : 3}
+          whatsappSalvo={(conta.link_whatsapp as string | null) ?? null}
         />
       </main>
     </>
