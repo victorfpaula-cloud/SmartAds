@@ -1,0 +1,282 @@
+// Ferramentas do servidor MCP. Cada uma é um mapeamento fino para uma rota REAL do app (o MCP chama a
+// rota por fetch interno repassando a chave): assim o middleware revalida, aplica a lista de bloqueios e
+// registra tudo, e a lógica do app não é duplicada.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_META = /^\d{5,30}$/;
+
+export interface Chamada {
+  metodo: "GET" | "POST" | "PATCH" | "DELETE";
+  caminho: string;
+  corpo?: unknown;
+  /** Empresa (ambiente) em que a rota roda: vira o cookie smartads_ambiente da chamada interna. */
+  empresaId?: string;
+}
+
+export interface Ferramenta {
+  nome: string;
+  descricao: string;
+  somenteLeitura: boolean;
+  entrada: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+  montar: (a: Record<string, unknown>) => Chamada;
+}
+
+class ErroArgumento extends Error {}
+
+function texto(a: Record<string, unknown>, k: string, obrigatorio = true): string | undefined {
+  const v = a[k];
+  if (v === undefined || v === null || v === "") {
+    if (obrigatorio) throw new ErroArgumento(`Falta o argumento "${k}".`);
+    return undefined;
+  }
+  if (typeof v !== "string") throw new ErroArgumento(`"${k}" deve ser texto.`);
+  return v;
+}
+function uuid(a: Record<string, unknown>, k: string, obrigatorio = true): string | undefined {
+  const v = texto(a, k, obrigatorio);
+  if (v !== undefined && !UUID.test(v)) throw new ErroArgumento(`"${k}" não é um id válido.`);
+  return v;
+}
+function idMeta(a: Record<string, unknown>, k: string): string {
+  const v = texto(a, k) as string;
+  if (!ID_META.test(v)) throw new ErroArgumento(`"${k}" não é um id da Meta válido.`);
+  return v;
+}
+function inteiro(a: Record<string, unknown>, k: string, obrigatorio = true): number | undefined {
+  const v = a[k];
+  if (v === undefined || v === null) {
+    if (obrigatorio) throw new ErroArgumento(`Falta o argumento "${k}".`);
+    return undefined;
+  }
+  if (!Number.isInteger(v)) throw new ErroArgumento(`"${k}" deve ser um número inteiro.`);
+  return v as number;
+}
+const qs = (o: Record<string, string | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+const EMPRESA = { empresa_id: { type: "string", description: "Id da empresa (franquia ou conta única). Veja listar_empresas." } };
+const CONTA = { conta_id: { type: "string", description: "Id da conta/unidade (contaId). Veja listar_unidades." } };
+const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object" as const, properties, required });
+
+export const FERRAMENTAS: Ferramenta[] = [
+  // ---------------------------------------------------------------- consulta
+  {
+    nome: "listar_empresas",
+    descricao: "Lista as empresas (franquias e contas únicas) com id, nome e tipo.",
+    somenteLeitura: true,
+    entrada: obj({}),
+    montar: () => ({ metodo: "GET", caminho: "/api/agente/empresas" }),
+  },
+  {
+    nome: "listar_unidades",
+    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, saldo e estado do boost.",
+    somenteLeitura: true,
+    entrada: obj(EMPRESA, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/unidades${qs({ empresa: uuid(a, "empresa_id") })}` }),
+  },
+  {
+    nome: "ver_alertas",
+    descricao: "O que precisa de atenção numa empresa (saldo, conta, boost, postagens, conexão), com a tela onde resolver.",
+    somenteLeitura: true,
+    entrada: obj(EMPRESA, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/alertas${qs({ empresa: uuid(a, "empresa_id") })}` }),
+  },
+  {
+    nome: "ver_financeiro",
+    descricao: "Saldo, ritmo de gasto, gasto do mês e projeção de cada conta de uma empresa.",
+    somenteLeitura: true,
+    entrada: obj(EMPRESA, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/financeiro${qs({ empresa: uuid(a, "empresa_id") })}` }),
+  },
+  {
+    nome: "ver_radar_posts",
+    descricao: "Radar de posts: último post, posts em 30 dias e stories de hoje de cada unidade de uma franquia.",
+    somenteLeitura: true,
+    entrada: obj(EMPRESA, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/radar${qs({ empresa: uuid(a, "empresa_id") })}` }),
+  },
+  {
+    nome: "ver_analise",
+    descricao: "Análise de tráfego guardada (investiu, alcance, curtidas, comentários etc. por unidade, com o período anterior).",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, dias: { type: "integer", enum: [7, 15, 30, 60, 90], description: "Período em dias (padrão 30)." } }, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/analise${qs({ empresa: uuid(a, "empresa_id"), dias: inteiro(a, "dias", false)?.toString() })}` }),
+  },
+  {
+    nome: "listar_campanhas",
+    descricao: "Campanhas de uma conta (nome, status, orçamento, gasto), direto da Meta. Use 'depois' para a próxima página.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA, depois: { type: "string", description: "Cursor da página seguinte." } }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/campanhas/status${qs({ contaId: uuid(a, "conta_id"), after: texto(a, "depois", false) })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "ver_resultado_24h",
+    descricao: "Resultado de tráfego pago de hoje e ontem de uma conta, e por campanha no ar.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/resultado-24h${qs({ contaId: uuid(a, "conta_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "ver_boost",
+    descricao: "Configuração do boost automático de uma conta (ligado, público, valor por dia, duração, tipo, posts por dia).",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/contas-meta/${uuid(a, "conta_id")}/boost-automatico`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "listar_publicos",
+    descricao: "Públicos salvos de um cliente (para usar em campanhas e no boost).",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, cliente_id: { type: "string", description: "Id do cliente (clienteId, aparece em listar_unidades)." } }, ["empresa_id", "cliente_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/publicos${qs({ clienteId: uuid(a, "cliente_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "listar_posts_instagram",
+    descricao: "Publicações recentes do Instagram de uma unidade (id, legenda, link, curtidas), para escolher um post em campanhas.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, instagram_business_id: { type: "string" } }, ["empresa_id", "instagram_business_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/meta/posts-instagram${qs({ instagramBusinessId: idMeta(a, "instagram_business_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  // ------------------------------------------------------------------ escrita
+  {
+    nome: "configurar_boost",
+    descricao: "Liga/desliga e configura o boost automático de uma conta. Para ligar é preciso público salvo e valor por dia. Há teto de gasto para agentes.",
+    somenteLeitura: false,
+    entrada: obj(
+      {
+        ...EMPRESA,
+        ...CONTA,
+        ativo: { type: "boolean" },
+        publico_id: { type: "string", description: "Id de um público salvo (listar_publicos)." },
+        orcamento_centavos: { type: "integer", description: "Valor por dia, em centavos (R$ 15 = 1500)." },
+        duracao_dias: { type: "integer", enum: [3, 5, 7] },
+        tipo_entrega: { type: "string", enum: ["engajamento", "alcance", "ambos"] },
+        posts_por_dia: { type: "integer", minimum: 1, maximum: 10 },
+        so_feed: { type: "boolean" },
+        todos_os_posts: { type: "boolean" },
+      },
+      ["empresa_id", "conta_id", "ativo"]
+    ),
+    montar: (a) => ({
+      metodo: "PATCH",
+      caminho: `/api/contas-meta/${uuid(a, "conta_id")}/boost-automatico`,
+      empresaId: uuid(a, "empresa_id"),
+      corpo: {
+        ativo: a.ativo === true,
+        publicoId: uuid(a, "publico_id", false) ?? null,
+        orcamentoCentavos: inteiro(a, "orcamento_centavos", false) ?? null,
+        duracaoDias: inteiro(a, "duracao_dias", false),
+        tipoEntrega: texto(a, "tipo_entrega", false),
+        postsPorDia: inteiro(a, "posts_por_dia", false),
+        ...(typeof a.so_feed === "boolean" ? { soFeed: a.so_feed } : {}),
+        ...(typeof a.todos_os_posts === "boolean" ? { todosOsPosts: a.todos_os_posts } : {}),
+      },
+    }),
+  },
+  {
+    nome: "pausar_campanha",
+    descricao: "Pausa uma campanha na Meta.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, campaign_id: { type: "string" } }, ["empresa_id", "conta_id", "campaign_id"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "pausar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
+  },
+  {
+    nome: "ativar_campanha",
+    descricao: "Reativa uma campanha pausada. Volta a gastar orçamento.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, campaign_id: { type: "string" } }, ["empresa_id", "conta_id", "campaign_id"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "ativar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
+  },
+  {
+    nome: "alterar_orcamento_campanha",
+    descricao: "Muda o orçamento de uma campanha (do conjunto de anúncios). Há teto de gasto para agentes.",
+    somenteLeitura: false,
+    entrada: obj(
+      { ...EMPRESA, ...CONTA, adset_id: { type: "string" }, tipo: { type: "string", enum: ["diario", "vitalicio"] }, valor_centavos: { type: "integer" } },
+      ["empresa_id", "conta_id", "adset_id", "tipo", "valor_centavos"]
+    ),
+    montar: (a) => {
+      const tipo = texto(a, "tipo");
+      if (tipo !== "diario" && tipo !== "vitalicio") throw new ErroArgumento('"tipo" deve ser diario ou vitalicio.');
+      return { metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "orcamento", contaId: uuid(a, "conta_id"), adsetId: idMeta(a, "adset_id"), tipo, valorCentavos: inteiro(a, "valor_centavos") } };
+    },
+  },
+  {
+    nome: "criar_campanha",
+    descricao:
+      "Cria e PUBLICA uma campanha (entra ativa e gasta de verdade). 'campanha' é o mesmo corpo que o app envia: contaId, tipoModelo (alcance, engajamento, cliques_link, mensagens_whatsapp, ...), nomeCampanha, publicoId ou publico, orcamento {tipo, valorCentavos, dataFim}, criativo {usarPostExistente, postSelecionadoId, ...}. Há teto de gasto para agentes. Para mensagens_whatsapp a unidade precisa ter WhatsApp cadastrado (salvar_links_delivery).",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, campanha: { type: "object", description: "Corpo da criação de campanha (veja docs/API-AGENTES.md)." } }, ["empresa_id", "campanha"]),
+    montar: (a) => {
+      if (!a.campanha || typeof a.campanha !== "object") throw new ErroArgumento('Falta o objeto "campanha".');
+      return { metodo: "POST", caminho: "/api/campanhas", empresaId: uuid(a, "empresa_id"), corpo: a.campanha };
+    },
+  },
+  {
+    nome: "salvar_links_delivery",
+    descricao: "Cadastra o WhatsApp (número com DDD ou link wa.me) e/ou o link do iFood de uma unidade. Necessário para campanhas de Mensagens no WhatsApp.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, link_whatsapp: { type: "string" }, link_ifood: { type: "string" } }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({
+      metodo: "POST",
+      caminho: "/api/delivery",
+      empresaId: uuid(a, "empresa_id"),
+      corpo: { contaId: uuid(a, "conta_id"), linkWhatsapp: texto(a, "link_whatsapp", false), linkIfood: texto(a, "link_ifood", false) },
+    }),
+  },
+  {
+    nome: "definir_teto_mensal",
+    descricao: "Define (ou remove, com null) o teto de gasto mensal de uma conta, em centavos.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, teto_centavos: { type: ["integer", "null"] } }, ["empresa_id", "conta_id", "teto_centavos"]),
+    montar: (a) => ({ metodo: "PATCH", caminho: "/api/teto-mensal", empresaId: uuid(a, "empresa_id"), corpo: { contaId: uuid(a, "conta_id"), tetoCentavos: a.teto_centavos === null ? null : inteiro(a, "teto_centavos") } }),
+  },
+  {
+    nome: "definir_orcamento_mensal",
+    descricao: "Define o quanto a unidade combinou investir no mês, em centavos.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, orcamento_centavos: { type: "integer" } }, ["empresa_id", "conta_id", "orcamento_centavos"]),
+    montar: (a) => ({ metodo: "PATCH", caminho: `/api/contas-meta/${uuid(a, "conta_id")}/orcamento-mensal`, empresaId: uuid(a, "empresa_id"), corpo: { orcamentoCentavos: inteiro(a, "orcamento_centavos") } }),
+  },
+  {
+    nome: "definir_ciclo_recarga",
+    descricao: "Define o ritmo de recarga do saldo da conta (semanal, quinzenal, mensal ou null para remover).",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, ciclo: { type: ["string", "null"], enum: ["semanal", "quinzenal", "mensal", null] } }, ["empresa_id", "conta_id", "ciclo"]),
+    montar: (a) => ({ metodo: "PATCH", caminho: "/api/ciclo-recarga", empresaId: uuid(a, "empresa_id"), corpo: { contaId: uuid(a, "conta_id"), ciclo: a.ciclo ?? null } }),
+  },
+  {
+    nome: "atualizar_financeiro",
+    descricao: "Relê saldo e gasto na Meta e atualiza o financeiro (uma conta ou todas).",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, conta_id: { type: "string", description: "Opcional: só esta conta." } }, ["empresa_id"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/financeiro/atualizar", empresaId: uuid(a, "empresa_id"), corpo: { contaId: uuid(a, "conta_id", false) } }),
+  },
+  {
+    nome: "atualizar_analise_trafego",
+    descricao: "Recalcula a análise de tráfego de uma empresa na Meta (demora).",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, dias: { type: "integer", enum: [7, 15, 30, 60, 90] } }, ["empresa_id"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/analise-trafego", empresaId: uuid(a, "empresa_id"), corpo: { dias: inteiro(a, "dias", false) ?? 30 } }),
+  },
+  {
+    nome: "adicionar_nota_campanha",
+    descricao: "Anota algo numa campanha (histórico de decisões).",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, campaign_id: { type: "string" }, texto: { type: "string" } }, ["empresa_id", "campaign_id", "texto"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/anotacoes", empresaId: uuid(a, "empresa_id"), corpo: { campaignId: idMeta(a, "campaign_id"), texto: texto(a, "texto") } }),
+  },
+  {
+    nome: "adicionar_evento_unidade",
+    descricao: "Cadastra uma data especial da unidade (YYYY-MM-DD) com um texto.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, data: { type: "string", description: "YYYY-MM-DD" }, texto: { type: "string" } }, ["empresa_id", "conta_id", "data", "texto"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/unidade-eventos", empresaId: uuid(a, "empresa_id"), corpo: { contaId: uuid(a, "conta_id"), data: texto(a, "data"), texto: texto(a, "texto") } }),
+  },
+];
+
+export { ErroArgumento };

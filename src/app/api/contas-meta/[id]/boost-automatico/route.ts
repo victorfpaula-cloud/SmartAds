@@ -1,3 +1,4 @@
+import { barrarGastoDeAgente } from "@/lib/agente/limite";
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 
@@ -36,6 +37,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       { status: 400 }
     );
   }
+
+  const barrado = barrarGastoDeAgente(request, orcamentoCentavos);
+  if (barrado) return barrado;
 
   const supabase = criarClienteAdmin();
   const { error } = await supabase

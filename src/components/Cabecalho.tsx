@@ -12,7 +12,7 @@ import NavegacaoMovel, {
 } from "@/components/NavegacaoMovel";
 
 // Páginas da visão geral (fora de qualquer ambiente): o menu é só o de gerenciar as contas.
-const PAGINAS_GERAIS = ["/", "/contas", "/login", "/admin/usuarios"];
+const PAGINAS_GERAIS = ["/", "/contas", "/login", "/admin/usuarios", "/agentes"];
 
 const limpar = (destino: string) => `/api/ambiente?limpar=1&ir=${encodeURIComponent(destino)}`;
 
@@ -135,6 +135,7 @@ export default async function Cabecalho({
       ? [
           { href: "/contas", label: "Contas e conexões", descricao: "Meta, Instagram e páginas" },
           { href: "/admin/usuarios", label: "Acessos", descricao: "Quem pode entrar" },
+          { href: "/agentes", label: "Acesso para agentes", descricao: "Chaves de API e MCP para agentes de IA" },
         ]
       : []),
   ];

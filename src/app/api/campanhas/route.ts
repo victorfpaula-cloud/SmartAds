@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { barrarGastoDeAgente } from "@/lib/agente/limite";
 import { criarCampanhaCompleta, type ParametrosCriarCampanha } from "@/lib/meta/criarCampanhaCompleta";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,10 @@ export async function POST(request: NextRequest) {
   if (!corpo?.contaId || !corpo.tipoModelo || !corpo.publico || !corpo.orcamento || !corpo.criativo) {
     return NextResponse.json({ erro: "Faltam campos obrigatórios." }, { status: 400 });
   }
+
+  // Agente de IA: o orçamento tem teto no servidor (ver lib/agente/limite.ts).
+  const barrado = barrarGastoDeAgente(request, corpo.orcamento?.valorCentavos, corpo.orcamento?.tipo === "vitalicio" ? "vitalicio" : "diario");
+  if (barrado) return barrado;
 
   const resultado = await criarCampanhaCompleta(corpo);
 
