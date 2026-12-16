@@ -54,6 +54,7 @@ export default async function FormularioCampanhaPage({
           instagramBusinessId={conta.instagram_business_id}
           modelo={modelo}
           delivery={delivery}
+          whatsappSalvo={((conta as any).link_whatsapp as string | null) ?? null}
           postInicialId={modelo.permiteUsarPostExistente && /^\d{5,25}$/.test(searchParams.post ?? "") ? searchParams.post : undefined}
         />
       </main>

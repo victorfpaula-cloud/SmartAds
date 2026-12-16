@@ -47,6 +47,7 @@ export default function FormularioCampanha({
   etapaInicial = 1,
   delivery,
   postInicialId,
+  whatsappSalvo,
 }: {
   contaId: string;
   clienteId?: string;
@@ -57,6 +58,8 @@ export default function FormularioCampanha({
   etapaInicial?: number;
   /** Campanha de delivery (iFood/WhatsApp): link já vem salvo da conta, entrega só em Stories. */
   delivery?: { canal: "ifood" | "whatsapp"; link: string; cta: string };
+  /** WhatsApp já cadastrado na unidade (link wa.me), usado pela campanha de Mensagens no WhatsApp. */
+  whatsappSalvo?: string | null;
   /** Post já escolhido ao chegar (atalho "Impulsionar" dos melhores posts da unidade). */
   postInicialId?: string;
 }) {
@@ -115,6 +118,38 @@ export default function FormularioCampanha({
   const [publicando, setPublicando] = useState(false);
   const publicandoRef = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
+  // WhatsApp da unidade (campanha de Mensagens no WhatsApp): dá pra cadastrar sem sair da tela.
+  const [whatsLink, setWhatsLink] = useState<string>(whatsappSalvo ?? "");
+  const [whatsDigitado, setWhatsDigitado] = useState("");
+  const [editandoWhats, setEditandoWhats] = useState(false);
+  const [salvandoWhats, setSalvandoWhats] = useState(false);
+  const [erroWhats, setErroWhats] = useState<string | null>(null);
+  const precisaWhats = modelo.tipo === "mensagens_whatsapp";
+
+  async function salvarWhats() {
+    setSalvandoWhats(true);
+    setErroWhats(null);
+    try {
+      const r = await fetch("/api/delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contaId, linkWhatsapp: whatsDigitado }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.linkWhatsapp) {
+        setErroWhats(j.erro ?? "Número inválido. Digite com DDD, por exemplo (16) 99739-7939.");
+      } else {
+        setWhatsLink(j.linkWhatsapp);
+        setWhatsDigitado("");
+        setEditandoWhats(false);
+        setErro(null);
+      }
+    } catch {
+      setErroWhats("Sem conexão. Tente de novo.");
+    } finally {
+      setSalvandoWhats(false);
+    }
+  }
 
   useEffect(() => {
     if (!clienteId) return;
@@ -867,6 +902,43 @@ export default function FormularioCampanha({
             </p>
 
             {avisoTeto}
+            {precisaWhats && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">
+                <p className="text-sm font-semibold text-neutral-100">WhatsApp da unidade</p>
+                <p className="mt-0.5 text-xs text-neutral-400">
+                  É o número que abre quando a pessoa toca no botão do anúncio: a conversa chega nele.
+                </p>
+                {whatsLink && !editandoWhats ? (
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <span className="truncate text-sm font-semibold text-ok">{whatsLink.replace(/^https?:\/\/wa\.me\/\+?/, "+")}</span>
+                    <button type="button" onClick={() => setEditandoWhats(true)} className="shrink-0 text-xs font-semibold text-accent-strong">
+                      Alterar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={whatsDigitado}
+                      onChange={(e) => setWhatsDigitado(e.target.value)}
+                      placeholder="(16) 99739-7939"
+                      aria-label="Número do WhatsApp da unidade, com DDD"
+                      className="h-10 min-w-0 flex-1 rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100"
+                    />
+                    <button
+                      type="button"
+                      onClick={salvarWhats}
+                      disabled={salvandoWhats || whatsDigitado.replace(/\D/g, "").length < 10}
+                      className="h-10 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
+                    >
+                      {salvandoWhats ? "Salvando…" : "Salvar"}
+                    </button>
+                  </div>
+                )}
+                {erroWhats && <p className="mt-1.5 text-xs text-danger">{erroWhats}</p>}
+              </div>
+            )}
             {erro && (
               <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger">
                 {erro}
@@ -875,7 +947,7 @@ export default function FormularioCampanha({
 
             <button
               onClick={publicar}
-              disabled={publicando || !nomeCampanha.trim() || (!!teto?.estoura && !ignorarTeto)}
+              disabled={publicando || !nomeCampanha.trim() || (!!teto?.estoura && !ignorarTeto) || (precisaWhats && !whatsLink)}
               className="h-11 rounded-lg bg-accent text-sm font-bold text-on-accent hover:bg-accent-strong disabled:opacity-50"
             >
               {publicando ? "Publicando…" : "Publicar campanha"}
