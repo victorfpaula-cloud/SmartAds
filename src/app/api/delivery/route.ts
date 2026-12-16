@@ -32,15 +32,6 @@ export async function POST(request: NextRequest) {
   if ((corpo.linkIfood?.trim() && ifood === null) || (corpo.linkWhatsapp?.trim() && whats === null)) {
     return NextResponse.json({ erro: "Link inválido — precisa começar com https://" }, { status: 400 });
   }
-  // Agente de IA: só PREENCHE link vazio. Trocar o destino das mensagens de uma unidade (WhatsApp/iFood)
-  // desviaria os clientes das campanhas seguintes; isso é só pelo app.
-  if (request.headers.get("x-agente-chave-id")) {
-    const { data: atual } = await supabase.from("smartads_contas_meta").select("link_ifood, link_whatsapp").eq("id", corpo.contaId).maybeSingle();
-    const muda = (novo: string | null | undefined, velho: unknown) => novo !== undefined && !!velho && novo !== velho;
-    if (muda(ifood, atual?.link_ifood) || muda(whats, atual?.link_whatsapp)) {
-      return NextResponse.json({ erro: "Agentes só preenchem links vazios. Para trocar um link já cadastrado, use o app." }, { status: 403 });
-    }
-  }
   const atualizacao: Record<string, string | null> = {};
   if (ifood !== undefined) atualizacao.link_ifood = ifood;
   if (whats !== undefined) atualizacao.link_whatsapp = whats;

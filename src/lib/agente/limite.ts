@@ -7,10 +7,10 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
  * formato é recusado. */
 export function limiteDiarioDoAgenteCentavos(): number {
   const v = Number(process.env.AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS);
-  return Number.isFinite(v) && v > 0 ? v : 5000;
+  return Number.isFinite(v) && v > 0 ? v : 20000;
 }
-export const MAX_CAMPANHAS_POR_DIA_DO_AGENTE = 3;
-const MAX_DIAS_DE_CAMPANHA_DE_AGENTE = 30;
+export const MAX_CAMPANHAS_POR_DIA_DO_AGENTE = 20;
+const MAX_DIAS_DE_CAMPANHA_DE_AGENTE = 90;
 
 /** A chamada veio de um agente? (o cabeçalho só existe se o middleware conferiu uma chave) */
 export const veioDeAgente = (request: NextRequest) => !!request.headers.get("x-agente-chave-id");
@@ -72,7 +72,7 @@ export function barrarOrcamentoDeCampanhaDeAgente(request: NextRequest, orcament
   if (orcamento?.tipo === "vitalicio") {
     const inicio = ts(orcamento.dataInicio);
     if (!Number.isFinite(inicio) || inicio >= fim) return negar(400, "Orçamento vitalício para agentes: informe dataInicio e dataFim válidas (início antes do fim).");
-    const dias = Math.max(1, Math.ceil((fim - Math.max(inicio, agora - DIA)) / DIA));
+    const dias = Math.max(1, Math.ceil((fim - Math.max(inicio, agora)) / DIA));
     const porDia = (orcamento.valorCentavos as number) / dias;
     if (typeof orcamento.valorCentavos === "number" && porDia > limiteDiarioDoAgenteCentavos()) {
       return negar(403, `Esse orçamento vitalício dá ${reais(Math.round(porDia))} por dia; o limite para agentes é ${reais(limiteDiarioDoAgenteCentavos())} por dia.`);

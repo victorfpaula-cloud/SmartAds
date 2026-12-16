@@ -953,3 +953,7 @@ create index if not exists smartads_agent_log_criada_idx on smartads_agent_log (
 create index if not exists smartads_agent_log_key_idx on smartads_agent_log (key_id);
 alter table smartads_agent_keys enable row level security;
 alter table smartads_agent_log enable row level security;
+
+-- Colunas reservadas para um teto somado de gasto por agentes (ainda sem uso no código).
+alter table smartads_agent_log add column if not exists valor_diario_centavos integer;
+alter table smartads_agent_log add column if not exists ate timestamptz;

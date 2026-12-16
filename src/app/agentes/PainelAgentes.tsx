@@ -93,7 +93,7 @@ export default function PainelAgentes() {
           {(
             [
               ["leitura", "Só leitura", "Consulta tudo, não muda nada."],
-              ["total", "Controle total", "Faz o que você faz no app: ligar boost, pausar e criar campanhas (gasta dinheiro de verdade, com teto de R$ 50 por dia por campanha), alterar valores. Não gerencia acessos, não conecta a Meta e não apaga contas."],
+              ["total", "Controle total", "Faz o que você faz no app: ligar boost, pausar e criar campanhas (gasta dinheiro de verdade, com teto de R$ 200 por dia por campanha), alterar valores. Não gerencia acessos, não conecta a Meta e não apaga contas."],
             ] as const
           ).map(([v, t, d]) => (
             <label key={v} className={`flex cursor-pointer gap-3 rounded-xl border px-3.5 py-3 ${escopo === v ? "border-accent/50 bg-accent/10" : "border-white/10"}`}>

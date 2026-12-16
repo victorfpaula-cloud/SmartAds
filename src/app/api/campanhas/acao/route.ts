@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { barrarGastoDeAgente, veioDeAgente } from "@/lib/agente/limite";
+import { barrarGastoDeAgente } from "@/lib/agente/limite";
 import { pausarCampanha, ativarCampanha, definirOrcamentoConjunto, contaDeAnuncioDoObjeto } from "@/lib/meta/api";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { registrarAcao } from "@/lib/meta/acoesLog";
@@ -23,13 +23,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ erro: "Informe um orçamento maior que zero." }, { status: 400 });
   }
 
-  // Agente de IA: não reativa campanhas (voltariam a gastar com qualquer orçamento) e o orçamento tem teto.
-  if (veioDeAgente(request) && corpo.acao === "ativar") {
-    return NextResponse.json({ erro: "Agentes não reativam campanhas. Reative pelo app." }, { status: 403 });
-  }
-  if (corpo.acao === "orcamento" && veioDeAgente(request) && corpo.tipo !== "diario") {
-    return NextResponse.json({ erro: "Agentes só alteram orçamento diário." }, { status: 403 });
-  }
   if (corpo.acao === "orcamento") {
     const barrado = barrarGastoDeAgente(request, corpo.valorCentavos, corpo.tipo);
     if (barrado) return barrado;

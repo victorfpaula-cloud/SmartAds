@@ -185,6 +185,13 @@ export const FERRAMENTAS: Ferramenta[] = [
     montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "pausar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
   },
   {
+    nome: "ativar_campanha",
+    descricao: "Reativa uma campanha pausada. Volta a gastar orçamento.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, campaign_id: { type: "string" } }, ["empresa_id", "conta_id", "campaign_id"]),
+    montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "ativar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
+  },
+  {
     nome: "alterar_orcamento_campanha",
     descricao: "Muda o orçamento de uma campanha (do conjunto de anúncios). Há teto de gasto para agentes.",
     somenteLeitura: false,

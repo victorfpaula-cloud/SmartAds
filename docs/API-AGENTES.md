@@ -25,20 +25,19 @@ usuário faz pela interface. Mesmo esquema do Social Base, adaptado ao SmartAds.
 
 ## Freios de gasto para agentes (valem mesmo com chave total)
 
-Um agente com chave total pode publicar campanhas; por isso o servidor aplica (ver `src/lib/agente/limite.ts`):
+O dono é quem controla o agente, então os freios são folgados e servem para evitar erro, não para
+impedir o uso (ver `src/lib/agente/limite.ts`):
 
-- **Teto por campanha/boost:** R$ 50 por dia (vitalício: R$ 50 x 30). Mude com `AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS`.
-  No boost o teto conta o gasto real: duas campanhas no tipo "ambos" x posts por dia x duração.
-- **Até 3 campanhas criadas por dia, por chave.**
-- **Toda campanha de agente precisa de data de fim, no máximo 30 dias à frente.** Vitalício exige início e fim,
-  e o valor por dia (valor / dias) também respeita o teto. Agente só altera orçamento **diário** de campanha existente.
-- **Agente só preenche links de delivery (WhatsApp/iFood) vazios**; trocar um link já cadastrado é só pelo app
-  (trocar o destino desviaria as mensagens dos clientes).
-- O boost também é checado ao gravar valor com o boost desligado (não dá para "esconder" um valor alto).
+- **Teto por campanha/boost:** R$ 200 por dia (mude com `AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS`). Vitalício:
+  o valor por dia (valor / dias) respeita o mesmo teto (ex.: R$ 500 em 5 dias = R$ 100 por dia, passa).
+  No boost o teto conta o gasto real (duas campanhas em "ambos" x posts por dia x duração).
+- **Até 20 campanhas criadas por dia, por chave.** Toda campanha de agente precisa de data de fim (até 90 dias).
 - Valor ausente, inválido ou de tipo desconhecido é **recusado** (falha fechada).
-- Agente **não ignora o teto mensal** da unidade, **não reativa** campanhas pausadas e **não altera o teto mensal**.
+- Agente **não ignora o teto mensal** da unidade na criação e **não altera o teto mensal**.
 - Toda alteração só segue se o registro foi gravado (sem log, 503). Tentativas negadas também ficam no log.
 - Lote do MCP: no máximo 10 chamadas.
+- **Não existe teto somado** (várias campanhas, contas ou chaves): o risco total é o número de campanhas
+  que o agente criar x o teto de cada uma. Revogue a chave se algo parecer errado.
 O app no navegador não é afetado.
 
 ## Rotas de consulta (`GET /api/agente/...`)
@@ -58,7 +57,7 @@ Consulta: `listar_empresas`, `listar_unidades`, `ver_alertas`, `ver_financeiro`,
 `ver_analise`, `listar_campanhas`, `ver_resultado_24h`, `ver_boost`, `listar_publicos`,
 `listar_posts_instagram`.
 
-Escrita: `configurar_boost`, `pausar_campanha`, `alterar_orcamento_campanha`,
+Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orcamento_campanha`,
 `criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`,
 `definir_ciclo_recarga`, `atualizar_financeiro`, `atualizar_analise_trafego`, `adicionar_nota_campanha`,
 `adicionar_evento_unidade`.
