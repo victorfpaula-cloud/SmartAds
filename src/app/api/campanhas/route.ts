@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { barrarGastoDeAgente } from "@/lib/agente/limite";
+import { barrarExcessoDeCriacao, barrarGastoDeAgente, veioDeAgente } from "@/lib/agente/limite";
 import { criarCampanhaCompleta, type ParametrosCriarCampanha } from "@/lib/meta/criarCampanhaCompleta";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +16,12 @@ export async function POST(request: NextRequest) {
   }
 
   // Agente de IA: o orçamento tem teto no servidor (ver lib/agente/limite.ts).
-  const barrado = barrarGastoDeAgente(request, corpo.orcamento?.valorCentavos, corpo.orcamento?.tipo === "vitalicio" ? "vitalicio" : "diario");
+  const barrado = barrarGastoDeAgente(request, corpo.orcamento?.valorCentavos, corpo.orcamento?.tipo);
   if (barrado) return barrado;
+  const excesso = await barrarExcessoDeCriacao(request);
+  if (excesso) return excesso;
+  // "Ignorar o teto do mês" é só da pessoa, na tela: agente nunca passa por cima do teto da unidade.
+  if (veioDeAgente(request)) corpo.ignorarTeto = false;
 
   const resultado = await criarCampanhaCompleta(corpo);
 

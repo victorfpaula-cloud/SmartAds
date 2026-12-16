@@ -30,14 +30,19 @@ describe("o que o agente pode fazer", () => {
       expect(decidirAcesso("total", "POST", c).ok, c).toBe(false);
     }
   });
-  it("empresas e clientes: só consulta", () => {
-    expect(decidirAcesso("total", "GET", "/api/empresas").ok).toBe(true);
-    expect(decidirAcesso("total", "DELETE", "/api/clientes/abc").ok).toBe(false);
-    expect(decidirAcesso("total", "POST", "/api/empresas").ok).toBe(false);
+  it("só o que está na lista de permissões: o resto é fechado (inclusive rotas novas)", () => {
+    for (const [m, c] of [["DELETE", "/api/clientes/abc"], ["POST", "/api/empresas"], ["GET", "/api/clientes"], ["PATCH", "/api/teto-mensal"], ["POST", "/api/investimentos"], ["PUT", "/api/investimentos/meta"], ["POST", "/api/relatorios/postagens/enviar"], ["POST", "/api/campanhas/rede-atualizar"], ["POST", "/api/boost-rede/regras"], ["GET", "/api/saude"], ["POST", "/api/rota-nova-qualquer"]]) {
+      expect(decidirAcesso("total", m, c).ok, `${m} ${c}`).toBe(false);
+    }
+  });
+  it("o que o agente precisa continua liberado com chave total", () => {
+    for (const [m, c] of [["POST", "/api/delivery"], ["PATCH", "/api/ciclo-recarga"], ["POST", "/api/campanhas/acao"], ["GET", "/api/publicos"], ["POST", "/api/unidade-eventos"]]) {
+      expect(decidirAcesso("total", m, c).ok, `${m} ${c}`).toBe(true);
+    }
   });
   it("chave total passa nas rotas do app (inclusive sub-rotas de contas-meta)", () => {
     expect(decidirAcesso("total", "POST", "/api/campanhas").ok).toBe(true);
-    expect(decidirAcesso("total", "PATCH", "/api/contas-meta/123/boost-automatico").ok).toBe(true);
+    expect(decidirAcesso("total", "PATCH", "/api/contas-meta/0013a0e3-17a1-409e-81d5-c4aa368ae51b/boost-automatico").ok).toBe(true);
     expect(decidirAcesso("total", "POST", "/api/mcp").ok).toBe(true);
   });
   it("chave de leitura: só GET em /api/agente e o MCP", () => {

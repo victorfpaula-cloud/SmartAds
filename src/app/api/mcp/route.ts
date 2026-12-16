@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 // Publicar uma campanha chama a Meta várias vezes: dá tempo de sobra.
 export const maxDuration = 300;
 
+const MAX_LOTE = 10;
 const VERSAO_PROTOCOLO = "2025-03-26";
 
 type Req = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
@@ -57,6 +58,7 @@ async function tratar(req: Req, request: NextRequest, chave: string, escopo: str
         headers: cabecalhos,
         body: chamada.corpo !== undefined ? JSON.stringify(chamada.corpo) : undefined,
         cache: "no-store",
+        signal: AbortSignal.timeout(280_000),
       });
       const bruto = await resposta.text();
       let texto = bruto;
@@ -95,6 +97,7 @@ export async function POST(request: NextRequest) {
 
   const lote = Array.isArray(corpo);
   const entradas: Req[] = lote ? corpo : [corpo];
+  if (entradas.length > MAX_LOTE) return NextResponse.json(erro(null, -32600, `Lote grande demais (máximo ${MAX_LOTE} chamadas).`), { status: 400 });
   const respostas: unknown[] = [];
   for (const r of entradas) {
     const resp = await tratar(r, request, chave, escopo);

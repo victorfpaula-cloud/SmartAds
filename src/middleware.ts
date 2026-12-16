@@ -85,27 +85,36 @@ async function tratarAgente(request: NextRequest, event: NextFetchEvent, chave: 
   if (!formatoDeChaveValido(chave)) return negar(401, "Chave inválida.");
   const db = criarClienteAdmin();
   const hash = await hashChave(chave);
-  const { data: registro } = await db
+  const { data: registro, error: erroChave } = await db
     .from("smartads_agent_keys")
     .select("id, nome, escopo, revogada_em, ultimo_uso")
     .eq("key_hash", hash)
     .maybeSingle();
+  if (erroChave && erroChave.code !== "PGRST116") return negar(503, "Não consegui conferir a chave agora. Tente de novo.");
   if (!registro || registro.revogada_em) return negar(401, "Chave inválida ou revogada.");
 
   const escopo: EscopoAgente = registro.escopo === "total" ? "total" : "leitura";
   const caminho = request.nextUrl.pathname;
   const metodo = request.method;
+  const escrita = metodo !== "GET" && metodo !== "HEAD" && metodo !== "OPTIONS";
+  const registrar = (extra = "") => db.from("smartads_agent_log").insert({ key_id: registro.id, chave_nome: registro.nome, metodo, caminho: caminho + extra });
   const decisao = decidirAcesso(escopo, metodo, caminho);
-  if (!decisao.ok) return negar(decisao.status, decisao.erro);
+  if (!decisao.ok) {
+    // Tentativa de escrita negada também fica registrada (melhor esforço).
+    if (escrita) event.waitUntil(Promise.resolve(registrar(" [negado]")).catch(() => undefined));
+    return negar(decisao.status, decisao.erro);
+  }
+  // Toda alteração só segue se o registro foi gravado: sem log, não há ação.
+  if (escrita) {
+    const { error: erroLog } = await registrar();
+    if (erroLog) return negar(503, "Não consegui registrar a ação do agente. Nada foi feito; tente de novo.");
+  }
 
   // Último uso, no máximo 1 vez por minuto; e o registro de cada chamada que altera algo.
   const agora = Date.now();
   const tarefas: PromiseLike<unknown>[] = [];
   if (!registro.ultimo_uso || agora - new Date(registro.ultimo_uso).getTime() > 60_000) {
     tarefas.push(db.from("smartads_agent_keys").update({ ultimo_uso: new Date(agora).toISOString() }).eq("id", registro.id));
-  }
-  if (metodo !== "GET" && metodo !== "HEAD" && metodo !== "OPTIONS") {
-    tarefas.push(db.from("smartads_agent_log").insert({ key_id: registro.id, chave_nome: registro.nome, metodo, caminho }));
   }
   if (tarefas.length) event.waitUntil(Promise.all(tarefas).catch(() => undefined));
 

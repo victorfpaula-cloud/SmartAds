@@ -30,20 +30,39 @@ export function chaveDosCabecalhos(h: { get(nome: string): string | null }): str
 
 export const formatoDeChaveValido = (chave: string) => CHAVE_VALIDA.test(chave);
 
-/** Rotas que NUNCA aceitam chave de agente: gerenciar acessos, login/conexão com a Meta, cadastro de
- * contas, apagar/alterar empresas e clientes, e a aprovação de sugestões por e-mail. */
-const SEMPRE_BLOQUEADAS = ["/api/admin", "/api/auth", "/api/meta/contas-disponiveis", "/api/sugestoes"];
-const SO_LEITURA_PARA_AGENTE = ["/api/empresas", "/api/clientes"];
+const UUID36 = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
+/** O que um agente pode chamar, mesmo com chave TOTAL: uma lista de permissões (não de proibições),
+ * para uma rota nova do app nascer fechada para agentes. Fora daqui: gerenciar chaves e usuários,
+ * login e conexão com a Meta, cadastrar contas, empresas e clientes, teto mensal, aportes e metas,
+ * envio de e-mails e relatórios em lote, regras da rede, sugestões. */
+const PERMITIDAS_TOTAL: Array<[RegExp, string[]]> = [
+  [/^\/api\/agente(\/.*)?$/, ["GET"]],
+  [/^\/api\/mcp$/, ["POST"]],
+  [/^\/api\/campanhas$/, ["POST"]],
+  [/^\/api\/campanhas\/status$/, ["GET"]],
+  [/^\/api\/campanhas\/acao$/, ["POST"]],
+  [/^\/api\/resultado-24h$/, ["GET"]],
+  [/^\/api\/publicos$/, ["GET", "POST"]],
+  [/^\/api\/meta\/posts-instagram$/, ["GET"]],
+  [new RegExp(`^/api/contas-meta/${UUID36}/boost-automatico$`, "i"), ["GET", "PATCH"]],
+  [new RegExp(`^/api/contas-meta/${UUID36}/orcamento-mensal$`, "i"), ["PATCH"]],
+  [/^\/api\/delivery$/, ["POST"]],
+  [/^\/api\/ciclo-recarga$/, ["PATCH"]],
+  [/^\/api\/financeiro\/atualizar$/, ["POST"]],
+  [/^\/api\/analise-trafego$/, ["POST"]],
+  [/^\/api\/anotacoes$/, ["GET", "POST"]],
+  [/^\/api\/unidade-eventos$/, ["GET", "POST"]],
+];
+
+const normalizar = (caminho: string) => caminho.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
 const sob = (caminho: string, base: string) => caminho === base || caminho.startsWith(base + "/");
 
+/** Fora da lista de permissões do agente? */
 export function caminhoBloqueadoParaAgente(metodo: string, caminho: string): boolean {
-  const c = caminho.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
-  if (SEMPRE_BLOQUEADAS.some((b) => sob(c, b))) return true;
-  // Cadastrar contas de anúncio (a raiz): só pela interface. As sub-rotas (boost, orçamento) liberam.
-  if (c === "/api/contas-meta") return true;
-  if (SO_LEITURA_PARA_AGENTE.some((b) => sob(c, b)) && metodo.toUpperCase() !== "GET") return true;
-  return false;
+  const c = normalizar(caminho);
+  const m = metodo.toUpperCase();
+  return !PERMITIDAS_TOTAL.some(([re, metodos]) => re.test(c) && metodos.includes(m));
 }
 
 const LEITURA_PERMITIDA = [
@@ -58,7 +77,7 @@ export type Decisao = { ok: true } | { ok: false; status: 403; erro: string };
 
 export function decidirAcesso(escopo: EscopoAgente, metodo: string, caminho: string): Decisao {
   const m = metodo.toUpperCase();
-  const c = caminho.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
+  const c = normalizar(caminho);
   if (caminhoBloqueadoParaAgente(m, c)) return { ok: false, status: 403, erro: "Esta ação não é liberada para agentes." };
   if (escopo === "total") return { ok: true };
   // Só leitura: consultas em /api/agente/*, as rotas GET de consulta que as ferramentas de leitura do

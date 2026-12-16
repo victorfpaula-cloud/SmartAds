@@ -23,11 +23,18 @@ usuário faz pela interface. Mesmo esquema do Social Base, adaptado ao SmartAds.
 4. A empresa em que a rota roda vem do cookie `smartads_ambiente` (o MCP o monta a partir do argumento
    `empresa_id`).
 
-## Teto de gasto para agentes
+## Freios de gasto para agentes (valem mesmo com chave total)
 
-Um agente com chave total pode publicar campanhas; por isso o servidor limita o orçamento que ele
-cria ou altera: **R$ 50 por dia** (vitalício: R$ 50 x 30) por campanha/boost. Mude com a variável
-`AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS`. O app no navegador não é afetado. Ver `src/lib/agente/limite.ts`.
+Um agente com chave total pode publicar campanhas; por isso o servidor aplica (ver `src/lib/agente/limite.ts`):
+
+- **Teto por campanha/boost:** R$ 50 por dia (vitalício: R$ 50 x 30). Mude com `AGENTE_ORCAMENTO_DIARIO_MAX_CENTAVOS`.
+  No boost o teto conta o gasto real: duas campanhas no tipo "ambos" x posts por dia x duração.
+- **Até 10 campanhas criadas por dia, por chave.**
+- Valor ausente, inválido ou de tipo desconhecido é **recusado** (falha fechada).
+- Agente **não ignora o teto mensal** da unidade, **não reativa** campanhas pausadas e **não altera o teto mensal**.
+- Toda alteração só segue se o registro foi gravado (sem log, 503). Tentativas negadas também ficam no log.
+- Lote do MCP: no máximo 10 chamadas.
+O app no navegador não é afetado.
 
 ## Rotas de consulta (`GET /api/agente/...`)
 
@@ -46,17 +53,17 @@ Consulta: `listar_empresas`, `listar_unidades`, `ver_alertas`, `ver_financeiro`,
 `ver_analise`, `listar_campanhas`, `ver_resultado_24h`, `ver_boost`, `listar_publicos`,
 `listar_posts_instagram`.
 
-Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orcamento_campanha`,
-`criar_campanha`, `salvar_links_delivery`, `definir_teto_mensal`, `definir_orcamento_mensal`,
+Escrita: `configurar_boost`, `pausar_campanha`, `alterar_orcamento_campanha`,
+`criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`,
 `definir_ciclo_recarga`, `atualizar_financeiro`, `atualizar_analise_trafego`, `adicionar_nota_campanha`,
 `adicionar_evento_unidade`.
 
-## O que NÃO é liberado para agentes (nem com chave total)
+## Lista de permissões (allowlist)
 
-- Gerenciar chaves e usuários (`/api/admin/*`).
-- Login e conexão com a Meta (`/api/auth/*`) e cadastro de contas de anúncio (`/api/contas-meta`).
-- Apagar ou alterar empresas e clientes (só consulta em `/api/empresas` e `/api/clientes`).
-- Aprovação de sugestões (`/api/sugestoes/*`).
+A chave total **só alcança as rotas listadas em `PERMITIDAS_TOTAL`** (`src/lib/agente/politica.ts`): o
+que não está na lista é fechado, inclusive rotas novas do app. Ficam de fora: gerenciar chaves e
+usuários, login e conexão com a Meta, cadastro de contas, empresas e clientes, teto mensal, aportes e
+metas (`/api/investimentos`), envio de e-mails e relatórios em lote, regras da rede, sugestões.
 
 ## Ainda não existe
 

@@ -185,13 +185,6 @@ export const FERRAMENTAS: Ferramenta[] = [
     montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "pausar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
   },
   {
-    nome: "ativar_campanha",
-    descricao: "Reativa uma campanha pausada. Volta a gastar orçamento.",
-    somenteLeitura: false,
-    entrada: obj({ ...EMPRESA, ...CONTA, campaign_id: { type: "string" } }, ["empresa_id", "conta_id", "campaign_id"]),
-    montar: (a) => ({ metodo: "POST", caminho: "/api/campanhas/acao", empresaId: uuid(a, "empresa_id"), corpo: { acao: "ativar", contaId: uuid(a, "conta_id"), campaignId: idMeta(a, "campaign_id") } }),
-  },
-  {
     nome: "alterar_orcamento_campanha",
     descricao: "Muda o orçamento de uma campanha (do conjunto de anúncios). Há teto de gasto para agentes.",
     somenteLeitura: false,
@@ -227,13 +220,6 @@ export const FERRAMENTAS: Ferramenta[] = [
       empresaId: uuid(a, "empresa_id"),
       corpo: { contaId: uuid(a, "conta_id"), linkWhatsapp: texto(a, "link_whatsapp", false), linkIfood: texto(a, "link_ifood", false) },
     }),
-  },
-  {
-    nome: "definir_teto_mensal",
-    descricao: "Define (ou remove, com null) o teto de gasto mensal de uma conta, em centavos.",
-    somenteLeitura: false,
-    entrada: obj({ ...EMPRESA, ...CONTA, teto_centavos: { type: ["integer", "null"] } }, ["empresa_id", "conta_id", "teto_centavos"]),
-    montar: (a) => ({ metodo: "PATCH", caminho: "/api/teto-mensal", empresaId: uuid(a, "empresa_id"), corpo: { contaId: uuid(a, "conta_id"), tetoCentavos: a.teto_centavos === null ? null : inteiro(a, "teto_centavos") } }),
   },
   {
     nome: "definir_orcamento_mensal",

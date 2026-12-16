@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { exigirAdministrador } from "@/lib/agente/admin";
 import { gerarChave, hashChave } from "@/lib/agente/politica";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,8 @@ const MAX_CHAVES_ATIVAS = 10;
 /** Gerenciar as chaves de agentes. Só com a sessão do usuário (o middleware nega chave de agente
  * em /api/admin). Nunca devolve o hash; a chave inteira aparece uma única vez, ao criar. */
 export async function GET() {
+  const barrado = await exigirAdministrador();
+  if (barrado) return barrado;
   const db = criarClienteAdmin();
   const [{ data: chaves }, { data: log }] = await Promise.all([
     db.from("smartads_agent_keys").select("id, nome, prefixo, escopo, criada_em, ultimo_uso, revogada_em").order("criada_em", { ascending: false }),
@@ -18,6 +21,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const barrado = await exigirAdministrador();
+  if (barrado) return barrado;
   const corpo = (await request.json().catch(() => null)) as { nome?: string; escopo?: string } | null;
   const nome = (corpo?.nome ?? "").trim().slice(0, 60);
   const escopo = corpo?.escopo === "total" ? "total" : corpo?.escopo === "leitura" ? "leitura" : null;
