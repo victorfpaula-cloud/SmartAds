@@ -144,14 +144,14 @@ export const FERRAMENTAS: Ferramenta[] = [
   {
     nome: "ver_historico",
     descricao:
-      "Histórico dos anúncios guardado dia a dia (gasto, impressões, cliques, engajamentos, conversas iniciadas), até ontem. Por unidade: total do período e do período anterior de mesmo tamanho (confira primeiroDia: se o histórico começa depois, a comparação é parcial). Com conta_id vem também o dia a dia dessa unidade. Dia ausente = sem anúncio rodando.",
+      "Histórico dos anúncios guardado dia a dia (gasto, impressões, cliques, engajamentos, conversas iniciadas), até ontem. Por unidade: total do período e do período anterior de mesmo tamanho. Confira diasLidos: se for menor que o período, faltam dados daquela unidade (não quer dizer que ela parou de anunciar); diasComAnuncio diz em quantos dias houve anúncio. Com conta_id vem também o dia a dia dessa unidade.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA, dias: { type: "integer", minimum: 1, maximum: 200, description: "Período em dias (padrão 30)." } }, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/historico${qs({ empresa: uuid(a, "empresa_id"), conta: uuid(a, "conta_id", false), dias: inteiro(a, "dias", false)?.toString() })}` }),
   },
   {
     nome: "ver_seguidores",
-    descricao: "Seguidores do Instagram: total, ganho em 7/15/30/60/90 dias (da empresa e de cada unidade) e a evolução diária do total.",
+    descricao: "Seguidores do Instagram: total, ganho em 7/15/30/60/90 dias (da empresa e de cada unidade) e a evolução diária do total. Quando completo = false, o ganho cobre só desde a data em 'desde'. Unidades que dividem o mesmo Instagram aparecem uma vez só.",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/seguidores${qs({ empresa: uuid(a, "empresa_id") })}` }),

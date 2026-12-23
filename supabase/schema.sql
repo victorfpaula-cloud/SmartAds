@@ -958,7 +958,7 @@ alter table smartads_agent_log enable row level security;
 alter table smartads_agent_log add column if not exists valor_diario_centavos integer;
 alter table smartads_agent_log add column if not exists ate timestamptz;
 
--- Histórico diário de cada conta (só números, 1 linha por dia com veiculação; ver src/lib/historicoDiario.ts).
+-- Histórico diário de cada conta (só números, 1 linha por dia lido; ver src/lib/historicoDiario.ts).
 -- Guardado por 400 dias (src/lib/limpeza.ts). alcance null = conta de anúncio dividida entre unidades.
 create table if not exists smartads_metricas_diarias (
   conta_id uuid not null references smartads_contas_meta(id) on delete cascade,

@@ -5,7 +5,7 @@ import { mapearEmLotes } from "@/lib/lotes";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 /** Histórico diário dos anúncios de cada conta (smartads_metricas_diarias). Só números: uma linha por
- * conta por dia com veiculação. Um dia sem linha é um dia sem anúncio rodando. */
+ * conta por dia LIDO, com zeros quando nada rodou. Um dia sem linha é um dia que não foi lido. */
 
 /** Na primeira leitura de uma conta, quantos dias para trás buscar na Meta. */
 const DIAS_INICIAIS = 90;
@@ -15,6 +15,8 @@ const DIAS_RELIDOS = 3;
 export const DIAS_RETENCAO_HISTORICO = 400;
 /** Conta de anúncio dividida entre unidades vem campanha a campanha: em fatias, pra caber numa resposta da Meta. */
 const DIAS_POR_FATIA = 7;
+/** Limite de linhas por resposta em obterInsightsRelatorio: se bater nele, pode ter vindo cortado. */
+const LIMITE_LINHAS_META = 500;
 
 export interface MetricaDiaria {
   dia: string;
@@ -43,6 +45,17 @@ export function inicioDaBusca(hoje: string, ultimoDiaGuardado: string | null): s
   return desde < minimo ? minimo : desde;
 }
 
+/** Todos os dias de desde a ate, com zeros onde nada rodou: a regravação também corrige um valor antigo que
+ * deixou de existir (ex.: campanha que passou para a outra unidade da mesma conta de anúncio). */
+export function preencherDias(dias: MetricaDiaria[], desde: string, ate: string, comAlcance: boolean): MetricaDiaria[] {
+  const porDia = new Map(dias.map((m) => [m.dia, m]));
+  const r: MetricaDiaria[] = [];
+  for (let d = desde; d <= ate; d = adicionarDias(d, 1)) {
+    r.push(porDia.get(d) ?? { dia: d, gastoCentavos: 0, alcance: comAlcance ? 0 : null, impressoes: 0, cliques: 0, engajamentos: 0, conversas: 0 });
+  }
+  return r;
+}
+
 /** Soma as linhas da Meta por dia. `comAlcance` só quando cada dia vem numa linha única da conta. */
 export function somarPorDia(linhas: LinhaInsightRelatorio[], comAlcance: boolean): MetricaDiaria[] {
   const porDia = new Map<string, MetricaDiaria>();
@@ -57,7 +70,7 @@ export function somarPorDia(linhas: LinhaInsightRelatorio[], comAlcance: boolean
     m.conversas += acao(l, "onsite_conversion.messaging_conversation_started_7d");
     porDia.set(l.date_start, m);
   }
-  return [...porDia.values()].filter((m) => m.gastoCentavos > 0 || m.impressoes > 0).sort((a, b) => a.dia.localeCompare(b.dia));
+  return [...porDia.values()].sort((a, b) => a.dia.localeCompare(b.dia));
 }
 
 interface ContaDoGrupo {
@@ -100,14 +113,20 @@ export async function atualizarHistoricoDiario(): Promise<{ contas: number; linh
 
   await mapearEmLotes([...grupos.entries()], async ([act, contas]) => {
     try {
-      const { data: ultimas, error: erroUltima } = await supabase
-        .from("smartads_metricas_diarias")
-        .select("dia")
-        .in("conta_id", contas.map((c) => c.id))
-        .order("dia", { ascending: false })
-        .limit(1);
-      if (erroUltima) throw new Error(erroUltima.message);
-      const desde = inicioDaBusca(hoje, (ultimas?.[0]?.dia as string | undefined) ?? null);
+      // O começo é o da conta mais atrasada do grupo: unidade nova na mesma conta de anúncio relê os 90 dias.
+      const inicios = await Promise.all(
+        contas.map(async (c) => {
+          const { data: ultima, error: erroUltima } = await supabase
+            .from("smartads_metricas_diarias")
+            .select("dia")
+            .eq("conta_id", c.id)
+            .order("dia", { ascending: false })
+            .limit(1);
+          if (erroUltima) throw new Error(erroUltima.message);
+          return inicioDaBusca(hoje, (ultima?.[0]?.dia as string | undefined) ?? null);
+        })
+      );
+      const desde = inicios.sort()[0];
 
       const porConta = new Map<string, MetricaDiaria[]>();
       await comContaMeta(contas[0].id, async () => {
@@ -118,13 +137,15 @@ export async function atualizarHistoricoDiario(): Promise<{ contas: number; linh
         const linhas: LinhaInsightRelatorio[] = [];
         for (let d = desde; d <= ontem; d = adicionarDias(d, DIAS_POR_FATIA)) {
           const fim = adicionarDias(d, DIAS_POR_FATIA - 1);
-          linhas.push(...(await obterInsightsRelatorio(act, { nivel: "campaign", desde: d, ate: fim < ontem ? fim : ontem, porDia: true })));
+          const parte = await obterInsightsRelatorio(act, { nivel: "campaign", desde: d, ate: fim < ontem ? fim : ontem, porDia: true });
+          if (parte.length >= LIMITE_LINHAS_META) throw new Error(`resposta da Meta cortada em ${LIMITE_LINHAS_META} linhas (${d})`);
+          linhas.push(...parte);
         }
         for (const [id, ls] of separarPorSigla(linhas, contas)) porConta.set(id, somarPorDia(ls, false));
       });
 
       const registros = [...porConta].flatMap(([contaId, dias]) =>
-        dias.map((m) => ({
+        preencherDias(dias, desde, ontem, contas.length === 1).map((m) => ({
           conta_id: contaId,
           dia: m.dia,
           gasto_centavos: m.gastoCentavos,
@@ -156,6 +177,8 @@ export interface TotaisHistorico {
   engajamentos: number;
   conversas: number;
   diasComAnuncio: number;
+  /** Dias realmente lidos da Meta; menor que o período = faltam dados, não "sem anúncio". */
+  diasLidos: number;
 }
 
 export function totalizar(dias: MetricaDiaria[]): TotaisHistorico {
@@ -166,9 +189,10 @@ export function totalizar(dias: MetricaDiaria[]): TotaisHistorico {
       cliques: t.cliques + m.cliques,
       engajamentos: t.engajamentos + m.engajamentos,
       conversas: t.conversas + m.conversas,
-      diasComAnuncio: t.diasComAnuncio + 1,
+      diasComAnuncio: t.diasComAnuncio + (m.gastoCentavos > 0 || m.impressoes > 0 ? 1 : 0),
+      diasLidos: t.diasLidos + 1,
     }),
-    { gastoCentavos: 0, impressoes: 0, cliques: 0, engajamentos: 0, conversas: 0, diasComAnuncio: 0 }
+    { gastoCentavos: 0, impressoes: 0, cliques: 0, engajamentos: 0, conversas: 0, diasComAnuncio: 0, diasLidos: 0 }
   );
 }
 
@@ -219,8 +243,8 @@ export async function lerHistoricoDiario(empresaId: string, dias: number, contaI
       return {
         contaId: c.id as string,
         unidade: cliente.nome,
-        /** Dia mais antigo lido nesta consulta: se for depois do início do período anterior, a comparação é parcial. */
-        primeiroDia: tudo[0]?.dia ?? null,
+        /** Último dia lido da Meta (null = ainda não há histórico desta unidade). */
+        ultimoDiaLido: tudo[tudo.length - 1]?.dia ?? null,
         total: totalizar(atual),
         periodoAnterior: totalizar(tudo.filter((m) => m.dia < desde)),
         ...(contaId ? { porDia: atual } : {}),

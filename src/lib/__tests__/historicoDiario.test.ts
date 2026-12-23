@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inicioDaBusca, separarPorSigla, somarPorDia, totalizar } from "@/lib/historicoDiario";
+import { inicioDaBusca, preencherDias, separarPorSigla, somarPorDia, totalizar } from "@/lib/historicoDiario";
 import { FERRAMENTAS } from "@/lib/agente/ferramentas";
 import { decidirAcesso } from "@/lib/agente/politica";
 
@@ -12,15 +12,17 @@ describe("histórico diário", () => {
     expect(inicioDaBusca("2026-12-23", "2026-12-10")).toBe("2026-12-10");
     expect(inicioDaBusca("2026-12-23", "2026-01-01")).toBe("2026-09-24");
   });
-  it("converte os números da Meta e ignora dia sem veiculação", () => {
-    const dias = somarPorDia(
+  it("converte os números da Meta e grava zero nos dias lidos sem anúncio", () => {
+    const lidos = somarPorDia(
       [
         { date_start: "2026-12-21", spend: "15.35", reach: "900", impressions: "1000", inline_link_clicks: "7", actions: [{ action_type: "post_engagement", value: "80" }, { action_type: "onsite_conversion.messaging_conversation_started_7d", value: "3" }] },
-        { date_start: "2026-12-22", spend: "0", impressions: "0" },
       ],
       true
     );
-    expect(dias).toEqual([{ dia: "2026-12-21", gastoCentavos: 1535, alcance: 900, impressoes: 1000, cliques: 7, engajamentos: 80, conversas: 3 }]);
+    const dias = preencherDias(lidos, "2026-12-20", "2026-12-21", true);
+    expect(dias[0]).toEqual({ dia: "2026-12-20", gastoCentavos: 0, alcance: 0, impressoes: 0, cliques: 0, engajamentos: 0, conversas: 0 });
+    expect(totalizar(dias)).toMatchObject({ gastoCentavos: 1535, diasComAnuncio: 1, diasLidos: 2 });
+    expect(lidos).toEqual([{ dia: "2026-12-21", gastoCentavos: 1535, alcance: 900, impressoes: 1000, cliques: 7, engajamentos: 80, conversas: 3 }]);
   });
   it("conta de anúncio dividida: separa por sigla, soma campanhas e não inventa alcance", () => {
     const linhas = [
