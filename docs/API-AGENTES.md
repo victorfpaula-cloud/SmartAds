@@ -43,7 +43,7 @@ O app no navegador não é afetado.
 ## Rotas de consulta (`GET /api/agente/...`)
 
 `empresas`, `unidades?empresa=`, `alertas?empresa=`, `financeiro?empresa=`, `radar?empresa=`,
-`analise?empresa=&dias=`. Nunca devolvem tokens ou segredos (colunas escolhidas uma a uma). O OpenAPI
+`analise?empresa=&dias=`, `historico?empresa=&dias=&conta=`, `seguidores?empresa=`, `rotinas`. Nunca devolvem tokens ou segredos (colunas escolhidas uma a uma). O OpenAPI
 (`/api/agente/openapi.json`) não exige chave.
 
 ## Servidor MCP (`POST /api/mcp`)
@@ -55,7 +55,8 @@ de escrita. Cada ferramenta de escrita chama a rota real do app por fetch intern
 
 Consulta: `listar_empresas`, `listar_unidades`, `ver_alertas`, `ver_financeiro`, `ver_radar_posts`,
 `ver_analise`, `listar_campanhas`, `ver_resultado_24h`, `ver_boost`, `listar_publicos`,
-`listar_posts_instagram`.
+`listar_posts_instagram`, `ver_historico`, `ver_seguidores`, `ver_rotinas`, `listar_notas_campanha`,
+`listar_eventos_unidade`.
 
 Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orcamento_campanha`,
 `criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`,

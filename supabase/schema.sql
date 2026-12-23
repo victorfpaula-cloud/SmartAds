@@ -957,3 +957,18 @@ alter table smartads_agent_log enable row level security;
 -- Colunas reservadas para um teto somado de gasto por agentes (ainda sem uso no código).
 alter table smartads_agent_log add column if not exists valor_diario_centavos integer;
 alter table smartads_agent_log add column if not exists ate timestamptz;
+
+-- Histórico diário de cada conta (só números, 1 linha por dia lido; ver src/lib/historicoDiario.ts).
+-- Guardado por 400 dias (src/lib/limpeza.ts). alcance null = conta de anúncio dividida entre unidades.
+create table if not exists smartads_metricas_diarias (
+  conta_id uuid not null references smartads_contas_meta(id) on delete cascade,
+  dia date not null,
+  gasto_centavos integer not null default 0,
+  alcance integer,
+  impressoes integer not null default 0,
+  cliques integer not null default 0,
+  engajamentos integer not null default 0,
+  conversas integer not null default 0,
+  primary key (conta_id, dia)
+);
+alter table smartads_metricas_diarias enable row level security;

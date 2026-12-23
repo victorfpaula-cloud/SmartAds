@@ -7,6 +7,9 @@ import { coletarFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { obterRelatorioPostagens } from "@/lib/relatorioPostagens";
 import { lerAnaliseTrafego } from "@/lib/analiseTrafego";
 import { PERIODOS_ANALISE } from "@/lib/analiseTrafego";
+import { lerHistoricoDiario } from "@/lib/historicoDiario";
+import { carregarHistoricoSeguidores } from "@/lib/seguidoresHistorico";
+import { ROTINAS } from "@/lib/cronRegistro";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,6 +27,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (recurso === "empresas") {
     const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome");
     return NextResponse.json({ empresas: data ?? [] });
+  }
+
+  // Última execução de cada rotina automática (atualização de campanhas, boost, relatórios...).
+  if (recurso === "rotinas") {
+    const { data, error } = await criarClienteAdmin()
+      .from("smartads_cron_execucoes")
+      .select("nome, iniciado_em, terminado_em, ok")
+      .gte("iniciado_em", new Date(Date.now() - 30 * 86_400_000).toISOString())
+      .order("iniciado_em", { ascending: false })
+      .limit(1000);
+    if (error) return NextResponse.json({ erro: "Não consegui ler as rotinas." }, { status: 500 });
+    const rotinas = Object.entries(ROTINAS).map(([nome, r]) => {
+      const u = (data ?? []).find((l) => l.nome === nome);
+      return { nome, rotulo: r.rotulo, ultimaExecucao: u?.iniciado_em ?? null, terminouEm: u?.terminado_em ?? null, deuCerto: u?.ok ?? null };
+    });
+    return NextResponse.json({ rotinas });
   }
 
   if (!UUID.test(empresaId)) return NextResponse.json({ erro: "Informe ?empresa=<id> (veja /api/agente/empresas)." }, { status: 400 });
@@ -94,6 +113,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const pedido = Number(request.nextUrl.searchParams.get("dias") ?? 30);
       const dias = (PERIODOS_ANALISE as readonly number[]).includes(pedido) ? pedido : 30;
       return NextResponse.json({ empresa, dias, analise: await lerAnaliseTrafego(empresaId, dias) });
+    }
+    if (recurso === "historico") {
+      const pedido = Number(request.nextUrl.searchParams.get("dias") ?? 30);
+      const dias = Number.isInteger(pedido) ? Math.min(Math.max(pedido, 1), 200) : 30;
+      const contaId = request.nextUrl.searchParams.get("conta") ?? undefined;
+      if (contaId && !UUID.test(contaId)) return NextResponse.json({ erro: "Conta inválida." }, { status: 400 });
+      const historico = await lerHistoricoDiario(empresaId, dias, contaId);
+      if (!historico) return NextResponse.json({ erro: "Conta não encontrada nesta empresa." }, { status: 404 });
+      return NextResponse.json({ empresa, dias, ...historico });
+    }
+    if (recurso === "seguidores") {
+      const h = await carregarHistoricoSeguidores(empresaId);
+      return NextResponse.json({ empresa, total: h.total, ganhos: h.ganhos, serie: h.serie, unidades: h.porUnidade.map((u) => ({ ...u, ganhos: Object.values(u.ganhos) })) });
     }
   } catch (e) {
     return NextResponse.json({ erro: e instanceof Error ? e.message : "Falha ao consultar." }, { status: 500 });

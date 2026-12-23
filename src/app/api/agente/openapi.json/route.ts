@@ -30,6 +30,12 @@ export function GET(request: NextRequest) {
       "/api/agente/financeiro": consulta("Saldo e gasto de cada conta"),
       "/api/agente/radar": consulta("Radar de posts das unidades"),
       "/api/agente/analise": consulta("Análise de tráfego guardada", [{ name: "dias", in: "query", schema: { type: "integer", enum: [7, 15, 30, 60, 90] } }]),
+      "/api/agente/historico": consulta("Histórico diário dos anúncios (total por unidade; dia a dia com ?conta=)", [
+        { name: "dias", in: "query", schema: { type: "integer", minimum: 1, maximum: 200 } },
+        { name: "conta", in: "query", schema: { type: "string", format: "uuid" } },
+      ]),
+      "/api/agente/seguidores": consulta("Seguidores do Instagram: total, ganhos e evolução"),
+      "/api/agente/rotinas": { get: { summary: "Última execução de cada rotina automática", security: [{ chave: [] }], responses: { "200": { description: "OK" } } } },
       "/api/mcp": {
         post: {
           summary: "Servidor MCP (JSON-RPC 2.0 sobre HTTP, sem estado)",
