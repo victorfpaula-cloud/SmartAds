@@ -10,7 +10,7 @@ function tabelaFalsa(tabela: string) {
   const reg = { tabela, op: "select", filtros: [] as unknown[][], linhas: undefined as unknown };
   const q: any = {
     select: () => q,
-    upsert: (l: unknown) => ((reg.op = "upsert"), (reg.linhas = l), ops.push(reg), q),
+    insert: (l: unknown) => ((reg.op = "insert"), (reg.linhas = l), ops.push(reg), q),
     upsert: (l: unknown) => ((reg.op = "upsert"), (reg.linhas = l), ops.push(reg), q),
     update: () => q,
     delete: () => ((reg.op = "delete"), ops.push(reg), q),
