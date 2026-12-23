@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { acessoDoUsuario } from "@/lib/acessoBase";
+import { acessoDoUsuario, apiComAmbienteLiberado } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { chaveDosCabecalhos, decidirAcesso, normalizar, formatoDeChaveValido, hashChave, type EscopoAgente } from "@/lib/agente/politica";
 import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
@@ -67,9 +67,8 @@ async function foraDoEscopo(ids: string[], empresas: string[]): Promise<boolean>
  * Exige login em todo o painel — SmartAds é uso interno de uma pessoa só (a agência), sem rota
  * pública nenhuma além do login em si.
  *
- * Falha "aberta" (deixa passar sem exigir login) só se faltar configurar
- * `NEXT_PUBLIC_SUPABASE_ANON_KEY` — evita que um esquecimento de configuração derrube o site
- * inteiro com tela em branco; ainda assim registra um erro no log pra não passar despercebido.
+ * Se faltar configurar `NEXT_PUBLIC_SUPABASE_ANON_KEY`, em produção o app fica fora do ar (503) em vez
+ * de abrir sem login; só no desenvolvimento local ele deixa passar.
  *
  * Usa `getSession()` (decodifica o token localmente, sem chamada de rede pro servidor de Auth) em
  * vez de `getUser()` (que valida contra o servidor a cada navegação) — mesmo padrão já usado no
@@ -132,8 +131,14 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   if (!url || !chaveAnonima) {
     console.error(
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY não configurada — login desativado temporariamente."
+      "NEXT_PUBLIC_SUPABASE_URL ou NEXT_PUBLIC_SUPABASE_ANON_KEY não configurada — sem elas não há login."
     );
+    if (process.env.NODE_ENV === "production") {
+      return new NextResponse("SmartAds fora do ar: falta configuração do servidor.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
     return NextResponse.next();
   }
 
@@ -272,7 +277,7 @@ async function aplicarRestricoes(
   // Falha ao conferir (banco fora do ar) = nega: melhor uma tela de "sem permissão" do que abrir demais.
   if (await foraDoEscopo(ids, acesso.empresas).catch(() => true)) return negar();
 
-  if (ehApi) return null;
+  if (ehApi) return apiComAmbienteLiberado(caminho, request.cookies.get(COOKIE_AMBIENTE)?.value, acesso.empresas) ? null : negar();
 
   // Com uma empresa só, não existe "Início": entra direto no ambiente dela.
   if (caminho === "/" && acesso.empresas.length === 1) {

@@ -24,6 +24,13 @@ interface LinhaCache {
   fim_em: string | null;
 }
 
+/** Por quanto tempo o snapshot de uma conta vale quando a Meta não responde (a rotina roda 2x/dia). */
+const HORAS_VALIDADE_SNAPSHOT = 48;
+
+export function limiteSnapshotAntigo(agoraIso: string): string {
+  return new Date(new Date(agoraIso).getTime() - HORAS_VALIDADE_SNAPSHOT * 3_600_000).toISOString();
+}
+
 /** Recalcula o snapshot de TODAS as campanhas ativas das unidades de franquia — só é chamado pelo
  * cron (ver /api/cron/campanhas-rede e vercel.json), 2x/dia, nunca por uma visita à tela. Antes
  * disso não existia panorama nenhum entre unidades: só dava pra ver campanha por campanha dentro de
@@ -100,6 +107,8 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
         stop_time?: string;
       }> = [];
       let after: string | undefined;
+      // Falha da Meta não é "conta sem campanha": nesse caso o snapshot anterior fica (ver a troca abaixo).
+      let leituraOk = true;
 
       // Pagina até 5 páginas (250 campanhas) por conta de anúncio como trava de segurança — mesmo
       // limite já usado em obterResumoCampanhasAtivas, raríssima conta de agência chega perto disso.
@@ -107,7 +116,10 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
         const { campanhas, proximoCursor } = await listarCampanhas(contasDoGrupo[0].meta_ad_account_id, {
           limit: 50,
           after,
-        }).catch(() => ({ campanhas: [], proximoCursor: null }));
+        }).catch(() => {
+          leituraOk = false;
+          return { campanhas: [], proximoCursor: null };
+        });
 
         for (const campanha of campanhas) {
           if (campanhaAtivaAgora(campanha)) campanhasAtivasMeta.push(campanha);
@@ -212,6 +224,16 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
       // pausada/encerrada, ou que mudou de sigla, some sozinha da lista dela nessa substituição.
       let totalGrupo = 0;
       for (const conta of contasDoGrupo) {
+        if (!leituraOk) {
+          // Mantém os últimos números bons; só descarta o que passou da validade, pra uma conta que a
+          // Meta nunca mais deixou ler não ficar mostrando campanha antiga pra sempre.
+          await supabase
+            .from("smartads_campanhas_rede_cache")
+            .delete()
+            .eq("conta_id", conta.id)
+            .lt("atualizado_em", limiteSnapshotAntigo(agora));
+          continue;
+        }
         const linhas = linhasPorConta.get(conta.id) ?? [];
         const { error: erroDelete } = await supabase
           .from("smartads_campanhas_rede_cache")
@@ -222,7 +244,8 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
         if (linhas.length > 0) {
           const { error: erroInsert } = await supabase
             .from("smartads_campanhas_rede_cache")
-            .insert(linhas.map((l) => ({ ...l, atualizado_em: agora })));
+            // upsert: duas atualizações ao mesmo tempo (rotina + "Atualizar agora") não se derrubam.
+            .upsert(linhas.map((l) => ({ ...l, atualizado_em: agora })), { onConflict: "conta_id,meta_campaign_id" });
           if (erroInsert) throw new Error(`Falha ao gravar cache da conta ${conta.id}: ${erroInsert.message}`);
         }
         totalGrupo += linhas.length;
