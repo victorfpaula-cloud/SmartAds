@@ -6,7 +6,9 @@ export function destinoSeguro(ir: string | null, padrao: string): string {
   try {
     const base = "https://app.invalid";
     const alvo = new URL(ir, base);
-    return alvo.origin === base ? alvo.pathname + alvo.search + alvo.hash : padrao;
+    const destino = alvo.pathname + alvo.search + alvo.hash;
+    // "/.//site.com" vira "//site.com" depois de normalizado: também levaria pra fora.
+    return alvo.origin === base && !destino.startsWith("//") ? destino : padrao;
   } catch {
     return padrao;
   }

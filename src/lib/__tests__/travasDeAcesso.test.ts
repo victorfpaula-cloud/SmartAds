@@ -9,8 +9,18 @@ describe("destino do redirecionamento", () => {
     expect(destinoSeguro("/", "/x")).toBe("/");
   });
   it("recusa qualquer jeito de sair do app", () => {
-    for (const ir of ["//site.com", "/\\site.com", "/\t/site.com", "/\n/site.com", "\\\\site.com", "https://site.com", "javascript:alert(1)", "", null]) {
+    for (const ir of ["//site.com", "/.//site.com", "/x/..//site.com", "/%2e//site.com", "/./\\site.com", "/\\site.com", "/\t/site.com", "/\n/site.com", "\\\\site.com", "https://site.com", "javascript:alert(1)", "", null]) {
       expect(destinoSeguro(ir, "/padrao")).toBe("/padrao");
+    }
+  });
+});
+
+describe("destino aceito nunca sai do app quando resolvido de novo", () => {
+  it("em várias combinações de barras e pontos", () => {
+    const pedacos = ["/", "\\", ".", "..", "%2e", "\t", "site.com", "@", "?", "#"];
+    for (const a of pedacos) for (const b of pedacos) for (const c of pedacos) for (const d of pedacos) {
+      const r = destinoSeguro("/" + a + b + c + d, "/padrao");
+      expect(new URL(r, "https://app.exemplo").origin, JSON.stringify(a + b + c + d)).toBe("https://app.exemplo");
     }
   });
 });
