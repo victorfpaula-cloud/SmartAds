@@ -1,12 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_AMBIENTE } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { destinoSeguro } from "@/lib/destinoSeguro";
 
 export const dynamic = "force-dynamic";
-
-function destinoSeguro(ir: string | null, padrao: string): string {
-  return ir && ir.startsWith("/") && !ir.startsWith("//") ? ir : padrao;
-}
 
 /** Entra num ambiente (?empresa=ID) ou volta à visão geral (?limpar=1) e segue pra `ir`. */
 export async function GET(request: NextRequest) {
