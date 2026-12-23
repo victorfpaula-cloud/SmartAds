@@ -10,7 +10,7 @@ function tabelaFalsa(tabela: string) {
   const reg = { tabela, op: "select", filtros: [] as unknown[][], linhas: undefined as unknown };
   const q: any = {
     select: () => q,
-    insert: (l: unknown) => ((reg.op = "insert"), (reg.linhas = l), ops.push(reg), q),
+    upsert: (l: unknown) => ((reg.op = "upsert"), (reg.linhas = l), ops.push(reg), q),
     upsert: (l: unknown) => ((reg.op = "upsert"), (reg.linhas = l), ops.push(reg), q),
     update: () => q,
     delete: () => ((reg.op = "delete"), ops.push(reg), q),
@@ -52,9 +52,9 @@ describe("snapshot das campanhas da rede", () => {
     const apagouA = noSnapshot("conta-a", "delete");
     expect(apagouA).toHaveLength(1);
     expect(apagouA[0].filtros.some((f) => f[0] === "lt" && f[1] === "atualizado_em")).toBe(true); // só o vencido
-    expect(noSnapshot("conta-a", "insert")).toHaveLength(0);
+    expect(noSnapshot("conta-a", "upsert")).toHaveLength(0);
     expect(noSnapshot("conta-b", "delete")[0].filtros.some((f) => f[0] === "lt")).toBe(false);
-    expect(noSnapshot("conta-b", "insert")).toHaveLength(1);
+    expect(noSnapshot("conta-b", "upsert")).toHaveLength(1);
   });
 
   it("falha na segunda página também não troca o snapshot por uma lista pela metade", async () => {
@@ -63,14 +63,14 @@ describe("snapshot das campanhas da rede", () => {
       return { campanhas: [{ id: "1", name: "Boost" }], proximoCursor: "p2" };
     });
     await recalcularCampanhasRede();
-    expect(noSnapshot("conta-a", "insert")).toHaveLength(0);
+    expect(noSnapshot("conta-a", "upsert")).toHaveLength(0);
   });
 
   it("conta realmente sem campanha continua zerando", async () => {
     listarCampanhas.mockResolvedValue({ campanhas: [], proximoCursor: null });
     await recalcularCampanhasRede();
     expect(noSnapshot("conta-a", "delete")[0].filtros.some((f) => f[0] === "lt")).toBe(false);
-    expect(noSnapshot("conta-a", "insert")).toHaveLength(0);
+    expect(noSnapshot("conta-a", "upsert")).toHaveLength(0);
   });
 
   it("a validade do snapshot é de 48 horas", () => {

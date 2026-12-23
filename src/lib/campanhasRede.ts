@@ -244,7 +244,8 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
         if (linhas.length > 0) {
           const { error: erroInsert } = await supabase
             .from("smartads_campanhas_rede_cache")
-            .insert(linhas.map((l) => ({ ...l, atualizado_em: agora })));
+            // upsert: duas atualizações ao mesmo tempo (rotina + "Atualizar agora") não se derrubam.
+            .upsert(linhas.map((l) => ({ ...l, atualizado_em: agora })), { onConflict: "conta_id,meta_campaign_id" });
           if (erroInsert) throw new Error(`Falha ao gravar cache da conta ${conta.id}: ${erroInsert.message}`);
         }
         totalGrupo += linhas.length;
