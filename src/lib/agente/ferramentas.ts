@@ -141,6 +141,42 @@ export const FERRAMENTAS: Ferramenta[] = [
     entrada: obj({ ...EMPRESA, instagram_business_id: { type: "string" } }, ["empresa_id", "instagram_business_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/meta/posts-instagram${qs({ instagramBusinessId: idMeta(a, "instagram_business_id") })}`, empresaId: uuid(a, "empresa_id") }),
   },
+  {
+    nome: "ver_historico",
+    descricao:
+      "Histórico dos anúncios guardado dia a dia (gasto, impressões, cliques, engajamentos, conversas iniciadas), até ontem. Por unidade: total do período e do período anterior de mesmo tamanho (confira primeiroDia: se o histórico começa depois, a comparação é parcial). Com conta_id vem também o dia a dia dessa unidade. Dia ausente = sem anúncio rodando.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA, dias: { type: "integer", minimum: 1, maximum: 200, description: "Período em dias (padrão 30)." } }, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/historico${qs({ empresa: uuid(a, "empresa_id"), conta: uuid(a, "conta_id", false), dias: inteiro(a, "dias", false)?.toString() })}` }),
+  },
+  {
+    nome: "ver_seguidores",
+    descricao: "Seguidores do Instagram: total, ganho em 7/15/30/60/90 dias (da empresa e de cada unidade) e a evolução diária do total.",
+    somenteLeitura: true,
+    entrada: obj(EMPRESA, ["empresa_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/agente/seguidores${qs({ empresa: uuid(a, "empresa_id") })}` }),
+  },
+  {
+    nome: "ver_rotinas",
+    descricao: "Última execução de cada rotina automática do app (atualização de campanhas, boost, financeiro, relatórios) e se deu certo.",
+    somenteLeitura: true,
+    entrada: obj({}),
+    montar: () => ({ metodo: "GET", caminho: "/api/agente/rotinas" }),
+  },
+  {
+    nome: "listar_notas_campanha",
+    descricao: "Notas anotadas numa campanha (histórico de decisões).",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, campaign_id: { type: "string" } }, ["empresa_id", "campaign_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/anotacoes${qs({ campaignId: idMeta(a, "campaign_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "listar_eventos_unidade",
+    descricao: "Eventos e datas especiais registrados numa unidade.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/unidade-eventos${qs({ contaId: uuid(a, "conta_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
   // ------------------------------------------------------------------ escrita
   {
     nome: "configurar_boost",

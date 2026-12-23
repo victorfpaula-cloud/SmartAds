@@ -150,6 +150,10 @@
       "schedule": "7 7 * * *"
     },
     {
+      "path": "/api/cron/historico-diario",
+      "schedule": "37 7 * * *"
+    },
+    {
       "path": "/api/cron/relatorio-rede",
       "schedule": "30 12 1 * *"
     },

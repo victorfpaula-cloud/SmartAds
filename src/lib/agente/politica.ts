@@ -71,6 +71,8 @@ const LEITURA_PERMITIDA = [
   /^\/api\/publicos$/,
   /^\/api\/meta\/posts-instagram$/,
   /^\/api\/contas-meta\/[0-9a-f-]{36}\/boost-automatico$/i,
+  /^\/api\/anotacoes$/,
+  /^\/api\/unidade-eventos$/,
 ];
 
 export type Decisao = { ok: true } | { ok: false; status: 403; erro: string };
