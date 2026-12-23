@@ -61,25 +61,34 @@ export default function LoginPage() {
 
           <form onSubmit={entrar} className="mt-7 flex flex-col gap-4">
             <div>
-              <label className="text-xs font-semibold text-neutral-400">E-mail</label>
+              <label htmlFor="email" className="text-xs font-semibold text-neutral-400">E-mail</label>
               <input
+                id="email"
+                name="email"
                 type="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 autoFocus
                 value={email}
                 onChange={(evento) => setEmail(evento.target.value)}
-                className="mt-1.5 h-[42px] w-full rounded-[11px] border border-white/14 bg-ink-850 px-3.5 text-[13.5px] font-medium text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20"
+                className="mt-1.5 h-[42px] w-full rounded-[11px] border border-white/14 bg-ink-850 px-3.5 text-base sm:text-[13.5px] font-medium text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-neutral-400">Senha</label>
+              <label htmlFor="senha" className="text-xs font-semibold text-neutral-400">Senha</label>
               <input
+                id="senha"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={senha}
                 onChange={(evento) => setSenha(evento.target.value)}
-                className="mt-1.5 h-[42px] w-full rounded-[11px] border border-white/14 bg-ink-850 px-3.5 text-[13.5px] font-medium text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20"
+                className="mt-1.5 h-[42px] w-full rounded-[11px] border border-white/14 bg-ink-850 px-3.5 text-base sm:text-[13.5px] font-medium text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20"
               />
             </div>
 
