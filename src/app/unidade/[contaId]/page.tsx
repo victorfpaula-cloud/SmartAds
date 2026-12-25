@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Cabecalho from "@/components/Cabecalho";
+import Esqueleto from "@/components/Esqueleto";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { lerAcesso } from "@/lib/acesso";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -51,24 +53,18 @@ export default async function UnidadePage({
   const aba: Aba = ABAS.some((a) => a.id === searchParams.aba) ? (searchParams.aba as Aba) : "resumo";
   const dias = (PERIODOS as readonly number[]).includes(Number(searchParams.dias)) ? Number(searchParams.dias) : 30;
   const comparar = searchParams.cmp !== "0";
-  const ambiente = await exigirAmbiente();
-  const acesso = await lerAcesso();
   const db = criarClienteAdmin();
-  const { data: conta } = await db
-    .from("smartads_contas_meta")
-    .select(
-      "id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
-    )
-    .eq("id", contaId)
-    .maybeSingle();
-  const cliente = (Array.isArray(conta?.smartads_clientes) ? conta?.smartads_clientes[0] : conta?.smartads_clientes) as
-    | { id: string; nome: string; empresa_id: string | null; email_relatorio: string | null }
-    | undefined;
-  // Unidade de outra empresa nunca abre dentro deste ambiente.
-  if (!conta || !cliente || cliente.empresa_id !== ambiente.id) notFound();
-
-  const mesAtual = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
-  const [{ data: fin }, { data: boosts }] = await Promise.all([
+  // Tudo de uma vez: antes cada leitura esperava a anterior.
+  const [ambiente, acesso, { data: conta }, { data: fin }, { data: boosts }] = await Promise.all([
+    exigirAmbiente(),
+    lerAcesso(),
+    db
+      .from("smartads_contas_meta")
+      .select(
+        "id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
+      )
+      .eq("id", contaId)
+      .maybeSingle(),
     db
       .from("smartads_financeiro_cache")
       .select("saldo_disponivel_centavos, media_diaria_centavos, gasto_mes_centavos, gasto_mes_ref, conta_pre_paga, calculado_em, erro")
@@ -81,6 +77,13 @@ export default async function UnidadePage({
       .order("created_at", { ascending: false })
       .limit(1),
   ]);
+  const cliente = (Array.isArray(conta?.smartads_clientes) ? conta?.smartads_clientes[0] : conta?.smartads_clientes) as
+    | { id: string; nome: string; empresa_id: string | null; email_relatorio: string | null }
+    | undefined;
+  // Unidade de outra empresa nunca abre dentro deste ambiente.
+  if (!conta || !cliente || cliente.empresa_id !== ambiente.id) notFound();
+
+  const mesAtual = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
   const saldo = (fin?.saldo_disponivel_centavos as number | null) ?? null;
   const media = (fin?.media_diaria_centavos as number | null) ?? 0;
   const prev = calcularPrevisaoSaldo(saldo, media, new Date(), (fin?.conta_pre_paga as boolean | null) ?? null);
@@ -117,20 +120,22 @@ export default async function UnidadePage({
         </div>
 
         {aba === "resumo" && (
-          <Resumo
-            empresaId={ambiente.id}
-            contaId={contaId}
-            unidade={cliente.nome}
-            dias={dias}
-            comparar={comparar}
-            base={base}
-            boostLigado={boostLigado}
-            falhou={falhou}
-            erroBoost={falhou ? String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200) : null}
-            saldoCentavos={saldo}
-            semSaldo={prev.dias !== null && prev.dias <= 0}
-            linkSaldo={linkSaldo}
-          />
+          <Suspense fallback={<Esqueleto alturas={[44, 200, 160, 96]} telaCheia />}>
+            <Resumo
+              empresaId={ambiente.id}
+              contaId={contaId}
+              unidade={cliente.nome}
+              dias={dias}
+              comparar={comparar}
+              base={base}
+              boostLigado={boostLigado}
+              falhou={falhou}
+              erroBoost={falhou ? String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200) : null}
+              saldoCentavos={saldo}
+              semSaldo={prev.dias !== null && prev.dias <= 0}
+              linkSaldo={linkSaldo}
+            />
+          </Suspense>
         )}
 
         {aba === "boost" && (
@@ -182,18 +187,20 @@ export default async function UnidadePage({
         )}
 
         {aba === "financeiro" && (
-          <Financeiro
-            contaId={contaId}
-            saldo={saldo}
-            media={media}
-            gastoMes={gastoMes}
-            diasRestantes={prev.dias}
-            detalhePrevisao={prev.dias === null ? (prev.detalhe ?? "") : prev.dias <= 0 ? "sem saldo: adicione crédito" : prev.dias < 1 ? "acaba hoje" : `dura ~${prev.texto}`}
-            erro={fin?.erro ? String(fin.erro).slice(0, 160) : null}
-            linkSaldo={linkSaldo}
-            tetoInicial={(conta.teto_mensal_centavos as number | null) ?? null}
-            cartaoPrePago={fin?.conta_pre_paga === false}
-          />
+          <Suspense fallback={<Esqueleto alturas={[52, 96, 96, 160]} telaCheia />}>
+            <Financeiro
+              contaId={contaId}
+              saldo={saldo}
+              media={media}
+              gastoMes={gastoMes}
+              diasRestantes={prev.dias}
+              detalhePrevisao={prev.dias === null ? (prev.detalhe ?? "") : prev.dias <= 0 ? "sem saldo: adicione crédito" : prev.dias < 1 ? "acaba hoje" : `dura ~${prev.texto}`}
+              erro={fin?.erro ? String(fin.erro).slice(0, 160) : null}
+              linkSaldo={linkSaldo}
+              tetoInicial={(conta.teto_mensal_centavos as number | null) ?? null}
+              cartaoPrePago={fin?.conta_pre_paga === false}
+            />
+          </Suspense>
         )}
 
         {aba === "ajustes" && (

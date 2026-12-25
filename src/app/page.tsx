@@ -1,7 +1,9 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import { ArrowRight, Buildings, Storefront, WarningCircle, Lightning } from "@phosphor-icons/react/dist/ssr";
+import LembrarContas from "@/components/LembrarContas";
 import { lerAcesso } from "@/lib/acesso";
+import { permissoesDasBarras } from "@/lib/barras";
 import { obterEmpresasParaInicio, type EmpresaInicio } from "@/lib/inicio";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +15,7 @@ const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency
  * números vêm prontos do banco (ver obterEmpresasParaInicio). O trabalho de verdade — campanhas,
  * boost, financeiro — fica dentro da central de cada empresa. */
 export default async function Home() {
-  const acesso = await lerAcesso();
-  const todas = await obterEmpresasParaInicio();
+  const [acesso, todas] = await Promise.all([lerAcesso(), obterEmpresasParaInicio()]);
   const empresas = acesso.restrito ? todas.filter((e) => acesso.empresas.includes(e.id)) : todas;
   const hoje = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -22,6 +23,7 @@ export default async function Home() {
   return (
     <>
       <Cabecalho ativo="/" />
+      <LembrarContas contas={empresas.map(({ id, nome, tipo }) => ({ id, nome, tipo }))} permissoes={permissoesDasBarras(acesso)} />
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
