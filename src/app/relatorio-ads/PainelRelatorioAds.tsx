@@ -45,7 +45,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
     setErro(null);
     fetch(`/api/relatorio-ads/geral?dias=${dias}`)
       .then(async (r) => {
-        const corpo = await r.json();
+        const corpo = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(corpo.erro || "Falha ao calcular os dados gerais.");
         if (!cancelado) setDadosGerais(corpo.dados);
       })
@@ -70,7 +70,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
     setErro(null);
     fetch(`/api/relatorio-ads?contaId=${encodeURIComponent(contaId)}&dias=${dias}${organico ? "&organico=1" : ""}`)
       .then(async (r) => {
-        const corpo = await r.json();
+        const corpo = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(corpo.erro || "Falha ao gerar o relatório.");
         if (!cancelado) setDados(corpo.relatorio);
       })

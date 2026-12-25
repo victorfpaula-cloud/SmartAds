@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { lerAcesso } from "@/lib/acesso";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { gerarRelatorioAds } from "@/lib/relatorioAds";
@@ -23,8 +24,7 @@ export async function POST(request: NextRequest) {
   }
 
   // A franquia vem da própria conta, não da que está aberta: a tela chama uma conta por vez durante um ou
-  // dois minutos, e olhar outra conta em outra janela não pode derrubar as que faltam. (Quem só vê algumas
-  // empresas já foi barrado no middleware, que confere todo id do corpo.)
+  // dois minutos, e olhar outra conta em outra janela não pode derrubar as que faltam.
   const supabase = criarClienteAdmin();
   const { data: dona } = await supabase
     .from("smartads_contas_meta")
@@ -33,7 +33,9 @@ export async function POST(request: NextRequest) {
     .eq("smartads_clientes.smartads_empresas.tipo", "franquia")
     .maybeSingle();
   const empresaId = (dona?.smartads_clientes as unknown as { empresa_id: string } | undefined)?.empresa_id;
-  const contas = empresaId ? await listarContasDaRede(empresaId) : [];
+  const acesso = await lerAcesso();
+  const liberada = empresaId && (!acesso.restrito || acesso.empresas.includes(empresaId));
+  const contas = liberada ? await listarContasDaRede(empresaId) : [];
   if (!contas.some((c) => c.contaId === contaId)) return NextResponse.json({ erro: "Conta fora de uma franquia." }, { status: 404 });
 
   try {

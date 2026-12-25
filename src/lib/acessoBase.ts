@@ -20,6 +20,22 @@ export function apiComAmbienteLiberado(caminho: string, ambiente: string | undef
   return !!ambiente && empresas.includes(ambiente.toLowerCase());
 }
 
+/** Todo id (de empresa, conta, cliente...) dentro de um texto, em qualquer forma que o banco aceita: com
+ * ou sem hífens, e com letras escritas como \u0061, que o JSON desfaz antes de a rota ler. */
+const ID = /(?:[0-9a-f]{4}-?){7}[0-9a-f]{4}/gi;
+export function idsNoTexto(texto: string): string[] {
+  return texto.replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).match(ID) ?? [];
+}
+
+/** O endereço como o app entende ("contas%2Dmeta" é "contas-meta"); null quando não dá para ler. */
+export function caminhoReal(caminho: string): string | null {
+  try {
+    return decodeURIComponent(caminho).replace(/\/{2,}/g, "/");
+  } catch {
+    return null;
+  }
+}
+
 export function acessoDoUsuario(user: { email?: string | null; app_metadata?: Record<string, unknown> } | null): Acesso {
   const meta = user?.app_metadata ?? {};
   const restrito = meta.papel === "restrito";

@@ -17,7 +17,7 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
 
   async function carregar() {
     const r = await fetch(`/api/unidade-eventos?contaId=${encodeURIComponent(contaId)}`);
-    const corpo = await r.json();
+    const corpo = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(corpo.erro || "Falha ao carregar os eventos.");
     setEventos(corpo.eventos);
   }
@@ -35,7 +35,7 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ contaId, data, texto }),
     });
-    const corpo = await r.json();
+    const corpo = await r.json().catch(() => ({}));
     setSalvando(false);
     if (!r.ok) return setErro(corpo.erro || "Não consegui salvar.");
     setTexto("");
@@ -45,7 +45,7 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
   async function apagar(id: string) {
     if (!window.confirm("Apagar este evento? Ele deixa de aparecer nos relatórios.")) return;
     const r = await fetch(`/api/unidade-eventos?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    const corpo = await r.json();
+    const corpo = await r.json().catch(() => ({}));
     if (!r.ok) return setErro(corpo.erro || "Não consegui apagar.");
     await carregar();
   }
