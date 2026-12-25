@@ -124,6 +124,19 @@ async function tratarAgente(request: NextRequest, event: NextFetchEvent, chave: 
   return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
+/** Sem sessão: quem abre uma página vai para o login. A chamada feita por uma tela já aberta recebe o
+ * motivo: com o redirecionamento ela lia a página de login como resposta certa, e a tela quebrava ou
+ * dizia que salvou. */
+function pedirLogin(request: NextRequest): NextResponse {
+  const abrindo = (request.headers.get("accept") ?? "").includes("text/html"); // link, formulário, arquivo para baixar
+  if (request.nextUrl.pathname.startsWith("/api/") && !abrindo) {
+    return NextResponse.json({ erro: "Seu login expirou. Atualize a página para entrar de novo." }, { status: 401 });
+  }
+  const destino = request.nextUrl.clone();
+  destino.pathname = "/login";
+  return NextResponse.redirect(destino);
+}
+
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chaveAnonima = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -172,11 +185,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     data: { session },
   } = await supabase.auth.getSession();
 
-  if (!session && request.nextUrl.pathname !== "/login") {
-    const destino = request.nextUrl.clone();
-    destino.pathname = "/login";
-    return NextResponse.redirect(destino);
-  }
+  if (!session && request.nextUrl.pathname !== "/login") return pedirLogin(request);
 
   if (session) {
     // Valida a sessão no servidor de Auth (não só decodifica o cookie): o papel de acesso não pode
@@ -204,10 +213,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     }
     if (!user) {
       // Já na tela de login (sessão apagada/revogada): deixa abrir, senão vira redirecionamento infinito.
-      if (request.nextUrl.pathname === "/login") return response;
-      const destino = request.nextUrl.clone();
-      destino.pathname = "/login";
-      return NextResponse.redirect(destino);
+      return request.nextUrl.pathname === "/login" ? response : pedirLogin(request);
     }
     const acesso = acessoDoUsuario(user);
     if (acesso.restrito) {

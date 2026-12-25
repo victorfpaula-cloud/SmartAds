@@ -12,7 +12,8 @@ export const maxDuration = 60;
 async function franquiaPedida(id: unknown): Promise<{ id: string; nome: string } | null> {
   const acesso = await lerAcesso();
   if (typeof id !== "string" || (acesso.restrito && !acesso.empresas.includes(id))) return null;
-  const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome").eq("id", id).eq("tipo", "franquia").maybeSingle();
+  const { data, error } = await criarClienteAdmin().from("smartads_empresas").select("id, nome").eq("id", id).eq("tipo", "franquia").maybeSingle();
+  if (error) throw new Error(error.message); // banco fora do ar não é "abra uma franquia"
   return data;
 }
 
