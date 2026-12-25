@@ -67,13 +67,10 @@ export function custoPorBoostCentavos(orcamentoDiarioCentavos: number, duracaoDi
   return orcamentoDiarioCentavos * duracaoDias * modelosDaEntrega(tipo).length;
 }
 
-/** Estimativa do mês postando todo dia: um boost novo por dia (× boosts por dia, se vários). */
-export function custoMensalEstimadoCentavos(
-  orcamentoDiarioCentavos: number,
-  duracaoDias: number,
-  tipo: TipoEntregaBoost,
-  boostsPorDia: number,
-  diasNoMes = 30
-): number {
-  return custoPorBoostCentavos(orcamentoDiarioCentavos, duracaoDias, tipo) * boostsPorDia * diasNoMes;
+/** O que a conta gasta postando todo dia. Os boosts se somam: com 7 dias cada, 7 posts rodam juntos. Quem
+ * turbina "todos do dia" não tem número certo: a conta é feita com um post por dia. */
+export function gastoPostandoTodoDia(orcamentoDiarioCentavos: number, duracaoDias: number, tipo: TipoEntregaBoost, postsPorDia: number) {
+  const porDia = postsPorDia >= 10 ? 1 : Math.max(1, postsPorDia);
+  const porDiaCentavos = custoPorBoostCentavos(orcamentoDiarioCentavos, duracaoDias, tipo) * porDia;
+  return { postsPorDia: porDia, juntos: duracaoDias * porDia, porDiaCentavos, porMesCentavos: porDiaCentavos * 30 };
 }

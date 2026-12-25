@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PlanoTeto as Plano } from "@/lib/tetoMensal";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 
 const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -18,6 +20,7 @@ export default function PlanoTeto({ contaId, tetoInicial }: { contaId: string; t
   const [teto, setTeto] = useState(tetoInicial !== null ? (tetoInicial / 100).toFixed(2).replace(".", ",") : "");
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -42,23 +45,22 @@ export default function PlanoTeto({ contaId, tetoInicial }: { contaId: string; t
     if (teto.trim() && (!c || c <= 0)) return setMsg("Valor inválido.");
     setOcupado("teto");
     setMsg(null);
-    const r = await fetch("/api/teto-mensal", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaId, tetoCentavos: c }) });
-    const corpo = await r.json().catch(() => ({}));
+    const { erro } = await pedir("/api/teto-mensal", "PATCH", { contaId, tetoCentavos: c });
     setOcupado(null);
-    if (!r.ok) return setMsg(corpo.erro || "Falha ao salvar.");
+    if (erro) return setMsg(erro);
     setMsg(c ? "Teto salvo." : "Teto removido.");
     router.refresh();
     carregar();
   }
 
   async function pausar(campaignId: string, nome: string) {
-    if (!window.confirm(`Pausar a campanha "${nome}" agora?`)) return;
+    const texto = `${nome}. Ela para de rodar agora, também no Gerenciador de Anúncios. Dá para ativar de novo quando quiser.`;
+    if (!(await confirmar({ titulo: "Pausar esta campanha?", texto, botao: "Pausar" }))) return;
     setOcupado(campaignId);
     setMsg(null);
-    const r = await fetch("/api/campanhas/acao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "pausar", campaignId, contaId }) });
-    const corpo = await r.json().catch(() => ({}));
+    const { erro } = await pedir("/api/campanhas/acao", "POST", { acao: "pausar", campaignId, contaId });
     setOcupado(null);
-    if (!r.ok) return setMsg(corpo.erro || "Não consegui pausar.");
+    if (erro) return setMsg(erro);
     setMsg(`"${nome}" pausada.`);
     carregar();
   }
@@ -153,6 +155,7 @@ export default function PlanoTeto({ contaId, tetoInicial }: { contaId: string; t
           </ul>
         </div>
       )}
+      {janelaDeConfirmar}
     </section>
   );
 }

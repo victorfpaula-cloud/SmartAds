@@ -26,7 +26,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
       Number(Boolean(b.conta.boost_automatico_ativo)) - Number(Boolean(a.conta.boost_automatico_ativo)) ||
       a.clienteNome.localeCompare(b.clienteNome, "pt-BR")
   );
-  const [editando, setEditando] = useState<UnidadeBoost | null>(null);
+  const [editando, setEditando] = useState<(UnidadeBoost & { ligar?: boolean }) | null>(null);
   const [trocando, setTrocando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -36,7 +36,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
     const c = u.conta;
     const ligar = !c.boost_automatico_ativo;
     if (ligar && (!c.boost_automatico_publico_id || !c.boost_automatico_orcamento_centavos)) {
-      setEditando(u);
+      setEditando({ ...u, ligar: true });
       return;
     }
     setTrocando(c.id);
@@ -172,6 +172,7 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
         <ModalBoostAutomatico
           clienteId={editando.clienteId}
           conta={editando.conta}
+          ligar={editando.ligar}
           onFechar={() => setEditando(null)}
           onSalvo={(alt: AlteracoesBoost) => {
             setUnidades((atual) => atual.map((u) => (u.conta.id === editando.conta.id ? { ...u, conta: { ...u.conta, ...alt } } : u)));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Minus, Plus } from "@phosphor-icons/react";
+import CampoDeValor, { paraCampo } from "@/components/CampoDeValor";
 import Janela from "@/components/Janela";
 import { reais } from "@/lib/campanhasExibicao";
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
@@ -15,8 +15,6 @@ const RAPIDOS = {
 const PEDE_CONFIRMACAO = { diario: 10000, vitalicio: 200000 };
 /** Dois toques seguidos no mesmo lugar são um só: não valem como quem parou para conferir. */
 const TOQUE_DUPLO_MS = 600;
-
-const paraCampo = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",").replace(/,00$/, "");
 
 type Salvar = (conjuntoId: string, tipo: "diario" | "vitalicio", valorCentavos: number) => Promise<string | null>;
 
@@ -94,11 +92,6 @@ function Formulario({
   const mudou = valido && novo !== atual;
   const alto = valido && novo > PEDE_CONFIRMACAO[tipo] && novo > (atual ?? 0);
 
-  function trocar(centavos: number) {
-    setErro(null);
-    setTexto(paraCampo(centavos));
-  }
-
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     if (salvando || !valido || !mudou) return;
@@ -118,66 +111,20 @@ function Formulario({
 
   return (
     <form onSubmit={salvar} className="mt-4 flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => trocar(Math.max(passo, (novo ?? atual ?? 0) - passo))}
-          disabled={salvando || (novo ?? 0) <= passo}
-          aria-label={`Tirar ${reais(passo)}`}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-white/[0.06] text-neutral-100 disabled:opacity-40"
-        >
-          <Minus size={18} weight="bold" />
-        </button>
-        <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/14 bg-ink-850 px-4 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/20">
-          <span className="text-base text-neutral-400">R$</span>
-          <input
-            value={texto}
-            onChange={(e) => {
-              setErro(null);
-              setTexto(e.target.value);
-            }}
-            inputMode="decimal"
-            enterKeyHint="done"
-            autoComplete="off"
-            disabled={salvando}
-            aria-label={`Novo valor ${porQuanto}, em reais`}
-            className="w-full min-w-0 bg-transparent text-center text-xl font-bold text-neutral-100 outline-none"
-          />
-          <span className="shrink-0 text-sm text-neutral-400">{porQuanto}</span>
-        </label>
-        <button
-          type="button"
-          onClick={() => trocar((novo ?? atual ?? 0) + passo)}
-          disabled={salvando}
-          aria-label={`Somar ${reais(passo)}`}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/14 bg-white/[0.06] text-neutral-100 disabled:opacity-40"
-        >
-          <Plus size={18} weight="bold" />
-        </button>
-      </div>
+      <CampoDeValor
+        texto={texto}
+        onMudar={(novoTexto) => {
+          setErro(null);
+          setTexto(novoTexto);
+        }}
+        atual={atual}
+        passo={passo}
+        valores={valores}
+        porQuanto={porQuanto}
+        rotulo={`Novo valor ${porQuanto}, em reais`}
+        desligado={salvando}
+      />
 
-      <div className="grid grid-cols-5 gap-2" role="group" aria-label="Valores prontos">
-        {valores.map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => trocar(v)}
-            disabled={salvando}
-            aria-pressed={novo === v}
-            className={`h-11 rounded-xl border text-sm font-semibold disabled:opacity-40 ${
-              novo === v ? "border-accent bg-accent/15 text-accent-strong" : "border-white/14 bg-white/[0.04] text-neutral-200"
-            }`}
-          >
-            {paraCampo(v)}
-          </button>
-        ))}
-      </div>
-
-      {texto.trim() !== "" && !valido && (
-        <p role="alert" className="text-sm text-danger">
-          Digite só o número, por exemplo 25 ou 25,50.
-        </p>
-      )}
       {erro && (
         <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
           {erro}

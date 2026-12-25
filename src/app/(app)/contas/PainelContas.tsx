@@ -4,6 +4,8 @@ import EmailRelatorioMensal from "./EmailRelatorioMensal";
 import { useEffect, useMemo, useState } from "react";
 import { Sparkle, Buildings, Storefront, Lightning } from "@phosphor-icons/react";
 import ModalBoostAutomatico from "@/components/ModalBoostAutomatico";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 
 interface ContaMeta {
   id: string;
@@ -86,6 +88,8 @@ export default function PainelContas({
   const [nomeNovaEmpresa, setNomeNovaEmpresa] = useState("");
   const [tipoNovaEmpresa, setTipoNovaEmpresa] = useState<"individual" | "franquia">("individual");
   const [criandoCliente, setCriandoCliente] = useState(false);
+  const [erroCliente, setErroCliente] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
   const [clienteExpandidoId, setClienteExpandidoId] = useState<string | null>(novaConexao?.clienteId ?? null);
   const [boostContaSelecionada, setBoostContaSelecionada] = useState<{ clienteId: string; conta: ContaMeta } | null>(
     null
@@ -110,57 +114,46 @@ export default function PainelContas({
     evento.preventDefault();
     if (!nomeNovoCliente.trim()) return;
     const criandoEmpresaNova = empresaSelecionada === NOVA_EMPRESA;
-    if (criandoEmpresaNova && !nomeNovaEmpresa.trim()) {
-      alert("Informe o nome da empresa.");
-      return;
-    }
+    setErroCliente(null);
+    if (criandoEmpresaNova && !nomeNovaEmpresa.trim()) return setErroCliente("Informe o nome da empresa.");
     setCriandoCliente(true);
 
     let empresa: Empresa | null = null;
     if (criandoEmpresaNova) {
-      const respostaEmpresa = await fetch("/api/empresas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nomeNovaEmpresa.trim(), tipo: tipoNovaEmpresa }),
-      });
-      const corpoEmpresa = await respostaEmpresa.json();
-      if (!respostaEmpresa.ok) {
+      const criada = await pedir<{ empresa: Empresa }>("/api/empresas", "POST", { nome: nomeNovaEmpresa.trim(), tipo: tipoNovaEmpresa });
+      if (criada.erro !== null) {
         setCriandoCliente(false);
-        alert(corpoEmpresa.erro || "Falha ao criar a empresa.");
-        return;
+        return setErroCliente(criada.erro);
       }
-      empresa = corpoEmpresa.empresa;
+      empresa = criada.dados.empresa;
     } else {
       empresa = empresas.find((e) => e.id === empresaSelecionada) ?? null;
     }
     if (!empresa) {
       setCriandoCliente(false);
-      alert("Selecione ou cadastre uma empresa.");
-      return;
+      return setErroCliente("Selecione ou cadastre uma empresa.");
+    }
+    // A empresa nova já existe daqui em diante: se o cliente falhar, tentar de novo não cria outra igual.
+    if (criandoEmpresaNova) {
+      setEmpresas((atual) => [...atual, empresa!]);
+      setEmpresaSelecionada(empresa.id);
+      setNomeNovaEmpresa("");
     }
 
-    const resposta = await fetch("/api/clientes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nome: nomeNovoCliente.trim(), empresaId: empresa.id }),
-    });
-    const corpo = await resposta.json();
+    const { dados, erro } = await pedir<{ cliente: Cliente }>("/api/clientes", "POST", { nome: nomeNovoCliente.trim(), empresaId: empresa.id });
     setCriandoCliente(false);
+    if (erro !== null) return setErroCliente(erro);
+    setClientes((atual) => [...atual, { ...dados.cliente, smartads_empresas: empresa, smartads_contas_meta: [] }]);
+    setNomeNovoCliente("");
+  }
 
-    if (resposta.ok) {
-      if (criandoEmpresaNova) {
-        setEmpresas((atual) => [...atual, empresa!]);
-        setEmpresaSelecionada(empresa!.id);
-        setNomeNovaEmpresa("");
-      }
-      setClientes((atual) => [
-        ...atual,
-        { ...corpo.cliente, smartads_empresas: empresa, smartads_contas_meta: [] },
-      ]);
-      setNomeNovoCliente("");
-    } else {
-      alert(corpo.erro || "Falha ao criar cliente.");
-    }
+  async function reconectar(contaId: string) {
+    const sim = await confirmar({
+      titulo: "Reconectar o login da Meta?",
+      texto: "Você passa pela tela de login da Meta de novo. A conta, o boost automático e o histórico continuam os mesmos: só o acesso é renovado.",
+      botao: "Reconectar",
+    });
+    if (sim) window.location.href = `/api/auth/meta/login?conta=${encodeURIComponent(contaId)}`;
   }
 
   function adicionarContaAoCliente(clienteId: string, conta: ContaMeta) {
@@ -272,6 +265,11 @@ export default function PainelContas({
               </select>
             </div>
           )}
+          {erroCliente && (
+            <p role="alert" className="text-sm text-danger">
+              {erroCliente}
+            </p>
+          )}
           <p className="text-[11px] leading-relaxed text-neutral-500">
             Franquia libera comparação entre unidades (semáforo, análise da rede).
             Empresa individual fica com o essencial: campanhas e boost, sem comparação com
@@ -346,21 +344,14 @@ export default function PainelContas({
                             </span>
                           )}
                           {conta.conexao_id && (
-                            <a
-                              href={`/api/auth/meta/login?conta=${encodeURIComponent(conta.id)}`}
-                              onClick={(e) => {
-                                if (
-                                  !window.confirm(
-                                    "Reconectar o login da Meta dessa conta?\n\nVocê vai passar pela tela de login da Meta de novo. A conta, o boost automático e o histórico continuam os mesmos — só o acesso é renovado."
-                                  )
-                                )
-                                  e.preventDefault();
-                              }}
+                            <button
+                              type="button"
+                              onClick={() => reconectar(conta.id)}
                               title="Renova o login da Meta só dessa conta, sem criar outra"
                               className="ml-auto flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-neutral-400 hover:text-neutral-200"
                             >
                               Reconectar
-                            </a>
+                            </button>
                           )}
                           <button
                             onClick={() => setBoostContaSelecionada({ clienteId: cliente.id, conta })}
@@ -410,11 +401,13 @@ export default function PainelContas({
           clienteId={boostContaSelecionada.clienteId}
           conta={boostContaSelecionada.conta}
           onFechar={() => setBoostContaSelecionada(null)}
-          onSalvo={(alteracoes) =>
-            atualizarContaLocal(boostContaSelecionada.clienteId, boostContaSelecionada.conta.id, alteracoes)
-          }
+          onSalvo={(alteracoes) => {
+            atualizarContaLocal(boostContaSelecionada.clienteId, boostContaSelecionada.conta.id, alteracoes);
+            setBoostContaSelecionada(null);
+          }}
         />
       )}
+      {janelaDeConfirmar}
     </div>
   );
 }
@@ -540,6 +533,7 @@ function AdicionarConta({
   const [nomeExibicao, setNomeExibicao] = useState("");
   const [siglaCampanha, setSiglaCampanha] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
 
   useEffect(() => {
     if (!etapaFormulario) return;
@@ -559,34 +553,26 @@ function AdicionarConta({
     evento.preventDefault();
     if (!contaSelecionada || !paginaSelecionada) return;
     setSalvando(true);
+    setErroAoSalvar(null);
 
     const conta = contas.find((c) => c.id === contaSelecionada);
     const pagina = paginas.find((p) => p.id === paginaSelecionada);
 
-    const resposta = await fetch("/api/contas-meta", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clienteId,
-        metaAdAccountId: contaSelecionada,
-        metaAdAccountNome: conta?.name,
-        pageId: paginaSelecionada,
-        pageNome: pagina?.name,
-        instagramBusinessId: pagina?.instagram_business_account?.id,
-        instagramUsername: pagina?.instagram_business_account?.username,
-        nomeExibicao: nomeExibicao.trim() || undefined,
-        siglaCampanha: siglaCampanha.trim() || undefined,
-        conexaoId: conexaoId || undefined,
-      }),
+    const { dados, erro: falha } = await pedir<{ conta: ContaMeta }>("/api/contas-meta", "POST", {
+      clienteId,
+      metaAdAccountId: contaSelecionada,
+      metaAdAccountNome: conta?.name,
+      pageId: paginaSelecionada,
+      pageNome: pagina?.name,
+      instagramBusinessId: pagina?.instagram_business_account?.id,
+      instagramUsername: pagina?.instagram_business_account?.username,
+      nomeExibicao: nomeExibicao.trim() || undefined,
+      siglaCampanha: siglaCampanha.trim() || undefined,
+      conexaoId: conexaoId || undefined,
     });
-    const corpo = await resposta.json();
     setSalvando(false);
-
-    if (resposta.ok) {
-      onAssociada(corpo.conta);
-    } else {
-      alert(corpo.erro || "Falha ao associar a conta.");
-    }
+    if (falha !== null) return setErroAoSalvar(falha);
+    onAssociada(dados.conta);
   }
 
   if (!etapaFormulario) {
@@ -706,6 +692,11 @@ function AdicionarConta({
         </p>
       </div>
 
+      {erroAoSalvar && (
+        <p role="alert" className="text-sm text-danger">
+          {erroAoSalvar}
+        </p>
+      )}
       <button
         type="submit"
         disabled={salvando}

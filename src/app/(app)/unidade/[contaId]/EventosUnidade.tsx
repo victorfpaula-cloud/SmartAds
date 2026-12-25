@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Trash } from "@phosphor-icons/react";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 import type { EventoUnidade } from "@/lib/unidadeEventos";
 
 const hojeSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -14,39 +16,34 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   async function carregar() {
-    const r = await fetch(`/api/unidade-eventos?contaId=${encodeURIComponent(contaId)}`);
-    const corpo = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(corpo.erro || "Falha ao carregar os eventos.");
-    setEventos(corpo.eventos);
+    const { dados, erro } = await pedir<{ eventos: EventoUnidade[] }>(`/api/unidade-eventos?contaId=${encodeURIComponent(contaId)}`);
+    if (erro !== null) return setErro(erro);
+    setEventos(dados.eventos);
   }
 
   useEffect(() => {
-    carregar().catch((e) => setErro(e.message));
+    carregar();
   }, [contaId]);
 
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     setSalvando(true);
     setErro(null);
-    const r = await fetch("/api/unidade-eventos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contaId, data, texto }),
-    });
-    const corpo = await r.json().catch(() => ({}));
+    const { erro } = await pedir("/api/unidade-eventos", "POST", { contaId, data, texto });
     setSalvando(false);
-    if (!r.ok) return setErro(corpo.erro || "Não consegui salvar.");
+    if (erro) return setErro(erro);
     setTexto("");
     await carregar();
   }
 
   async function apagar(id: string) {
-    if (!window.confirm("Apagar este evento? Ele deixa de aparecer nos relatórios.")) return;
-    const r = await fetch(`/api/unidade-eventos?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    const corpo = await r.json().catch(() => ({}));
-    if (!r.ok) return setErro(corpo.erro || "Não consegui apagar.");
+    if (!(await confirmar({ titulo: "Apagar este evento?", texto: "Ele deixa de aparecer nos relatórios.", botao: "Apagar", perigo: true }))) return;
+    setErro(null);
+    const { erro } = await pedir(`/api/unidade-eventos?id=${encodeURIComponent(id)}`, "DELETE");
+    if (erro) return setErro(erro);
     await carregar();
   }
 
@@ -106,6 +103,7 @@ export default function EventosUnidade({ contaId, podeEditar }: { contaId: strin
           ))}
         </ul>
       )}
+      {janelaDeConfirmar}
     </section>
   );
 }

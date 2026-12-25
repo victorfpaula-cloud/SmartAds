@@ -1,5 +1,5 @@
 import type { BoostDaUnidade } from "@/lib/campanhasRede";
-import { terminou } from "@/lib/listaDeCampanhas";
+import { terminou } from "@/lib/tempoSaoPaulo";
 import { reaisCurto } from "@/lib/valorEmReais";
 
 /** Campanhas criadas pelo boost automático: "🤖 (SIGLA) Boost engajamento 03/11/2026". */
@@ -63,4 +63,24 @@ export function gastoDoBoostPorDia(b: Pick<BoostDaUnidade, "ativo" | "noAr" | "p
   if (b.noAr > 1 && b.cadaUmCentavos) return `${b.noAr} × ${reaisCurto(b.cadaUmCentavos)}/dia`;
   if (b.noAr > 0) return `${reaisCurto(b.porDiaCentavos)}/dia`;
   return b.ativo && b.orcamentoCentavos ? `${reaisCurto(b.orcamentoCentavos)}/dia` : "—";
+}
+
+/** O boost da conta numa frase: "Rodando: 2 boosts no ar", "Sem saldo: 7 boosts parados". Desligar não
+ * tira do ar o que já está rodando, e a frase conta isso. */
+export function fraseDoBoost(b: Pick<BoostDaUnidade, "ativo" | "temInstagram" | "falha" | "noAr">, semSaldo: boolean): string {
+  const n = `${b.noAr} boost${b.noAr !== 1 ? "s" : ""}`;
+  const parados = b.noAr !== 1 ? "parados" : "parado";
+  switch (estadoDoBoost(b, semSaldo)) {
+    case "rodando":
+      return `Rodando: ${n} no ar`;
+    case "semsaldo":
+      return b.noAr > 0 ? `Sem saldo: ${n} ${parados}` : "Sem saldo: boost parado";
+    case "falha":
+      return b.temInstagram ? "Falhou na última tentativa" : "Sem Instagram vinculado";
+    case "espera":
+      return "Ligado, esperando o próximo post";
+    case "desligado":
+      if (b.noAr === 0) return "Desligado";
+      return semSaldo ? `Desligado. ${n} ${parados}, sem saldo` : `Desligado. ${n} ainda no ar até terminar`;
+  }
 }

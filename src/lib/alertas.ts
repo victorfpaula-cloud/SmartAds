@@ -5,10 +5,9 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { coletarFinanceiro, unicasPorContaDeAnuncio, type ContaFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { contaSemSaldo, descreverSituacaoConta, GASTANDO_CENTAVOS, SALDO_BAIXO_CENTAVOS, saldoNoFim } from "@/lib/financeiro/situacaoConta";
 import { calcularPrevisaoSaldo } from "@/lib/financeiro/previsaoSaldo";
-import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { adicionarDias, diaEmSaoPaulo, terminou } from "@/lib/tempoSaoPaulo";
 import { juntarAvisos, type Aviso } from "@/lib/avisos";
 import { ehCampanhaDeBoost } from "@/lib/boostResumo";
-import { terminou } from "@/lib/listaDeCampanhas";
 
 export type SeveridadeAlerta = "critico" | "atencao" | "info";
 export type CategoriaAlerta = "saldo" | "conta" | "boost" | "dados" | "investimento" | "posts" | "campanhas" | "desempenho" | "conexao";

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ConstrutorDePublico from "@/components/ConstrutorDePublico";
+import { pedir } from "@/lib/pedir";
 import type { Publico } from "@/lib/meta/tipos";
 
 interface Cliente {
@@ -26,6 +27,7 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
   const [nomeNovo, setNomeNovo] = useState("");
   const [publicoNovo, setPublicoNovo] = useState<Publico>(PUBLICO_VAZIO);
   const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     if (!clienteId) return;
@@ -40,23 +42,14 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
     evento.preventDefault();
     if (!nomeNovo.trim() || publicoNovo.localizacoes.length === 0) return;
     setSalvando(true);
-
-    const resposta = await fetch("/api/publicos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clienteId, nome: nomeNovo.trim(), publico: publicoNovo }),
-    });
-    const corpo = await resposta.json();
+    setErro(null);
+    const { dados, erro } = await pedir<{ publico: PublicoSalvo }>("/api/publicos", "POST", { clienteId, nome: nomeNovo.trim(), publico: publicoNovo });
     setSalvando(false);
-
-    if (resposta.ok) {
-      setPublicos((atual) => [...atual, corpo.publico]);
-      setNomeNovo("");
-      setPublicoNovo(PUBLICO_VAZIO);
-      setCriando(false);
-    } else {
-      alert(corpo.erro || "Falha ao salvar público.");
-    }
+    if (erro !== null) return setErro(erro);
+    setPublicos((atual) => [...atual, dados.publico]);
+    setNomeNovo("");
+    setPublicoNovo(PUBLICO_VAZIO);
+    setCriando(false);
   }
 
   if (clientes.length === 0) {
@@ -101,6 +94,11 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
               className="h-10 w-full rounded-lg border border-white/14 bg-ink-850 px-3.5 text-sm text-neutral-100"
             />
             <ConstrutorDePublico valor={publicoNovo} onChange={setPublicoNovo} />
+            {erro && (
+              <p role="alert" className="text-sm text-danger">
+                {erro}
+              </p>
+            )}
             <button
               type="submit"
               disabled={salvando || !nomeNovo.trim() || publicoNovo.localizacoes.length === 0}

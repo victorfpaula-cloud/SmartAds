@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Lightning, WarningCircle } from "@phosphor-icons/react";
 import ModalBoostAutomatico, { type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
 import { salvarBoost } from "@/lib/salvarBoost";
@@ -58,6 +59,7 @@ export default function LinhaUnidadeRede({
   nomeMes: string;
   comBoost: boolean;
 }) {
+  const router = useRouter();
   const [boostConfig, setBoostConfig] = useState<AlteracoesBoost>({
     boost_automatico_ativo: unidade.boost.ativo,
     boost_automatico_publico_id: unidade.boost.publicoId,
@@ -66,7 +68,7 @@ export default function LinhaUnidadeRede({
   });
   const [alternando, setAlternando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [modalAberto, setModalAberto] = useState(false);
+  const [janela, setJanela] = useState<"configurar" | "ligar" | null>(null);
   const [mostrarErro, setMostrarErro] = useState(false);
 
   const semDados = unidade.campanhasAtivas === null;
@@ -77,19 +79,24 @@ export default function LinhaUnidadeRede({
   const href = `/campanhas/conta/${unidade.contaId}`;
   const boostLigado = boostConfig.boost_automatico_ativo;
 
+  function mudou(alteracoes: AlteracoesBoost) {
+    setBoostConfig(alteracoes);
+    router.refresh(); // as outras telas também mostram a chave
+  }
+
   async function alternar() {
     const configCompleta = Boolean(
       boostConfig.boost_automatico_publico_id && boostConfig.boost_automatico_orcamento_centavos
     );
     if (!boostLigado && !configCompleta) {
-      setModalAberto(true); // a API exige público e orçamento pra ligar
+      setJanela("ligar"); // a API exige público e orçamento pra ligar
       return;
     }
     setAlternando(true);
     const erro = await salvarBoost(unidade.contaId, { ativo: !boostLigado });
     setAlternando(false);
     setAviso(erro);
-    if (!erro) setBoostConfig({ ...boostConfig, boost_automatico_ativo: !boostLigado });
+    if (!erro) mudou({ ...boostConfig, boost_automatico_ativo: !boostLigado });
   }
 
   const colunas = classeColunas(comBoost);
@@ -142,7 +149,7 @@ export default function LinhaUnidadeRede({
               <div className="grid grid-cols-[1fr_1rem_auto] items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setModalAberto(true)}
+                  onClick={() => setJanela("configurar")}
                   className="flex items-center gap-1.5 justify-self-start text-[11px] font-semibold text-neutral-300 hover:text-neutral-100"
                 >
                   <Lightning
@@ -206,7 +213,7 @@ export default function LinhaUnidadeRede({
         </div>
       )}
 
-      {modalAberto && (
+      {janela && (
         <ModalBoostAutomatico
           clienteId={unidade.boost.clienteId}
           conta={{
@@ -216,10 +223,11 @@ export default function LinhaUnidadeRede({
             meta_ad_account_id: unidade.boost.metaAdAccountId,
             ...boostConfig,
           }}
-          onFechar={() => setModalAberto(false)}
+          ligar={janela === "ligar"}
+          onFechar={() => setJanela(null)}
           onSalvo={(alteracoes) => {
-            setBoostConfig(alteracoes);
-            setModalAberto(false);
+            setJanela(null);
+            mudou(alteracoes);
           }}
         />
       )}

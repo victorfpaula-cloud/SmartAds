@@ -3,6 +3,7 @@
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useConfirmar } from "@/components/useConfirmar";
 import type { Publico } from "@/lib/meta/tipos";
 
 export interface UnidadeRede {
@@ -52,6 +53,8 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
   const [estados, setEstados] = useState<Record<string, Estado>>({});
   const [enviando, setEnviando] = useState(false);
   const [erroImagem, setErroImagem] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   const valorCentavos = Math.max(0, reaisDigitadosParaCentavos(valor || "0") ?? 0);
   const escolhidas = unidades.filter((u) => marcadas[u.contaId] && publicoPorConta[u.contaId]);
@@ -74,12 +77,15 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
   async function publicar() {
     // Quem já foi criada numa tentativa anterior não é criada de novo (evita campanha duplicada).
     const pendentes = escolhidas.filter((u) => estados[u.contaId]?.tipo !== "ok");
-    if (pendentes.length === 0) {
-      window.alert("Todas as unidades marcadas já tiveram a campanha criada.");
-      return;
-    }
-    const reais = (valorCentavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    if (!window.confirm(`Criar e colocar no ar a campanha em ${pendentes.length} unidade${pendentes.length !== 1 ? "s" : ""}, com ${reais}${tipoOrc === "diario" ? " por dia" : " no total"} em cada uma?`)) return;
+    setAviso(pendentes.length === 0 ? "Todas as unidades marcadas já tiveram a campanha criada." : null);
+    if (pendentes.length === 0) return;
+    const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const porQuanto = tipoOrc === "diario" ? "por dia" : "no total";
+    const uma = pendentes.length === 1;
+    const texto = uma
+      ? `A campanha entra no ar em ${pendentes[0].nome}, com ${reais(valorCentavos)} ${porQuanto}.`
+      : `A campanha entra no ar em cada uma, com ${reais(valorCentavos)} ${porQuanto}. Somando todas, ${reais(valorCentavos * pendentes.length)} ${porQuanto}.`;
+    if (!(await confirmar({ titulo: uma ? "Criar a campanha?" : `Criar em ${pendentes.length} unidades?`, texto, botao: "Criar" }))) return;
     setEnviando(true);
     setEstados((e) => ({ ...e, ...Object.fromEntries(pendentes.map((u) => [u.contaId, { tipo: "espera" } as Estado])) }));
     for (const u of pendentes) {
@@ -273,8 +279,14 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
               Ver campanhas →
             </Link>
           )}
+          {aviso && (
+            <p role="status" className="text-sm text-neutral-300">
+              {aviso}
+            </p>
+          )}
         </div>
       </section>
+      {janelaDeConfirmar}
     </div>
   );
 }

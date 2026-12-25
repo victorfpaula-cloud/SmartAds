@@ -4,18 +4,30 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "@phosphor-icons/react";
 
+/** Janelas abertas, da primeira para a última: só a de cima ouve o teclado, e a página de baixo volta a
+ * rolar quando a última fecha. */
+const abertas: object[] = [];
+
 /** Janela por cima da tela: folha embaixo no celular, caixa no meio no computador. Fecha no X, no Esc ou
  * tocando fora. Vai direto no <body> porque um card com desfoque prende o `position: fixed` dentro dele. */
 export default function Janela({
   titulo,
   onFechar,
   ocupada = false,
+  mexida = false,
+  larga = false,
+  rodape,
   children,
 }: {
   titulo: string;
   onFechar: () => void;
   /** Salvando: não fecha por engano no meio. */
   ocupada?: boolean;
+  /** Já tem coisa escolhida e não salva: tocar fora sem querer não fecha. */
+  mexida?: boolean;
+  larga?: boolean;
+  /** Fica sempre à vista embaixo, mesmo com o conteúdo rolando (o botão de salvar). */
+  rodape?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
@@ -32,12 +44,15 @@ export default function Janela({
 
   useEffect(() => {
     if (!montada) return;
+    const eu = {};
     const antes = document.activeElement as HTMLElement | null;
-    const rolagem = document.body.style.overflow;
+    abertas.push(eu);
     document.body.style.overflow = "hidden";
-    caixa.current?.focus();
+    // Quem quer o Enter pronto (ou o cursor no campo) marca com data-foco.
+    (caixa.current?.querySelector<HTMLElement>("[data-foco]") ?? caixa.current)?.focus();
 
     const aoTeclar = (e: KeyboardEvent) => {
+      if (abertas[abertas.length - 1] !== eu) return;
       if (e.key === "Escape") return fechar.current();
       if (e.key !== "Tab") return;
       const itens = Array.from(
@@ -64,7 +79,8 @@ export default function Janela({
     visivel?.addEventListener("scroll", medir);
 
     return () => {
-      document.body.style.overflow = rolagem;
+      abertas.splice(abertas.indexOf(eu), 1);
+      if (!abertas.length) document.body.style.overflow = "";
       window.removeEventListener("keydown", aoTeclar);
       visivel?.removeEventListener("resize", medir);
       visivel?.removeEventListener("scroll", medir);
@@ -74,19 +90,22 @@ export default function Janela({
 
   if (!montada) return null;
 
+  const respiro = { paddingBottom: teclado ? 16 : "calc(env(safe-area-inset-bottom) + 20px)" };
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" style={{ paddingBottom: teclado || undefined }}>
-      <div aria-hidden="true" onClick={() => fechar.current()} className="absolute inset-0 bg-black/70" />
+      <div aria-hidden="true" onClick={() => !mexida && fechar.current()} className="absolute inset-0 bg-black/70" />
       <div
         ref={caixa}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="relative flex max-h-[88%] w-full flex-col overflow-y-auto overscroll-contain rounded-t-3xl border-t border-white/10 bg-ink-900 px-5 pt-4 shadow-2xl outline-none sm:max-w-md sm:rounded-3xl sm:border sm:pb-5"
-        style={{ paddingBottom: teclado ? 16 : "calc(env(safe-area-inset-bottom) + 20px)" }}
+        className={`relative flex max-h-[88%] w-full flex-col rounded-t-3xl border-t border-white/10 bg-ink-900 shadow-2xl outline-none sm:rounded-3xl sm:border ${
+          larga ? "sm:max-w-lg" : "sm:max-w-md"
+        }`}
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4">
           <h2 id={id} className="font-display text-lg font-bold text-neutral-100">
             {titulo}
           </h2>
@@ -100,7 +119,14 @@ export default function Janela({
             <X size={16} weight="bold" />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5" style={rodape ? { paddingBottom: 16 } : respiro}>
+          {children}
+        </div>
+        {rodape && (
+          <div className="shrink-0 border-t border-white/10 px-5 pt-3" style={respiro}>
+            {rodape}
+          </div>
+        )}
       </div>
     </div>,
     document.body

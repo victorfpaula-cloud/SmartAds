@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 
 /** E-mail que recebe o relatório mensal em PDF da unidade (até 3, separados por vírgula). O envio é
  * automático nos primeiros dias do mês; aqui dá pra baixar o PDF do mês passado ou mandar agora pra testar. */
@@ -9,35 +11,27 @@ export default function EmailRelatorioMensal({ clienteId, inicial }: { clienteId
   const [salvo, setSalvo] = useState(inicial ?? "");
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState<null | "salvar" | "enviar">(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   async function salvar() {
     setOcupado("salvar");
     setMsg(null);
-    const r = await fetch(`/api/clientes/${clienteId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ emailRelatorio: valor }),
-    });
-    const c = await r.json().catch(() => ({}));
+    const { dados, erro } = await pedir<{ emailRelatorio: string | null }>(`/api/clientes/${clienteId}`, "PATCH", { emailRelatorio: valor });
     setOcupado(null);
-    if (!r.ok) return setMsg({ tipo: "erro", texto: c.erro || "Não consegui salvar." });
-    setSalvo(c.emailRelatorio ?? "");
-    setValor(c.emailRelatorio ?? "");
-    setMsg({ tipo: "ok", texto: c.emailRelatorio ? "Salvo — o relatório mensal vai pra esse e-mail." : "E-mail removido." });
+    if (erro !== null) return setMsg({ tipo: "erro", texto: erro });
+    setSalvo(dados.emailRelatorio ?? "");
+    setValor(dados.emailRelatorio ?? "");
+    setMsg({ tipo: "ok", texto: dados.emailRelatorio ? "Salvo. Os relatórios vão para esse e-mail." : "E-mail removido." });
   }
 
   async function enviarAgora(tipo: "mensal" | "semanal") {
-    if (!window.confirm(tipo === "semanal" ? "Enviar agora o relatório dos últimos 7 dias pra esse e-mail?" : "Enviar agora o relatório do mês passado pra esse e-mail?")) return;
+    const qual = tipo === "semanal" ? "O relatório dos últimos 7 dias" : "O relatório do mês passado";
+    if (!(await confirmar({ titulo: "Enviar agora?", texto: `${qual} vai para ${salvo}.`, botao: "Enviar" }))) return;
     setOcupado("enviar");
     setMsg(null);
-    const r = await fetch("/api/relatorio-mensal", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clienteId, tipo }),
-    });
-    const c = await r.json().catch(() => ({}));
+    const { erro } = await pedir("/api/relatorio-mensal", "POST", { clienteId, tipo });
     setOcupado(null);
-    setMsg(r.ok ? { tipo: "ok", texto: "Enviado." } : { tipo: "erro", texto: c.motivo || c.erro || "Não consegui enviar." });
+    setMsg(erro ? { tipo: "erro", texto: erro } : { tipo: "ok", texto: "Enviado." });
   }
 
   const alterado = valor.trim() !== salvo.trim();
@@ -84,6 +78,7 @@ export default function EmailRelatorioMensal({ clienteId, inicial }: { clienteId
       </div>
       {msg && <p className={`mt-1.5 text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-danger"}`}>{msg.texto}</p>}
       <p className="mt-1 text-[10.5px] text-neutral-600">Chega sozinho: o semanal toda segunda-feira (últimos 7 dias) e o mensal nos primeiros dias do mês (mês anterior).</p>
+      {janelaDeConfirmar}
     </div>
   );
 }
