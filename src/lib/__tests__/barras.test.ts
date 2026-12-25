@@ -99,9 +99,20 @@ describe("barras na tela de espera", () => {
     expect(tocar(`empresa=${rede.id}`)).toBe(false); // o app acabou de abrir
     expect(tocar(`empresa=${rede.id}&ir=%2Fboost`)).toBe(false); // a mesma conta
     expect(tocar("limpar=1&ir=%2F")).toBe(true);
-    expect(tocar(`empresa=${loja.id}`)).toBe(false); // da visão geral
+    expect(tocar(`empresa=${loja.id}`)).toBe(true); // da visão geral, que também guarda telas
     expect(tocar(`empresa=${rede.id}`)).toBe(true); // direto de uma conta para outra
     expect(tocar("ir=%2F")).toBe(false);
+  });
+
+  it("Resultados da visão geral não sobra na memória de quem entra numa conta", () => {
+    const abrir = (id: string) => aoTrocarDeConta(new URLSearchParams(`empresa=${id}`));
+    lembrarBarras(naVisaoGeral, true); // Início: ainda não abriu nada que dependa da conta
+    expect(abrir(rede.id)).toBe(false);
+    esquecerBarras();
+    lembrarBarras(naVisaoGeral, true);
+    lembrarBarras(naVisaoGeral, false); // abriu Boost ou Resultados sem conta
+    lembrarBarras(naVisaoGeral, true);
+    expect(abrir(rede.id)).toBe(true);
   });
 
   it("ao voltar para a janela, a conta que está na tela volta a ser a aberta", () => {

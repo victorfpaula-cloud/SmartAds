@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { lerAmbiente } from "@/lib/ambiente";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { gerarRelatorioAds } from "@/lib/relatorioAds";
 import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
@@ -22,12 +21,21 @@ export async function POST(request: NextRequest) {
   if (!contaId || !PERIODOS_SAUDE_REDE.some((p) => p.dias === dias)) {
     return NextResponse.json({ erro: "Conta ou período inválido." }, { status: 400 });
   }
-  const ambiente = await lerAmbiente();
-  if (!ambiente || ambiente.tipo !== "franquia") return NextResponse.json({ erro: "Abra uma franquia." }, { status: 403 });
-  const contas = await listarContasDaRede(ambiente.id);
-  if (!contas.some((c) => c.contaId === contaId)) return NextResponse.json({ erro: "Conta fora desta franquia." }, { status: 404 });
 
+  // A franquia vem da própria conta, não da que está aberta: a tela chama uma conta por vez durante um ou
+  // dois minutos, e olhar outra conta em outra janela não pode derrubar as que faltam. (Quem só vê algumas
+  // empresas já foi barrado no middleware, que confere todo id do corpo.)
   const supabase = criarClienteAdmin();
+  const { data: dona } = await supabase
+    .from("smartads_contas_meta")
+    .select("smartads_clientes!inner(empresa_id, smartads_empresas!inner(tipo))")
+    .eq("id", contaId)
+    .eq("smartads_clientes.smartads_empresas.tipo", "franquia")
+    .maybeSingle();
+  const empresaId = (dona?.smartads_clientes as unknown as { empresa_id: string } | undefined)?.empresa_id;
+  const contas = empresaId ? await listarContasDaRede(empresaId) : [];
+  if (!contas.some((c) => c.contaId === contaId)) return NextResponse.json({ erro: "Conta fora de uma franquia." }, { status: 404 });
+
   try {
     // Principal divide a conta de anúncio com a Expansão: as campanhas de formulário da expansão ficam de fora.
     const unidade = contas.find((c) => c.contaId === contaId)?.unidade ?? "";

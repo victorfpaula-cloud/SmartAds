@@ -153,11 +153,13 @@ export function lembrarContas(contas: Ambiente[], permissoes: PermissoesDasBarra
 }
 
 /** A pessoa tocou num link que troca de conta (/api/ambiente): a espera mostra as barras da conta certa,
- * nunca as da conta anterior. Devolve true quando ela está SAINDO de uma conta que já estava aberta. */
+ * nunca as da conta anterior. Devolve true quando ela está SAINDO de outra (de uma conta, ou da visão geral
+ * se Boost ou Resultados dela já foram abertos): as telas têm o mesmo endereço em todas, e a guardada na
+ * memória do navegador apareceria no lugar da certa. */
 export function aoTrocarDeConta(busca: URLSearchParams): boolean {
   const destino = busca.get("limpar") ? VISAO_GERAL : busca.get("empresa");
   if (!destino) return false;
-  const saindo = contaAberta !== null && contaAberta !== VISAO_GERAL && contaAberta !== destino;
+  const saindo = contaAberta !== null && contaAberta !== destino;
   contaAberta = destino;
   return saindo;
 }
@@ -169,6 +171,20 @@ export function retomarConta(id: string | null) {
   const aberta = /(?:^|;\s*)smartads_ambiente=([^;]*)/.exec(document.cookie)?.[1] || null;
   if (aberta === id) return;
   document.cookie = `smartads_ambiente=${id ?? ""}; path=/; max-age=${id ? 60 * 60 * 24 * 365 : 0}; samesite=lax`;
+}
+
+/** Faz agora, se esta janela está em uso; senão, quando a pessoa voltar para ela (aí a conta desta tela
+ * já é a aberta de novo). Para o que termina minutos depois do toque e lê a conta aberta. */
+export function quandoEstaJanelaEstiverEmUso(fazer: () => void) {
+  if (document.visibilityState === "visible" && document.hasFocus()) return fazer();
+  const aoVoltar = () => {
+    if (document.visibilityState !== "visible") return;
+    window.removeEventListener("focus", aoVoltar);
+    document.removeEventListener("visibilitychange", aoVoltar);
+    fazer();
+  };
+  window.addEventListener("focus", aoVoltar);
+  document.addEventListener("visibilitychange", aoVoltar);
 }
 
 /** Barras a mostrar na espera de `caminho`; null quando ainda não há o que lembrar. */

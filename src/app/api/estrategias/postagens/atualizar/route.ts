@@ -13,7 +13,7 @@ export async function POST() {
   const supabase = criarClienteAdmin();
   // Limpa primeiro: o recálculo dos posts acontece quando a página recarrega, depois disso.
   // Só as unidades da franquia aberta: apagar as de outras empresas forçaria leituras na Meta à toa.
-  const ambiente = await lerAmbiente().catch(() => null);
+  const ambiente = await lerAmbiente();
   const ids = ambiente ? (await listarContasDaRede(ambiente.id)).map((c) => c.contaId) : null;
   if (ids && ids.length > 0) await supabase.from("smartads_relatorio_postagens_cache").delete().in("conta_id", ids);
   else await supabase.from("smartads_relatorio_postagens_cache").delete().not("conta_id", "is", null);

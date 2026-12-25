@@ -16,7 +16,10 @@ export interface Ambiente {
 export const lerAmbiente = cache(async (): Promise<Ambiente | null> => {
   const id = (await cookies()).get(COOKIE_AMBIENTE)?.value;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").eq("id", id).maybeSingle();
+  const { data, error } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").eq("id", id).maybeSingle();
+  // Não conseguiu ler: mostra o erro (com "Tentar de novo"). Responder "nenhuma conta aberta" abriria a
+  // visão geral, com os números de todas as empresas.
+  if (error) throw new Error(`Não consegui ler a conta aberta: ${error.message}`);
   return data ? { id: data.id, nome: data.nome, tipo: data.tipo === "franquia" ? "franquia" : "individual" } : null;
 });
 

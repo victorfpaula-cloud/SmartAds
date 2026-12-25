@@ -94,8 +94,9 @@ function melhorMatch(caminho: string, hrefs: Array<{ chave: string; prefixos: st
 }
 
 type Folha = null | "menu" | "criar";
-/** Folha que estava aberta quando as barras da espera deram lugar às da página pronta. */
-let folhaDaEspera: Folha = null;
+/** Folha que estava aberta quando as barras da espera saíram, e a página esperada: só continua aberta se
+ * foi essa a que chegou (quem tocou em voltar no meio não encontra os Ajustes abertos na anterior). */
+let folhaDaEspera: { folha: Folha; caminho: string } | null = null;
 const useEfeitoAntesDePintar = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Navegação do celular: barra de baixo com as abas fixas (1 a 5), mais as folhas "Criar" e "Ajustes"
@@ -126,13 +127,13 @@ export default function NavegacaoMovel({
     caminhoDaFolha.current = caminho;
   }, [caminho]);
 
-  const abertaAgora = useRef(aberta);
-  abertaAgora.current = aberta;
+  const agora = useRef({ folha: aberta, caminho });
+  agora.current = { folha: aberta, caminho };
   useEfeitoAntesDePintar(() => {
-    if (folhaDaEspera) setAberta(folhaDaEspera);
+    if (folhaDaEspera?.folha && folhaDaEspera.caminho === agora.current.caminho) setAberta(folhaDaEspera.folha);
     folhaDaEspera = null;
     return () => {
-      if (emEspera) folhaDaEspera = abertaAgora.current;
+      if (emEspera) folhaDaEspera = agora.current;
     };
   }, [emEspera]);
 
