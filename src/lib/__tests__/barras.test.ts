@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acoesDeCriar,
   ajustesDasBarras,
@@ -9,6 +9,7 @@ import {
   lembrarBarras,
   lembrarContas,
   permissoesDasBarras,
+  retomarConta,
   unidadeDoCaminho,
   type DadosDasBarras,
 } from "@/lib/barras";
@@ -91,6 +92,37 @@ describe("barras na tela de espera", () => {
     expect(barrasLembradas("/contas")).toEqual(naVisaoGeral);
     aoTrocarDeConta(new URLSearchParams("limpar=1&ir=%2Fboost"));
     expect(barrasLembradas("/boost")?.ambiente).toBeNull();
+  });
+
+  it("só avisa que está saindo quando outra conta já estava aberta", () => {
+    const tocar = (busca: string) => aoTrocarDeConta(new URLSearchParams(busca));
+    expect(tocar(`empresa=${rede.id}`)).toBe(false); // o app acabou de abrir
+    expect(tocar(`empresa=${rede.id}&ir=%2Fboost`)).toBe(false); // a mesma conta
+    expect(tocar("limpar=1&ir=%2F")).toBe(true);
+    expect(tocar(`empresa=${loja.id}`)).toBe(false); // da visão geral
+    expect(tocar(`empresa=${rede.id}`)).toBe(true); // direto de uma conta para outra
+    expect(tocar("ir=%2F")).toBe(false);
+  });
+
+  it("ao voltar para a janela, a conta que está na tela volta a ser a aberta", () => {
+    const gravados: string[] = [];
+    vi.stubGlobal("document", {
+      get cookie() {
+        return `outro=1; smartads_ambiente=${loja.id}`;
+      },
+      set cookie(v: string) {
+        gravados.push(v);
+      },
+    });
+    retomarConta(loja.id);
+    expect(gravados).toEqual([]);
+    retomarConta(rede.id);
+    retomarConta(null);
+    vi.unstubAllGlobals();
+    expect(gravados).toEqual([
+      `smartads_ambiente=${rede.id}; path=/; max-age=31536000; samesite=lax`,
+      "smartads_ambiente=; path=/; max-age=0; samesite=lax",
+    ]);
   });
 
   it("acha a unidade pelo caminho", () => {

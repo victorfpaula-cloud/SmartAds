@@ -5,7 +5,15 @@ import Link from "next/link";
 import { Buildings, Storefront } from "@phosphor-icons/react";
 import MenuNavegacao from "@/components/MenuNavegacao";
 import NavegacaoMovel, { BotaoCriarTopo, BotaoMenuMovel, type ItemBarra } from "@/components/NavegacaoMovel";
-import { acoesDeCriar, ajustesDasBarras, itensDasBarras, lembrarBarras, limparAmbiente, type DadosDasBarras } from "@/lib/barras";
+import {
+  acoesDeCriar,
+  ajustesDasBarras,
+  itensDasBarras,
+  lembrarBarras,
+  limparAmbiente,
+  retomarConta,
+  type DadosDasBarras,
+} from "@/lib/barras";
 
 const CLASSE_CHIP = "flex min-w-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent-strong";
 
@@ -42,8 +50,8 @@ export function Marca() {
   );
 }
 
-/** Barra de cima (com o menu no computador) e barra de baixo (celular). `lembrar` guarda os dados para a
- * tela de espera da próxima página mostrar as mesmas barras, sem piscar. */
+/** Barra de cima (com o menu no computador) e barra de baixo (celular). `lembrar` = barras da página pronta:
+ * guarda os dados para a tela de espera da próxima página mostrar as mesmas, sem piscar. */
 export default function Barras({
   dados,
   unidadeId,
@@ -61,6 +69,20 @@ export default function Barras({
   }, [lembrar, dados, paginaGeral]);
 
   const { ambiente, podeVoltar } = dados;
+  const contaDaTela = ambiente?.id ?? null;
+  useEffect(() => {
+    if (!lembrar || paginaGeral) return;
+    const aoVoltarParaJanela = () => {
+      if (document.visibilityState === "visible") retomarConta(contaDaTela);
+    };
+    window.addEventListener("focus", aoVoltarParaJanela);
+    document.addEventListener("visibilitychange", aoVoltarParaJanela);
+    return () => {
+      window.removeEventListener("focus", aoVoltarParaJanela);
+      document.removeEventListener("visibilitychange", aoVoltarParaJanela);
+    };
+  }, [lembrar, paginaGeral, contaDaTela]);
+
   const itens = itensDasBarras(dados, unidadeId);
   const barra: ItemBarra[] = itens.map((i) => ({ href: i.href, label: i.label, icone: i.icone as ItemBarra["icone"], tambem: i.tambem }));
   const voltarUnidade = ambiente?.tipo === "franquia" ? "/estrategias" : `/central/${ambiente?.id}`;
@@ -100,7 +122,7 @@ export default function Barras({
           </div>
         )}
       </MolduraTopo>
-      <NavegacaoMovel barra={barra} grupos={ajustesDasBarras(dados, unidadeId)} acoes={acoesDeCriar(ambiente)} />
+      <NavegacaoMovel barra={barra} grupos={ajustesDasBarras(dados, unidadeId)} acoes={acoesDeCriar(ambiente)} emEspera={!lembrar} />
     </>
   );
 }

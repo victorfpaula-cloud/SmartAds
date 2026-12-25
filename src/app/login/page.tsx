@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { criarClienteNavegador } from "@/lib/supabase/client";
+import { esquecerBarras } from "@/lib/barras";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,6 +26,7 @@ export default function LoginPage() {
       return;
     }
 
+    esquecerBarras();
     router.push("/");
     router.refresh();
   }

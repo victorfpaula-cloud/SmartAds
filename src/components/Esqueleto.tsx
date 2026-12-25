@@ -10,7 +10,7 @@ export default function Esqueleto({
   telaCheia?: boolean;
 }) {
   return (
-    <div aria-busy="true" className={`flex flex-col gap-3 ${telaCheia ? "min-h-[100dvh]" : ""}`}>
+    <div className={`flex flex-col gap-3 ${telaCheia ? "min-h-[100dvh]" : ""}`}>
       <span className="sr-only">Carregando…</span>
       {alturas.map((altura, i) => (
         <div key={i} aria-hidden="true" className="cartao-vidro animate-pulse motion-reduce:animate-none" style={{ height: altura }} />

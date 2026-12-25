@@ -153,10 +153,22 @@ export function lembrarContas(contas: Ambiente[], permissoes: PermissoesDasBarra
 }
 
 /** A pessoa tocou num link que troca de conta (/api/ambiente): a espera mostra as barras da conta certa,
- * nunca as da conta anterior. */
-export function aoTrocarDeConta(busca: URLSearchParams) {
-  if (busca.get("limpar")) contaAberta = VISAO_GERAL;
-  else if (busca.get("empresa")) contaAberta = busca.get("empresa");
+ * nunca as da conta anterior. Devolve true quando ela está SAINDO de uma conta que já estava aberta. */
+export function aoTrocarDeConta(busca: URLSearchParams): boolean {
+  const destino = busca.get("limpar") ? VISAO_GERAL : busca.get("empresa");
+  if (!destino) return false;
+  const saindo = contaAberta !== null && contaAberta !== VISAO_GERAL && contaAberta !== destino;
+  contaAberta = destino;
+  return saindo;
+}
+
+/** Duas janelas em contas diferentes dividem o mesmo cookie: ao voltar para uma delas, a conta que está na
+ * tela volta a ser a aberta. Sem isso o próximo toque abria a conta da outra janela.
+ * (Mesmo nome de COOKIE_AMBIENTE, em src/lib/ambiente.ts, que só roda no servidor.) */
+export function retomarConta(id: string | null) {
+  const aberta = /(?:^|;\s*)smartads_ambiente=([^;]*)/.exec(document.cookie)?.[1] || null;
+  if (aberta === id) return;
+  document.cookie = `smartads_ambiente=${id ?? ""}; path=/; max-age=${id ? 60 * 60 * 24 * 365 : 0}; samesite=lax`;
 }
 
 /** Barras a mostrar na espera de `caminho`; null quando ainda não há o que lembrar. */
@@ -165,7 +177,7 @@ export function barrasLembradas(caminho: string): DadosDasBarras | null {
   return contaAberta ? porConta.get(contaAberta) ?? null : null;
 }
 
-/** Só para os testes. */
+/** Entrou outra pessoa (login): nada do que a anterior viu pode aparecer na espera dela. */
 export function esquecerBarras() {
   porConta.clear();
   contaAberta = null;
