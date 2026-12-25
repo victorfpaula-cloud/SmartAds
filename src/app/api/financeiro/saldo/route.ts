@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { atualizarCacheFinanceiroDaConta, definirSaldoDisponivelManual } from "@/lib/financeiro/atualizarCacheFinanceiro";
+import { calcularCiclosDasContas } from "@/lib/cicloSaldo";
 
 export const dynamic = "force-dynamic";
 
@@ -24,5 +25,6 @@ export async function PATCH(request: NextRequest) {
   await definirSaldoDisponivelManual(contaId, Math.round(saldoCentavos));
   // Calcula o resto (gasto, projeção, situação) agora, em vez de deixar a conta nova com zeros até o cron do dia seguinte.
   await comContaMeta(conta.id, () => atualizarCacheFinanceiroDaConta(conta.id, conta.meta_ad_account_id)).catch(() => null);
+  await calcularCiclosDasContas([conta.id]).catch(() => null);
   return NextResponse.json({ ok: true });
 }

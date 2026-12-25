@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Lightning, WarningCircle } from "@phosphor-icons/react";
 import ModalBoostAutomatico, { type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { salvarBoost } from "@/lib/salvarBoost";
 import { quandoFoi } from "@/lib/campanhasExibicao";
 import type { UnidadeRedeResumo } from "@/lib/campanhasRede";
 
@@ -64,6 +65,7 @@ export default function LinhaUnidadeRede({
     boost_automatico_duracao_dias: unidade.boost.duracaoDias,
   });
   const [alternando, setAlternando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [mostrarErro, setMostrarErro] = useState(false);
 
@@ -83,20 +85,11 @@ export default function LinhaUnidadeRede({
       setModalAberto(true); // a API exige público e orçamento pra ligar
       return;
     }
-    const novoAtivo = !boostLigado;
     setAlternando(true);
-    const resposta = await fetch(`/api/contas-meta/${unidade.contaId}/boost-automatico`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ativo: novoAtivo,
-        publicoId: boostConfig.boost_automatico_publico_id,
-        orcamentoCentavos: boostConfig.boost_automatico_orcamento_centavos,
-        duracaoDias: boostConfig.boost_automatico_duracao_dias,
-      }),
-    });
+    const erro = await salvarBoost(unidade.contaId, { ativo: !boostLigado });
     setAlternando(false);
-    if (resposta.ok) setBoostConfig({ ...boostConfig, boost_automatico_ativo: novoAtivo });
+    setAviso(erro);
+    if (!erro) setBoostConfig({ ...boostConfig, boost_automatico_ativo: !boostLigado });
   }
 
   const colunas = classeColunas(comBoost);
@@ -205,6 +198,7 @@ export default function LinhaUnidadeRede({
         )}
       </div>
 
+      {aviso && <p role="alert" className="mx-5 mb-3 text-xs text-danger">{aviso}</p>}
       {comBoost && boostLigado && unidade.boost.falha && mostrarErro && (
         <div className="mx-5 mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[11px] leading-relaxed text-danger">
           {unidade.boost.falha.erroMensagem ?? "Falha desconhecida ao tentar turbinar o post de hoje."}

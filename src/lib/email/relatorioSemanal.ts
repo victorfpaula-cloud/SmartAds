@@ -36,7 +36,7 @@ export async function enviarRelatorioSemanal(): Promise<{ enviado: boolean; moti
   if (!clientes?.length) return { enviado: false, motivo: "Nenhum cliente ativo." };
 
   // Alertas da semana (saldo, conta, boost, quem ainda não investiu no mês, posts parados) de cada empresa.
-  const secaoAlertas = (await alertasDeTodasAsEmpresas()).map((t) => alertasEmHtml(t.alertas, `Alertas · ${t.empresa}`)).join("");
+  const secaoAlertas = (await alertasDeTodasAsEmpresas()).map((t) => alertasEmHtml(t.alertas, `Alertas · ${t.empresa}`, t.empresaId)).join("");
 
   const secoes: string[] = [];
 

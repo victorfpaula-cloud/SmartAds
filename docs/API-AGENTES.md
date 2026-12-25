@@ -46,6 +46,13 @@ O app no navegador não é afetado.
 `analise?empresa=&dias=`, `historico?empresa=&dias=&conta=`, `seguidores?empresa=`, `rotinas`. Nunca devolvem tokens ou segredos (colunas escolhidas uma a uma). O OpenAPI
 (`/api/agente/openapi.json`) não exige chave.
 
+- `unidades`: `boost.noAr` é quantos boosts estão no ar e `boost.porDiaCentavos` quanto eles gastam por
+  dia, somados (`boost.orcamentoCentavos` é o valor de cada um). Com `semSaldo` nada roda, mesmo ativo.
+- `financeiro`: `saldoLidoEm` é a hora em que o saldo foi lido na Meta (é conferido de novo quando alguém
+  abre o app); `noCartao` = a conta é cobrada depois e não tem saldo que acaba.
+- `alertas`: um por unidade; `assunto` diz o tipo (`sem_saldo`, `saldo_baixo`, `sem_investir`...) e serve
+  para juntar o mesmo assunto de várias unidades, como as telas fazem.
+
 ## Servidor MCP (`POST /api/mcp`)
 
 MCP via HTTP sem estado, JSON-RPC: `initialize`, `ping`, `tools/list`, `tools/call`, `notifications/*`
@@ -62,6 +69,9 @@ Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orca
 `criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`,
 `definir_ciclo_recarga`, `atualizar_financeiro`, `atualizar_analise_trafego`, `adicionar_nota_campanha`,
 `adicionar_evento_unidade`.
+
+Em `configurar_boost`, o que não for informado fica como está gravado: para só ligar ou desligar, mande só
+`ativo`.
 
 ## Lista de permissões (allowlist)
 

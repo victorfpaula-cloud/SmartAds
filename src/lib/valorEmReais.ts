@@ -16,3 +16,11 @@ export function reaisDigitadosParaCentavos(texto: string): number | null {
   const n = Number(normalizado);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
+
+const comCentavos = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const semCentavos = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+/** "R$ 10" ou "R$ 7,50": os centavos só aparecem quando existem. */
+export function reaisCurto(centavos: number): string {
+  return (centavos % 100 === 0 ? semCentavos : comCentavos).format(centavos / 100);
+}

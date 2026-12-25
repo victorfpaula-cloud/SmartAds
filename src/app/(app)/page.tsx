@@ -2,9 +2,12 @@ import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import { ArrowRight, Buildings, Storefront, WarningCircle, Lightning } from "@phosphor-icons/react/dist/ssr";
 import LembrarContas from "@/components/LembrarContas";
+import SaldoEmDia from "@/components/SaldoEmDia";
 import { lerAcesso } from "@/lib/acesso";
+import { juntarNomes } from "@/lib/avisos";
 import { permissoesDasBarras } from "@/lib/barras";
 import { obterEmpresasParaInicio, type EmpresaInicio } from "@/lib/inicio";
+import { maisAntigo } from "@/lib/tempoSaoPaulo";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,9 @@ const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency
 export default async function Home() {
   const [acesso, todas] = await Promise.all([lerAcesso(), obterEmpresasParaInicio()]);
   const empresas = acesso.restrito ? todas.filter((e) => acesso.empresas.includes(e.id)) : todas;
+  const comConta = empresas.filter((e) => e.contas > 0);
+  const semConta = empresas.filter((e) => e.contas === 0);
+  const saldoLidoEm = maisAntigo(empresas.map((e) => e.saldoLidoEm));
   const hoje = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
 
@@ -28,7 +34,7 @@ export default async function Home() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold">Início</h1>
-            <p className="mt-1 text-sm capitalize text-neutral-400">{hoje}</p>
+            <p className="mt-1 text-sm text-neutral-400 first-letter:uppercase">{hoje}</p>
           </div>
           {!acesso.restrito && (
             <Link
@@ -55,12 +61,33 @@ export default async function Home() {
         ) : (
           <>
             <PrecisaDeVoce empresas={empresas} />
-            <h2 className="mt-8 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Suas contas</h2>
-            <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-              {empresas.map((empresa) => (
-                <CardEmpresa key={empresa.id} empresa={empresa} nomeMes={nomeMes} />
-              ))}
-            </div>
+            {comConta.length > 0 && (
+              <>
+                <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h2 className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Suas contas</h2>
+                  {saldoLidoEm && (
+                    <p className="text-xs text-neutral-500">
+                      <SaldoEmDia lidoEm={saldoLidoEm} />
+                    </p>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {comConta.map((empresa) => (
+                    <CardEmpresa key={empresa.id} empresa={empresa} nomeMes={nomeMes} />
+                  ))}
+                </div>
+              </>
+            )}
+            {semConta.length > 0 && (
+              <p className="mt-5 text-[13px] text-neutral-500">
+                Sem conta de anúncio: {juntarNomes(semConta.map((e) => e.nome))}.{" "}
+                {!acesso.restrito && (
+                  <Link href="/contas" className="font-semibold text-accent-strong">
+                    Associar ›
+                  </Link>
+                )}
+              </p>
+            )}
           </>
         )}
 
@@ -99,13 +126,11 @@ function alertasDaEmpresa(empresa: EmpresaInicio): AlertaEmpresa[] {
 
 function CardEmpresa({ empresa, nomeMes }: { empresa: EmpresaInicio; nomeMes: string }) {
   const Icone = empresa.tipo === "franquia" ? Buildings : Storefront;
-  const semContas = empresa.contas === 0;
-  const alertas = alertasDaEmpresa(empresa);
 
   return (
     <Link
       prefetch={false}
-      href={semContas ? "/contas" : empresa.href}
+      href={empresa.href}
       className="cartao-vidro group flex flex-col gap-4 p-5 transition hover:border-accent/40"
     >
       <div className="flex items-center gap-3">
@@ -122,39 +147,22 @@ function CardEmpresa({ empresa, nomeMes }: { empresa: EmpresaInicio; nomeMes: st
         <ArrowRight size={18} className="ml-auto shrink-0 text-neutral-600 transition group-hover:text-accent-strong" />
       </div>
 
-      {semContas ? (
-        <p className="text-sm text-neutral-500">Nenhuma conta de anúncio associada ainda — associar agora.</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-3 gap-3">
-            <Numero rotulo="Campanhas no ar" valor={String(empresa.campanhasNoAr)} />
-            <Numero
-              rotulo={`Gasto em ${nomeMes}`}
-              valor={empresa.gastoMesCentavos !== null ? formatoReal.format(empresa.gastoMesCentavos / 100) : "—"}
-            />
-            <Numero
-              rotulo="Boosts no ar"
-              valor={String(empresa.boostsNoAr)}
-              icone={<Lightning size={12} weight="fill" className="text-ok" />}
-            />
-          </div>
-
-          {(alertas.length > 0 || empresa.contasSemDados > 0) && (
-            <div className="flex flex-wrap gap-2">
-              {alertas.map((a) => (
-                <span key={a.texto} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${a.cor}`}>
-                  <a.Icone size={12} weight="fill" />
-                  {a.texto}
-                </span>
-              ))}
-              {empresa.contasSemDados > 0 && (
-                <span className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-neutral-500">
-                  {empresa.contasSemDados} {empresa.contasSemDados > 1 ? "contas" : "conta"} aguardando dados
-                </span>
-              )}
-            </div>
-          )}
-        </>
+      <div className="grid grid-cols-3 gap-3">
+        <Numero rotulo="Campanhas no ar" valor={String(empresa.campanhasNoAr)} />
+        <Numero
+          rotulo={`Gasto em ${nomeMes}`}
+          valor={empresa.gastoMesCentavos !== null ? formatoReal.format(empresa.gastoMesCentavos / 100) : "—"}
+        />
+        <Numero
+          rotulo="Boosts no ar"
+          valor={String(empresa.boostsNoAr)}
+          icone={<Lightning size={12} weight="fill" className="text-ok" />}
+        />
+      </div>
+      {empresa.contasSemDados > 0 && (
+        <p className="text-xs text-neutral-500">
+          {empresa.contasSemDados} {empresa.contasSemDados > 1 ? "contas" : "conta"} aguardando dados
+        </p>
       )}
     </Link>
   );

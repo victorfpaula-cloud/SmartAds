@@ -4,6 +4,7 @@ import { veioDeAgente } from "@/lib/agente/limite";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
 import { gerarAlertas } from "@/lib/alertas";
 import { coletarFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
+import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
 import { obterRelatorioPostagens } from "@/lib/relatorioPostagens";
 import { lerAnaliseTrafego } from "@/lib/analiseTrafego";
 import { PERIODOS_ANALISE } from "@/lib/analiseTrafego";
@@ -68,6 +69,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             orcamentoCentavos: u.boost.orcamentoCentavos,
             duracaoDias: u.boost.duracaoDias,
             noAr: u.boost.noAr,
+            porDiaCentavos: u.boost.porDiaCentavos,
             falha: u.boost.falha ? { erro: u.boost.falha.erroMensagem, em: u.boost.falha.criadoEm } : null,
             temInstagram: u.boost.temInstagram,
           },
@@ -83,6 +85,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           contaId: c.contaId,
           unidade: c.clienteNome,
           saldoDisponivelCentavos: c.saldoDisponivelCentavos,
+          saldoLidoEm: c.saldoLidoEm,
+          noCartao: c.contaPrePaga === false,
+          semSaldo: contaSemSaldo(c.saldoDisponivelCentavos, c.contaPrePaga),
           mediaDiariaCentavos: c.mediaDiariaCentavos,
           gasto7diasCentavos: c.gasto7diasCentavos,
           gastoMesCentavos: c.gastoMesCentavos,

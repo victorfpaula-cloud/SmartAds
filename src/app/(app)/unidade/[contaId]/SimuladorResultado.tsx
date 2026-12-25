@@ -53,7 +53,7 @@ export default function SimuladorResultado({ itens, expoente }: { itens: ItemSim
                   {custo === null ? "sem dados no período" : `${i.fonte === "unidade" ? "custo desta unidade" : "média da rede"}: ${reais(custo)} cada`}
                 </span>
               </dt>
-              <dd className="text-right font-display text-lg font-bold text-neutral-100">
+              <dd className="shrink-0 whitespace-nowrap text-right font-display text-lg font-bold text-neutral-100">
                 {custo === null || valor <= 0 ? "—" : `≈ ${inteiro(estimarResultado(i.resultadoBase, i.gastoBase, valor, expoente))}`}
               </dd>
             </div>

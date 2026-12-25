@@ -1,3 +1,5 @@
+import { cobradaDepois, contaSemSaldo } from "@/lib/financeiro/situacaoConta";
+
 export type NivelPrevisao = "critico" | "atencao" | "ok" | "neutro";
 
 export interface PrevisaoSaldo {
@@ -23,13 +25,13 @@ export function calcularPrevisaoSaldo(
   /** false = conta com cartão: a Meta cobra depois, não existe saldo que "acaba". */
   prePaga: boolean | null = null
 ): PrevisaoSaldo {
-  if (saldoCentavos === null && prePaga === false) {
+  if (cobradaDepois(saldoCentavos, prePaga)) {
     return { texto: "Cartão", detalhe: "cobrado depois, sem saldo a esgotar", dias: null, nivel: "neutro" };
   }
   if (saldoCentavos === null) {
     return { texto: "—", detalhe: "saldo desconhecido", dias: null, nivel: "neutro" };
   }
-  if (saldoCentavos <= 0) {
+  if (contaSemSaldo(saldoCentavos, prePaga)) {
     // Zerada e ainda gastando é urgente; zerada e parada (sem campanha rodando) é só informação.
     return mediaDiariaCentavos > 0
       ? { texto: "Sem saldo", detalhe: "adicione crédito", dias: 0, nivel: "critico" }

@@ -33,6 +33,9 @@ describe("API de usuário restrito", () => {
     expect(apiComAmbienteLiberado("/api/relatorios/resumo", A.toUpperCase(), [A])).toBe(true);
     expect(apiComAmbienteLiberado("/api/relatorios/resumo", B, [A])).toBe(false);
     expect(apiComAmbienteLiberado("/api/relatorios/resumo", undefined, [A])).toBe(false);
+    // Na visão geral dela a pessoa confere o saldo; a rota só olha as empresas liberadas para ela.
+    expect(apiComAmbienteLiberado("/api/financeiro/atualizar", undefined, [A])).toBe(true);
+    expect(apiComAmbienteLiberado("/api/financeiro/atualizar", B, [A])).toBe(false);
   });
   it("abrir o ambiente e sair funcionam sem ambiente", () => {
     expect(apiComAmbienteLiberado("/api/ambiente", undefined, [A])).toBe(true);

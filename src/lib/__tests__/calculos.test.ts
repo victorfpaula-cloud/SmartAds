@@ -130,7 +130,7 @@ describe("plano do teto mensal", () => {
   });
 });
 
-import { ehCampanhaDeBoost } from "@/lib/alertas";
+import { ehCampanhaDeBoost } from "@/lib/boostResumo";
 
 describe("alertas", () => {
   it("reconhece campanha de boost automático (não avisa que está terminando)", () => {

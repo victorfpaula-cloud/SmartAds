@@ -43,3 +43,8 @@ export function mesAtualEmSaoPaulo(agora: Date = new Date()): string {
     .format(agora)
     .slice(0, 7);
 }
+
+/** A data mais antiga da lista: quando vários números têm horas diferentes, é a que vale para a tela toda. */
+export function maisAntigo(datas: Array<string | null>): string | null {
+  return datas.filter((d): d is string => !!d).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+}
