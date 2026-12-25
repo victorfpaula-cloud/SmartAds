@@ -61,6 +61,16 @@ describe("ids de outra empresa disfarçados", () => {
     expect(idsNoTexto(hifens)).toEqual([id]);
     expect(idsNoTexto(letras)).toEqual([id]);
   });
+  it("acha o id depois de quebra de linha ou espaço escritos em código no JSON", () => {
+    for (const antes of ["\\n", "\\r\\n", "\\t", "\\u000a", " ", "\\\"", "\\/"]) {
+      expect(idsNoTexto(`{"contaId":"${antes}${id}${antes}"}`), antes).toEqual([id]);
+    }
+  });
+  it("não vê id nenhum numa foto de fundo liso", () => {
+    const lisa = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(60_000), Buffer.alloc(3_000, 0xff), Buffer.alloc(60_000, 0x45)]);
+    const corpo = JSON.stringify({ contaId: id, criativo: { imagensBase64: [lisa.toString("base64"), lisa.subarray(3).toString("base64")] } });
+    expect(idsNoTexto(corpo)).toEqual([id]);
+  });
   it("não confunde com números da Meta, telefones e textos comuns", () => {
     const corpo = { campaignId: "120210000000000123", telefone: "+55 17 99999-8888", texto: "Promoção de fim de ano, R$ 10,00 por dia até 31/12/2026" };
     expect(idsNoTexto(JSON.stringify(corpo))).toEqual([]);
