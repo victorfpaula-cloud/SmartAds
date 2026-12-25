@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gastoPostandoTodoDia } from "@/lib/boostRede";
-import { fraseDoBoost } from "@/lib/boostResumo";
+import { fraseDoBoost, gastoEConta, resumirBoost } from "@/lib/boostResumo";
 import { pedir } from "@/lib/pedir";
 
 const base = { ativo: true, temInstagram: true, falha: null, noAr: 0 };
@@ -34,6 +34,49 @@ describe("quanto o boost gasta postando todo dia", () => {
   });
   it('"todos do dia" não tem número certo: conta com um post', () => {
     expect(gastoPostandoTodoDia(1000, 3, "engajamento", 10)).toMatchObject({ postsPorDia: 1, juntos: 3, porDiaCentavos: 3000 });
+  });
+});
+
+describe("quanto gasta e de onde sai a conta", () => {
+  const semEspacoDuro = (r: { gasto: string; conta: string }) => [r.gasto, r.conta].map((t) => t.replace(/\u00a0/g, " "));
+  const config = { orcamentoCentavos: 1000, duracaoDias: 7, tipoEntrega: "engajamento" as const };
+  const noAr = { noAr: 7, porDiaCentavos: 7000, cadaUmCentavos: 1000, diasCada: 7 };
+  const nenhum = { noAr: 0, porDiaCentavos: 0, cadaUmCentavos: null, diasCada: null };
+
+  it("mostra o total e a conta que leva a ele", () => {
+    expect(semEspacoDuro(gastoEConta(noAr, config))).toEqual(["até R$ 70,00 por dia", "7 posts × R$ 10,00 por dia, 7 dias cada"]);
+    expect(semEspacoDuro(gastoEConta({ ...noAr, noAr: 1, porDiaCentavos: 1000 }, config))).toEqual(["até R$ 10,00 por dia", "1 post × R$ 10,00 por dia, 7 dias"]);
+  });
+  it("com as duas entregas um post vira dois boosts, e a conta é em boosts", () => {
+    expect(semEspacoDuro(gastoEConta({ ...noAr, noAr: 6, porDiaCentavos: 6000 }, { ...config, tipoEntrega: "ambos" }))[1]).toBe("6 boosts × R$ 10,00 por dia, 7 dias cada");
+  });
+  it("não inventa número quando os boosts são diferentes entre si", () => {
+    expect(semEspacoDuro(gastoEConta({ ...noAr, noAr: 3, porDiaCentavos: 3500, cadaUmCentavos: null }, config))).toEqual(["até R$ 35,00 por dia", "3 boosts com valores diferentes"]);
+    expect(semEspacoDuro(gastoEConta({ ...noAr, diasCada: null }, config))[1]).toBe("7 posts × R$ 10,00 por dia");
+  });
+  it("sem nada no ar, diz o que o próximo post vai gastar", () => {
+    expect(semEspacoDuro(gastoEConta(nenhum, config))).toEqual(["R$ 10,00 por dia", "em cada post novo, por 7 dias"]);
+    expect(semEspacoDuro(gastoEConta(nenhum, { ...config, orcamentoCentavos: null }))).toEqual(["Sem valor definido", "Toque em Editar para escolher"]);
+  });
+
+  const dias = (linhas: Array<[string, string | null]>) =>
+    resumirBoost(
+      {
+        contas: [{ id: "c", boost_automatico_ativo: true, boost_automatico_orcamento_centavos: 1000 }],
+        linhas: linhas.map(([nome, fim_em]) => ({ conta_id: "c", nome, orcamento_diario_centavos: 1000, fim_em })),
+        tentativas: [],
+      },
+      Date.parse("2026-12-25T15:00:00Z")
+    ).get("c")!.diasCada;
+  it("os dias saem da data do nome até o fim que a Meta informa, no horário de São Paulo", () => {
+    expect(dias([["🤖 (RP) Boost engajamento 19/12/2026", "2026-12-26T23:30:00Z"]])).toBe(7);
+    // 01:30 UTC do dia 27 ainda é dia 26 em São Paulo.
+    expect(dias([["🤖 (RP) Boost engajamento 19/12/2026", "2026-12-27T01:30:00Z"]])).toBe(7);
+  });
+  it("durações diferentes, nome sem data ou boost sem fim: não diz quantos dias", () => {
+    expect(dias([["🤖 Boost engajamento 19/12/2026", "2026-12-26T15:00:00Z"], ["🤖 Boost engajamento 24/12/2026", "2026-12-27T15:00:00Z"]])).toBeNull();
+    expect(dias([["🤖 Boost engajamento", "2026-12-26T15:00:00Z"]])).toBeNull();
+    expect(dias([["🤖 Boost engajamento 19/12/2026", null]])).toBeNull();
   });
 });
 

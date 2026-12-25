@@ -119,7 +119,7 @@ describe("o que o boost gasta de verdade", () => {
 
   it("sete boosts de R$ 10 são R$ 70 por dia, não R$ 10", () => {
     const r = resumo(conta(), Array.from({ length: 7 }, () => boost()));
-    expect(r).toEqual({ noAr: 7, porDiaCentavos: 7000, cadaUmCentavos: 1000, falha: null });
+    expect(r).toEqual({ noAr: 7, porDiaCentavos: 7000, cadaUmCentavos: 1000, diasCada: 6, falha: null });
     expect(semEspacoDuro(gastoDoBoostPorDia({ ...r, ativo: true, orcamentoCentavos: 1000 }))).toBe("7 × R$ 10/dia");
   });
   it("não conta o que terminou, nem campanha que não é boost, nem de outra conta", () => {

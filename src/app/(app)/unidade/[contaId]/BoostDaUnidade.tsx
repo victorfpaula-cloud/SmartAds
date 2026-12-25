@@ -3,19 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Chave from "@/components/Chave";
+import { COR_DO_TEXTO } from "@/components/EstadoDoBoost";
 import ModalBoostAutomatico, { type AlteracoesBoost, type ContaBoost } from "@/components/ModalBoostAutomatico";
 import { ROTULO_ENTREGA } from "@/lib/boostRede";
-import { estadoDoBoost, fraseDoBoost, type EstadoBoost, type ResumoBoostConta } from "@/lib/boostResumo";
+import { estadoDoBoost, fraseDoBoost, type ResumoBoostConta } from "@/lib/boostResumo";
 import { reais } from "@/lib/campanhasExibicao";
 import { salvarBoost } from "@/lib/salvarBoost";
-
-const TOM: Record<EstadoBoost, string> = {
-  rodando: "text-ok",
-  semsaldo: "text-danger",
-  falha: "text-danger",
-  espera: "text-warn",
-  desligado: "text-neutral-400",
-};
 
 /** O boost da unidade num card só: como está agora, quanto gasta, a chave de ligar e a janela com tudo o que
  * dá para mudar. Quem tem acesso limitado vê, mas não muda (a rota também recusa). */
@@ -70,7 +63,7 @@ export default function BoostDaUnidade({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-base font-bold">Boost automático</h2>
-          <p className={`mt-0.5 text-sm font-semibold ${TOM[estado]}`}>{fraseDoBoost(b, semSaldo)}</p>
+          <p className={`mt-0.5 text-sm font-semibold ${COR_DO_TEXTO[estado]}`}>{fraseDoBoost(b, semSaldo)}</p>
         </div>
         {podeMudar && (ligado || temInstagram) && (
           <Chave ligada={ligado} onTrocar={alternar} ocupada={trocando} rotulo={`Boost de ${clienteNome}`} />
