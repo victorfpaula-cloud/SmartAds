@@ -5,35 +5,34 @@ import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useRouter } from "next/navigation";
 import { PencilSimple } from "@phosphor-icons/react";
 
-/** Edita o teto de orçamento mensal comprometido pela unidade (ex: R$500) — usado pelo painel de
- * Planejamento em /financeiro?rede=franquia. Começa sempre com um valor (default R$500 no banco),
- * então é sempre "Corrigir", nunca "Configurar" como em EditarSaldo. */
-export default function EditarOrcamentoMensal({
+/** Campo pra digitar o saldo disponível real (visto no Gerenciador de Anúncios) — seed inicial ou
+ * correção pontual. Depois disso o cron diário mantém sozinho (ver atualizarCacheFinanceiro.ts). */
+export default function EditarSaldo({
   contaId,
-  orcamentoAtualCentavos,
+  saldoAtualCentavos,
 }: {
   contaId: string;
-  orcamentoAtualCentavos: number;
+  saldoAtualCentavos: number | null;
 }) {
   const router = useRouter();
   const [editando, setEditando] = useState(false);
-  const [valor, setValor] = useState((orcamentoAtualCentavos / 100).toFixed(2).replace(".", ","));
+  const [valor, setValor] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     const centavos = reaisDigitadosParaCentavos(valor);
-    if (centavos === null || centavos <= 0) {
+    if (centavos === null || centavos < 0) {
       setErro("Valor inválido.");
       return;
     }
     setSalvando(true);
     setErro(null);
-    const resposta = await fetch(`/api/contas-meta/${contaId}/orcamento-mensal`, {
+    const resposta = await fetch("/api/financeiro/saldo", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orcamentoCentavos: centavos }),
+      body: JSON.stringify({ contaId, saldoCentavos: centavos }),
     });
     setSalvando(false);
     if (!resposta.ok) {
@@ -47,11 +46,14 @@ export default function EditarOrcamentoMensal({
   if (!editando) {
     return (
       <button
-        onClick={() => setEditando(true)}
+        onClick={() => {
+          setValor(saldoAtualCentavos !== null ? (saldoAtualCentavos / 100).toFixed(2).replace(".", ",") : "");
+          setEditando(true);
+        }}
         className="flex items-center gap-1 text-[10.5px] font-medium text-accent-strong hover:underline"
       >
         <PencilSimple size={11} />
-        Corrigir
+        {saldoAtualCentavos === null ? "Configurar saldo inicial" : "Corrigir"}
       </button>
     );
   }

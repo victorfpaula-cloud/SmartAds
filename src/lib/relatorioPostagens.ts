@@ -50,8 +50,8 @@ interface DiaBruto {
 /** Relatório dia a dia dos últimos 30 dias, uma linha por dia, pra cada unidade de franquia — fonte
  * única pra tudo que envolve postagens: o download/e-mail (ver src/lib/email/relatorioPostagens.ts
  * e /api/relatorios/postagens), a página de detalhe por unidade
- * (src/app/estrategias/postagens/[contaId]/page.tsx) e a grade de cards
- * (src/app/estrategias/postagens/page.tsx). A sequência de dias sem postar é calculada desde o
+ * (src/app/(app)/estrategias/postagens/[contaId]/page.tsx) e a grade de cards
+ * (src/app/(app)/estrategias/postagens/page.tsx). A sequência de dias sem postar é calculada desde o
  * post mais antigo que `listarPostsInstagram` devolve (até 30 itens), não só desde o início da
  * janela de exibição — senão um hiato que já vinha de antes apareceria como se tivesse começado do
  * zero no primeiro dia do relatório, subestimando o atraso real.
@@ -302,7 +302,7 @@ const POSTAGENS_MINIMAS_CRITICO = 4;
 // post — mesma ideia da faixa usada no Semáforo (ver src/lib/semaforo.ts), só que mais folgada
 // porque aqui é contagem inteira de posts, não uma taxa como CTR. Devolve só a classificação (sem
 // cor nem texto) — cada lugar que exibe isso (o HTML do relatório aqui embaixo, e a página de
-// detalhe no app, ver src/app/estrategias/postagens/[contaId]/page.tsx) decide sua própria cor,
+// detalhe no app, ver src/app/(app)/estrategias/postagens/[contaId]/page.tsx) decide sua própria cor,
 // mas o limiar é um só, definido aqui.
 export function classificarComparativoRede(totalPostagens: number, media: number): ComparativoRede {
   if (media <= 0) return "sem_base";
