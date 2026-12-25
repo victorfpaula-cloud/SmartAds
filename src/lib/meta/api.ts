@@ -1,4 +1,4 @@
-import { BASE_URL, obterTokenValido } from "./token";
+import { BASE_URL, ErroMetaNaoConectado, obterTokenValido } from "./token";
 import { resolverConexaoId, conexaoIdDoAtivo } from "./conexao";
 import { ErroGraphAPIException } from "./erros";
 import type { Localizacao, Publico } from "./tipos";
@@ -1280,7 +1280,7 @@ export async function obterInsightsRelatorio(
 // ============================================================================
 
 const CAMPOS_CAMPANHA =
-  "id,name,status,effective_status,objective,daily_budget,lifetime_budget,budget_remaining,start_time,stop_time";
+  "id,name,status,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time";
 
 export interface CampanhaMeta {
   id: string;
@@ -1290,7 +1290,6 @@ export interface CampanhaMeta {
   objective: string;
   daily_budget?: string;
   lifetime_budget?: string;
-  budget_remaining?: string;
   start_time?: string;
   stop_time?: string;
 }
@@ -1300,6 +1299,57 @@ export interface PaginaCampanhas {
   proximoCursor: string | null;
 }
 
+/** A Meta não deu conta do pedido (erro dela, resposta cortada ou 30 s sem resposta): vale repetir pedindo
+ * menos. Erro com motivo (permissão, conexão vencida, limite de chamadas) daria o mesmo de novo. */
+function pedidoPesado(erro: unknown): boolean {
+  if (erro instanceof ErroMetaNaoConectado) return false;
+  const codigo = erro instanceof ErroGraphAPIException ? erro.original?.code : undefined;
+  return codigo === undefined || codigo === 1 || codigo === 2;
+}
+
+interface LeituraPaginada<T> {
+  itens: T[];
+  proximoCursor: string | null;
+  /** O tamanho de página que passou. */
+  limite: number;
+}
+
+/** Uma página de uma lista. Conta com muita coisa: a Meta às vezes desiste da página inteira, e metade
+ * costuma passar. */
+async function lerPagina<T>(caminho: string, fields: string, limite: number, after?: string): Promise<LeituraPaginada<T>> {
+  const ler = async (limit: number): Promise<LeituraPaginada<T>> => {
+    const dados = await chamar<{ data: T[]; paging?: { cursors?: { after?: string }; next?: string } }>(caminho, {
+      query: { fields, limit, after },
+    });
+    return { itens: dados.data, proximoCursor: dados.paging?.next ? dados.paging.cursors?.after ?? null : null, limite: limit };
+  };
+  return ler(limite).catch((erro) => {
+    if (limite < 20 || !pedidoPesado(erro)) throw erro;
+    return ler(Math.ceil(limite / 2));
+  });
+}
+
+/** Lista que passa deste tempo vira erro: quem chamou fica com o que já tinha, e a rotina não estoura. */
+const TEMPO_DA_LISTA_MS = 75_000;
+
+/** A lista toda, até `maximo` itens (trava de segurança). Conta itens, e não páginas: depois de uma recusa
+ * as páginas vêm pela metade, e contando páginas a conta grande perderia o fim da lista. */
+async function lerLista<T>(caminho: string, fields: string, porPagina: number, maximo: number): Promise<T[]> {
+  const itens: T[] = [];
+  const prazo = Date.now() + TEMPO_DA_LISTA_MS;
+  let limite = porPagina;
+  let after: string | undefined;
+  for (let restam = maximo; restam > 0; restam -= limite) {
+    if (Date.now() > prazo) throw new Error("A Meta demorou demais para mandar a lista inteira.");
+    const pagina = await lerPagina<T>(caminho, fields, limite, after);
+    itens.push(...pagina.itens);
+    limite = pagina.limite; // recusou uma vez: não pede a página inteira de novo
+    if (!pagina.proximoCursor) break;
+    after = pagina.proximoCursor;
+  }
+  return itens;
+}
+
 /** Paginado (padrão 10 por página) — contas com muitas campanhas (dezenas ou centenas) travavam
  * a tela "Campanhas no ar" carregando tudo de uma vez só. Passa `after` (cursor devolvido na
  * página anterior) pra buscar a próxima leva. */
@@ -1307,14 +1357,24 @@ export async function listarCampanhas(
   adAccountId: string,
   opcoes: { limit?: number; after?: string } = {}
 ): Promise<PaginaCampanhas> {
-  const dados = await chamar<{ data: CampanhaMeta[]; paging?: { cursors?: { after?: string }; next?: string } }>(
-    `${adAccountId}/campaigns`,
-    { query: { fields: CAMPOS_CAMPANHA, limit: opcoes.limit ?? 10, after: opcoes.after } }
+  const pagina = await lerPagina<CampanhaMeta>(`${adAccountId}/campaigns`, CAMPOS_CAMPANHA, opcoes.limit ?? 10, opcoes.after);
+  return { campanhas: pagina.itens, proximoCursor: pagina.proximoCursor };
+}
+
+/** Campanhas pelo número, numa chamada só (até 50, o teto da Meta). Chamar dentro de `comContaMeta`: o número
+ * não diz de qual conexão a campanha é. */
+export async function obterCampanhas(ids: string[]): Promise<CampanhaMeta[]> {
+  return Object.values(
+    await chamar<Record<string, CampanhaMeta>>("", { query: { ids: ids.slice(0, 50).join(","), fields: CAMPOS_CAMPANHA } })
   );
-  return {
-    campanhas: dados.data,
-    proximoCursor: dados.paging?.next ? dados.paging.cursors?.after ?? null : null,
-  };
+}
+
+/** As campanhas da conta, até `maximo`: raríssima conta de agência chega perto disso. */
+export async function listarTodasCampanhas(
+  adAccountId: string,
+  { porPagina = 50, maximo = 250 }: { porPagina?: number; maximo?: number } = {}
+): Promise<CampanhaMeta[]> {
+  return lerLista<CampanhaMeta>(`${adAccountId}/campaigns`, CAMPOS_CAMPANHA, porPagina, maximo);
 }
 
 export interface CriativoCampanha {
@@ -1406,30 +1466,35 @@ export async function contaDeAnuncioDoObjeto(objetoId: string): Promise<string |
   return d.account_id ? `act_${d.account_id}` : null;
 }
 
+/** De qual conta de anúncio e de qual campanha é um conjunto (quem muda o orçamento só tem o id dele). */
+export async function donoDoConjunto(adsetId: string): Promise<{ conta: string | null; campanhaId: string | null }> {
+  const d = await chamar<{ account_id?: string; campaign_id?: string }>(adsetId, { query: { fields: "account_id,campaign_id" } });
+  return { conta: d.account_id ? `act_${d.account_id}` : null, campanhaId: d.campaign_id ?? null };
+}
+
+/** Uma campanha só, com os conjuntos dela: confere como ela ficou depois de pausar, ativar ou mudar o
+ * orçamento, sem reler a conta inteira. */
+export async function obterCampanhaComConjuntos(
+  campanhaId: string
+): Promise<{ campanha: CampanhaMeta; conjuntos: ConjuntoResumoMeta[] }> {
+  const { adsets, ...campanha } = await chamar<CampanhaMeta & { adsets?: { data?: Array<Omit<ConjuntoResumoMeta, "campaign_id">> } }>(
+    campanhaId,
+    { query: { fields: `${CAMPOS_CAMPANHA},adsets.limit(100){id,effective_status,daily_budget,lifetime_budget,start_time,end_time}` } }
+  );
+  return { campanha, conjuntos: (adsets?.data ?? []).map((c) => ({ ...c, campaign_id: campanhaId })) };
+}
+
 /** Conjuntos de anúncios da conta (id da campanha, status e orçamento). O SmartAds cria as campanhas
  * com o orçamento no CONJUNTO (ver criarConjuntoDeAnuncios), então `daily_budget` na campanha vem
- * vazio — o orçamento real de cada campanha é a soma dos conjuntos dela. Até 4 páginas de 100. */
+ * vazio — o orçamento real de cada campanha é a soma dos conjuntos dela. Até 400. */
 export async function listarConjuntosDaConta(adAccountId: string): Promise<ConjuntoResumoMeta[]> {
-  const todos: ConjuntoResumoMeta[] = [];
-  let after: string | undefined;
-  for (let pagina = 0; pagina < 4; pagina++) {
-    const dados = await chamar<{
-      data: ConjuntoResumoMeta[];
-      paging?: { cursors?: { after?: string }; next?: string };
-    }>(`${adAccountId}/adsets`, {
-      query: { fields: "id,campaign_id,effective_status,daily_budget,lifetime_budget,start_time,end_time", limit: 100, after },
-    });
-    todos.push(...dados.data);
-    if (!dados.paging?.next) break;
-    after = dados.paging.cursors?.after;
-  }
-  return todos;
+  const campos = "id,campaign_id,effective_status,daily_budget,lifetime_budget,start_time,end_time";
+  return lerLista<ConjuntoResumoMeta>(`${adAccountId}/adsets`, campos, 100, 400);
 }
 
 /** "Ativa" de verdade — não só effective_status "ACTIVE" sozinho: uma campanha com stop_time no
- * passado continua voltando como ACTIVE da Meta às vezes (mesmo caso corrigido em
- * PainelCampanhasDaConta/statusExibicao, campanha com fim no passado marcada como "Ativa"), então o
- * prazo é checado aqui também. */
+ * passado continua voltando como ACTIVE da Meta às vezes (mesmo caso de statusDaCampanha, em
+ * src/lib/campanhasExibicao.ts), então o prazo é checado aqui também. */
 export function campanhaAtivaAgora(campanha: Pick<CampanhaMeta, "effective_status" | "stop_time">): boolean {
   if (campanha.effective_status !== "ACTIVE") return false;
   if (campanha.stop_time && new Date(campanha.stop_time).getTime() < Date.now()) return false;
@@ -1447,25 +1512,13 @@ export interface ResumoCampanhasAtivas {
  * quanto a comparação do boost automático ("isso é quanto % do orçamento diário total da conta").
  * Campanha com orçamento vitalício (lifetime_budget, sem daily_budget) entra na contagem mas não na
  * soma de orçamento — não tem como converter isso numa taxa diária confiável sem saber quanto já
- * rodou do período. Pagina até 5 páginas (250 campanhas) como trava de segurança; raríssima conta
- * de agência chega perto disso. */
+ * rodou do período. */
 export async function obterResumoCampanhasAtivas(adAccountId: string): Promise<ResumoCampanhasAtivas> {
-  let quantidade = 0;
-  let orcamentoDiarioCentavos = 0;
-  let after: string | undefined;
-
-  for (let pagina = 0; pagina < 5; pagina++) {
-    const { campanhas, proximoCursor } = await listarCampanhas(adAccountId, { limit: 50, after });
-    for (const campanha of campanhas) {
-      if (!campanhaAtivaAgora(campanha)) continue;
-      quantidade += 1;
-      if (campanha.daily_budget) orcamentoDiarioCentavos += Number(campanha.daily_budget);
-    }
-    if (!proximoCursor) break;
-    after = proximoCursor;
-  }
-
-  return { quantidade, orcamentoDiarioCentavos };
+  const ativas = (await listarTodasCampanhas(adAccountId)).filter((c) => campanhaAtivaAgora(c));
+  return {
+    quantidade: ativas.length,
+    orcamentoDiarioCentavos: ativas.reduce((total, c) => total + Number(c.daily_budget ?? 0), 0),
+  };
 }
 
 // ============================================================================

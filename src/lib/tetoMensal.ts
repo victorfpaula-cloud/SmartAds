@@ -1,7 +1,7 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import {
   campanhaAtivaAgora,
-  listarCampanhas,
+  listarTodasCampanhas,
   listarConjuntosDaConta,
   obterInsightsConta,
 } from "@/lib/meta/api";
@@ -123,18 +123,8 @@ async function coletar(contaId: string, agora: Date): Promise<Coleta | null> {
   let campanhasLidas = true;
   try {
     const [todas, conjuntos] = await Promise.all([
-      (async () => {
-        // Até 3 páginas (300 campanhas): uma ativa fora da 1ª página ficaria fora da projeção.
-        const lista = [];
-        let after: string | undefined;
-        for (let i = 0; i < 3; i++) {
-          const pagina = await listarCampanhas(conta.adAccountId, { limit: 100, after });
-          lista.push(...pagina.campanhas);
-          if (!pagina.proximoCursor) break;
-          after = pagina.proximoCursor;
-        }
-        return lista;
-      })(),
+      // Uma ativa fora da 1ª página ficaria fora da projeção.
+      listarTodasCampanhas(conta.adAccountId, { porPagina: 100, maximo: 300 }),
       listarConjuntosDaConta(conta.adAccountId),
     ]);
     const porId = new Map<string, CampanhaNoPlano>();

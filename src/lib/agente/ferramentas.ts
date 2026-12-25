@@ -73,7 +73,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "listar_unidades",
-    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, saldo e estado do boost.",
+    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, saldo e estado do boost. listaAntigaDe preenchido = a última leitura das campanhas falhou nessa conta; o número é dessa data (listar_campanhas lê agora).",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/unidades${qs({ empresa: uuid(a, "empresa_id") })}` }),
@@ -108,7 +108,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "listar_campanhas",
-    descricao: "Campanhas de uma conta (nome, status, orçamento, gasto), direto da Meta. Use 'depois' para a próxima página.",
+    descricao: "Campanhas de uma conta (nome, status, orçamento, gasto), direto da Meta. conjuntoId é o conjunto de anúncios que guarda o valor (null = o valor está dividido entre vários). Gasto null = a Meta não respondeu agora, não é zero. Use 'depois' para a próxima página.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA, depois: { type: "string", description: "Cursor da página seguinte." } }, ["empresa_id", "conta_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/campanhas/status${qs({ contaId: uuid(a, "conta_id"), after: texto(a, "depois", false) })}`, empresaId: uuid(a, "empresa_id") }),
@@ -232,7 +232,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     descricao: "Muda o orçamento de uma campanha (do conjunto de anúncios). Há teto de gasto para agentes.",
     somenteLeitura: false,
     entrada: obj(
-      { ...EMPRESA, ...CONTA, adset_id: { type: "string" }, tipo: { type: "string", enum: ["diario", "vitalicio"] }, valor_centavos: { type: "integer" } },
+      { ...EMPRESA, ...CONTA, adset_id: { type: "string", description: "conjuntoId da campanha (listar_campanhas)." }, tipo: { type: "string", enum: ["diario", "vitalicio"] }, valor_centavos: { type: "integer" } },
       ["empresa_id", "conta_id", "adset_id", "tipo", "valor_centavos"]
     ),
     montar: (a) => {

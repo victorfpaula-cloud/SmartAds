@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { campanhaAtivaAgora, listarCampanhas, obterCriativosPorCampanha, obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/api";
+import { campanhaAtivaAgora, listarTodasCampanhas, obterCriativosPorCampanha, obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/api";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
@@ -48,19 +48,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const r = await comContaMeta(contaId, async () => {
-      const [{ campanhas }, linhasHoje, linhasOntem, criativos] = await Promise.all([
-        (async () => {
-          // Até 3 páginas: conta com muitas campanhas antigas não esconde uma ativa.
-          const todas = [];
-          let after: string | undefined;
-          for (let i = 0; i < 3; i++) {
-            const p = await listarCampanhas(act, { limit: 100, after });
-            todas.push(...p.campanhas);
-            if (!p.proximoCursor) break;
-            after = p.proximoCursor;
-          }
-          return { campanhas: todas };
-        })(),
+      const [campanhas, linhasHoje, linhasOntem, criativos] = await Promise.all([
+        // Conta com muitas campanhas antigas não esconde uma ativa.
+        listarTodasCampanhas(act, { porPagina: 100, maximo: 300 }),
         obterInsightsRelatorio(act, { nivel: "campaign", desde: hoje, ate: hoje }),
         obterInsightsRelatorio(act, { nivel: "campaign", desde: ontem, ate: ontem }),
         obterCriativosPorCampanha(act).catch(() => null),

@@ -19,6 +19,9 @@ import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
 import { ajustarPorInvestimento, custoPorMil, julgarPorInvestimento, variacao } from "@/lib/analiseResumo";
 import { gerarAlertas } from "@/lib/alertas";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
+import ListaDeCampanhas from "@/components/campanhas/ListaDeCampanhas";
+import { lerUltimaLista } from "@/lib/listaDeCampanhas";
+import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +44,7 @@ type Busca = { aba?: string; dias?: string; cmp?: string };
 
 /** Tudo de UMA unidade, em abas: Resumo (números do período, custo justo, simulador), Boost,
  * Campanhas, Posts, Financeiro (com o botão de adicionar saldo) e Ajustes. Só lê o que o app já
- * guarda; os melhores posts e o plano do teto buscam na Meta depois que a pessoa abre a aba. */
+ * guarda; as campanhas, os melhores posts e o plano do teto buscam na Meta depois que a pessoa abre a aba. */
 export default async function UnidadePage({
   params,
   searchParams,
@@ -55,7 +58,7 @@ export default async function UnidadePage({
   const comparar = searchParams.cmp !== "0";
   const db = criarClienteAdmin();
   // Tudo de uma vez: antes cada leitura esperava a anterior.
-  const [ambiente, acesso, { data: conta }, { data: fin }, { data: boosts }] = await Promise.all([
+  const [ambiente, acesso, { data: conta }, { data: fin }, { data: boosts }, ultimaLista] = await Promise.all([
     exigirAmbiente(),
     lerAcesso(),
     db
@@ -76,6 +79,7 @@ export default async function UnidadePage({
       .eq("conta_id", contaId)
       .order("created_at", { ascending: false })
       .limit(1),
+    aba === "campanhas" ? lerUltimaLista(contaId) : null,
   ]);
   const cliente = (Array.isArray(conta?.smartads_clientes) ? conta?.smartads_clientes[0] : conta?.smartads_clientes) as
     | { id: string; nome: string; empresa_id: string | null; email_relatorio: string | null }
@@ -157,13 +161,18 @@ export default async function UnidadePage({
           </section>
         )}
 
-        {aba === "campanhas" && (
-          <section className="flex flex-col gap-3">
+        {aba === "campanhas" && ultimaLista && (
+          <section className="flex flex-col gap-4">
             <Link href={`/campanhas/nova/${contaId}`} className="rounded-xl bg-accent px-4 py-3 text-center text-sm font-semibold text-on-accent hover:bg-accent-strong">
               + Nova campanha em {cliente.nome}
             </Link>
+            <ListaDeCampanhas
+              key={contaId}
+              contaId={contaId}
+              ultima={ultimaLista}
+              semSaldo={contaSemSaldo(saldo, fin?.conta_pre_paga as boolean | null)}
+            />
             <div className="cartao-vidro divide-y divide-white/5 overflow-hidden">
-              <Atalho href={`/campanhas/conta/${contaId}`} titulo="Campanhas no ar" detalhe="Ver, pausar e ajustar as campanhas desta unidade" />
               <Atalho href="/campanhas/24h" titulo="Últimas 24h" detalhe="O que o tráfego pago entregou hoje e ontem" />
               <Atalho href="/delivery" titulo="Delivery" detalhe="Links do iFood e do WhatsApp" />
             </div>

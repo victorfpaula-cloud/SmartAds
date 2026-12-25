@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Lightning, WarningCircle } from "@phosphor-icons/react";
 import ModalBoostAutomatico, { type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { quandoFoi } from "@/lib/campanhasExibicao";
 import type { UnidadeRedeResumo } from "@/lib/campanhasRede";
 
 // Colunas de largura FIXA (só a da unidade estica): com `auto` cada linha calculava a própria
@@ -113,6 +114,7 @@ export default function LinhaUnidadeRede({
               {unidade.clienteNome}
             </p>
             <p className="truncate text-[10.5px] text-neutral-600">{unidade.contaNome}</p>
+            {unidade.listaAntigaDe && <p className="text-xs text-warn">Lista de {quandoFoi(unidade.listaAntigaDe)}</p>}
           </div>
         </Link>
 

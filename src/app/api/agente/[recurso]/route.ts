@@ -61,6 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           unidade: u.clienteNome,
           campanhasAtivas: u.campanhasAtivas,
           gastoMesCentavos: u.gastoMesCentavos,
+          listaAntigaDe: u.listaAntigaDe,
           semSaldo: u.semSaldo,
           boost: {
             ativo: u.boost.ativo,
