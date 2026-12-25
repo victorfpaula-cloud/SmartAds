@@ -6,18 +6,24 @@ import {
   classificarComparativoRede,
   calcularEstatisticasStories,
   formatarMediaStories,
+  horaDaLeitura,
+  horaDeLerDeNovo,
   type ComparativoRede,
 } from "@/lib/relatorioPostagens";
+import { quandoFoi } from "@/lib/campanhasExibicao";
 import { diasEntreEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { WarningCircle, InstagramLogo, DownloadSimple, GridFour, CircleDashed, FilmStrip, CheckCircle, Clock, ImageBroken, LinkBreak } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import BotaoAtualizarRadar from "./BotaoAtualizarRadar";
 import BotaoEnviarRelatorio from "./BotaoEnviarRelatorio";
+import LeituraDoRadar from "./LeituraDoRadar";
 
 export const dynamic = "force-dynamic";
 
 const FUSO_HORARIO = "America/Sao_Paulo";
 const DIAS_LIMITE_ATENCAO = 5;
+/** Unidade lida bem antes das outras mostra a própria hora no cartão. */
+const ATRASO_QUE_AVISA_MS = 30 * 60 * 1000;
 
 function formatarData(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: FUSO_HORARIO });
@@ -43,6 +49,8 @@ interface CardData {
   /** Total de stories na janela de 30 dias (desde que a coleta começou). */
   storiesMes: number;
   storiesComparativo: ComparativoRede | null;
+  /** Quando os posts foram lidos, só se faz mais de um dia (o Instagram dela está falhando). */
+  leituraAntiga: string | null;
 }
 
 type Filtro = "todas" | "atras" | "hoje" | "story";
@@ -59,13 +67,11 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
   // grade usava obterUltimasPostagensPorUnidade, uma busca separada que batia na Meta de novo e
   // calculava "dias sem postar" com sua própria lógica, correndo o risco de um dia divergir do que
   // o relatório mostra pra mesma unidade.
-  const unidadesRelatorio = await obterRelatorioPostagens((await lerAmbiente())?.id);
+  // Abre com a última leitura guardada; LeituraDoRadar busca a nova por trás quando ela já tem mais de
+  // meia hora.
+  const unidadesRelatorio = await obterRelatorioPostagens((await lerAmbiente())?.id, "guardado");
   const agora = Date.now();
-  const horaVerificacao = new Date(agora).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: FUSO_HORARIO,
-  });
+  const lidoEm = horaDaLeitura(unidadesRelatorio);
 
   const vinculadas = unidadesRelatorio.filter((u) => u.instagramVinculado);
   const mediaRede =
@@ -93,6 +99,7 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
       storiesMediaDia: statsStories.porConta.get(u.contaId)?.mediaDia ?? null,
       storiesMes: statsStories.porConta.get(u.contaId)?.total ?? 0,
       storiesComparativo: statsStories.porConta.get(u.contaId)?.comparativo ?? null,
+      leituraAntiga: u.instagramVinculado && u.lidoEm !== null && lidoEm !== null && Date.parse(lidoEm) - Date.parse(u.lidoEm) > ATRASO_QUE_AVISA_MS ? u.lidoEm : null,
     };
   });
 
@@ -135,7 +142,10 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
               {" · "}
               {postaramHoje.length} postaram hoje
             </p>
-            <p className="mt-1 text-[11px] text-neutral-600">Verificado às {horaVerificacao} · toque numa unidade para ver os últimos 30 dias</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              <LeituraDoRadar lidoEm={lidoEm} velha={horaDeLerDeNovo(lidoEm, agora)} />
+              <span className="block">Toque numa unidade para ver os últimos 30 dias.</span>
+            </p>
           </div>
           <div className="flex w-full min-w-0 flex-wrap items-start gap-2 sm:w-auto sm:shrink-0">
             <BotaoAtualizarRadar />
@@ -283,6 +293,7 @@ function CardUnidade({ unidade, mediaPosts, mediaStories }: { unidade: CardData;
           {e.rotulo}
         </span>
       </header>
+      {unidade.leituraAntiga && <p className="relative mt-1 text-xs text-warn">Posts lidos {quandoFoi(unidade.leituraAntiga)}</p>}
 
       {chave === "semInsta" && (
         <div className="relative mt-3 flex flex-col items-center gap-1.5 rounded-xl bg-white/[0.04] px-3 py-5 text-center">

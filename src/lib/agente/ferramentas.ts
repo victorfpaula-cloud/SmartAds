@@ -94,7 +94,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "ver_radar_posts",
-    descricao: "Radar de posts: último post, posts em 30 dias e stories de hoje de cada unidade de uma franquia.",
+    descricao: "Radar de posts: último post, posts em 30 dias e stories de hoje de cada unidade de uma franquia. lidoEm = quando os posts foram lidos no Instagram (a leitura é refeita se tiver mais de meia hora).",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/radar${qs({ empresa: uuid(a, "empresa_id") })}` }),

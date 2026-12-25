@@ -28,7 +28,8 @@ export interface DadosDetalheRadar {
   instagram: string | null;
   resumo: Array<{ selo: string; midia: string; texto: string }>;
   dias: DiaDetalheRadar[];
-  geradoEm: string;
+  /** De quando são os números, e não de quando o botão foi tocado. */
+  lidoEm: string;
 }
 
 export async function baixarPdfDetalheRadar(d: DadosDetalheRadar): Promise<void> {
@@ -101,7 +102,7 @@ export async function baixarPdfDetalheRadar(d: DadosDetalheRadar): Promise<void>
   });
   y += altCard + 16;
 
-  texto(`Gerado pelo SmartAds em ${new Date(d.geradoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · últimos 30 dias`, M, A - 22, 7.5, COR.fraco);
+  texto(`Posts lidos pelo SmartAds em ${new Date(d.lidoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · últimos 30 dias`, M, A - 22, 7.5, COR.fraco);
 
   const slug = d.unidade.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   doc.save(`radar-de-posts-${slug}.pdf`);

@@ -8,11 +8,13 @@ import {
   calcularEstatisticasStories,
   descricaoTotalStories,
   formatarMediaStories,
+  horaDeLerDeNovo,
   ROTULO_COMPARATIVO,
   type DiaRelatorioPostagem,
   type ComparativoRede,
 } from "@/lib/relatorioPostagens";
 import BotaoBaixarDetalhe from "./BotaoBaixarDetalhe";
+import LeituraDoRadar from "../LeituraDoRadar";
 import type { DadosDetalheRadar } from "@/lib/radarDetalhePdf";
 import { WarningCircle, InstagramLogo } from "@phosphor-icons/react/dist/ssr";
 
@@ -32,7 +34,7 @@ const CLASSE_COMPARATIVO: Record<ComparativoRede, string> = {
  * depende das outras — mesmo custo que a tela de baixar/enviar já paga. */
 export default async function DetalhePostagensPage({ params }: { params: Promise<{ contaId: string }> }) {
   const { contaId } = await params;
-  const unidades = await obterRelatorioPostagens((await lerAmbiente())?.id);
+  const unidades = await obterRelatorioPostagens((await lerAmbiente())?.id, "guardado");
   const unidade = unidades.find((u) => u.contaId === contaId);
   if (!unidade) notFound();
 
@@ -48,7 +50,7 @@ export default async function DetalhePostagensPage({ params }: { params: Promise
   const dadosPdf: DadosDetalheRadar = {
     unidade: unidade.clienteNome,
     instagram: unidade.instagramUsername ?? null,
-    geradoEm: new Date().toISOString(),
+    lidoEm: unidade.lidoEm ?? new Date().toISOString(),
     resumo: unidade.instagramVinculado
       ? [
           {
@@ -100,6 +102,11 @@ export default async function DetalhePostagensPage({ params }: { params: Promise
           </h1>
           {unidade.instagramVinculado && <BotaoBaixarDetalhe dados={dadosPdf} />}
           </div>
+          {unidade.instagramVinculado && (
+            <p className="mt-1 text-xs text-neutral-500">
+              <LeituraDoRadar lidoEm={unidade.lidoEm} velha={horaDeLerDeNovo(unidade.lidoEm)} />
+            </p>
+          )}
           {unidade.instagramVinculado && (
             // Subcard discreto: selo de saúde à esquerda (coluna fixa, pros textos alinharem) e
             // "mídia · números" na frente — feed/Reels numa linha, stories na outra.
