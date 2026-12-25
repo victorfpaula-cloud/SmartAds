@@ -23,7 +23,7 @@ export default async function RelatoriosPage() {
         </p>
         <div className="mt-4">
           <AbasRelatorios ativa="resumo" />
-          {ambiente?.tipo === "franquia" && <RelatorioDaRede mesPadrao={mes.mes} rotuloMes={mes.rotulo} podeEnviar={!acesso.restrito} />}
+          {ambiente?.tipo === "franquia" && <RelatorioDaRede empresaId={ambiente.id} mesPadrao={mes.mes} rotuloMes={mes.rotulo} podeEnviar={!acesso.restrito} />}
           <PainelRelatorios />
         </div>
       </main>

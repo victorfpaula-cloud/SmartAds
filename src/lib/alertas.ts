@@ -55,15 +55,39 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
   const add = (a: Omit<Alerta, "id">, c: ContaFinanceiro) =>
     alertas.push({ ...a, id: `${a.categoria}:${c.contaId}:${a.titulo}`, unidade: a.unidade || c.clienteNome });
 
-  const { data: tetos } = await supabase
-    .from("smartads_contas_meta")
-    .select("id, teto_mensal_centavos")
-    .in("id", contas.map((c) => c.contaId))
-    .not("teto_mensal_centavos", "is", null);
+  // Tudo que os avisos usam, lido de uma vez: uma consulta esperando a outra somava segundos no Início.
+  const ids = contas.map((c) => c.contaId);
+  const ativas = contas.filter((c) => c.boostAutomaticoAtivo).map((c) => c.contaId);
+  const tresDiasAtras = new Date(agora.getTime() - 3 * 86_400_000).toISOString();
+  const [{ data: tetos }, ciclos, { data: falhas }, { data: radar }, { data: ativasCache }, { data: semanas }] = await Promise.all([
+    supabase.from("smartads_contas_meta").select("id, teto_mensal_centavos").in("id", ids).not("teto_mensal_centavos", "is", null),
+    // Ritmo do saldo por ciclo de recarga (calculado pelo cron diário / ao abrir a tela).
+    lerCiclosEmCache(ids).catch(() => new Map()),
+    // Falhas do boost nos últimos 3 dias.
+    supabase
+      .from("smartads_boost_automatico_log")
+      .select("conta_id, erro_mensagem, created_at")
+      .in("conta_id", ativas)
+      .eq("sucesso", false)
+      .gte("created_at", tresDiasAtras)
+      .order("created_at", { ascending: false }),
+    // Último post do Radar, só com cache recente.
+    supabase
+      .from("smartads_relatorio_postagens_cache")
+      .select("conta_id, dia_calculado, ultimo_post_dia")
+      .in("conta_id", ids)
+      .gte("dia_calculado", diaEmSaoPaulo(tresDiasAtras)),
+    // Campanhas ativas da última leitura (2x/dia).
+    supabase.from("smartads_campanhas_rede_cache").select("conta_id, nome, fim_em").in("conta_id", ids),
+    // Alcance do Instagram: última semana (7) e a semana anterior (1007), da Saúde da rede.
+    supabase
+      .from("smartads_saude_rede_cache")
+      .select("conta_id, dias, dados, calculado_em")
+      .in("conta_id", ids)
+      .in("dias", [7, 1007])
+      .not("dados", "is", null),
+  ]);
   const tetoPorConta = new Map((tetos ?? []).map((t) => [t.id as string, t.teto_mensal_centavos as number]));
-
-  // Ritmo do saldo por ciclo de recarga (calculado pelo cron diário / ao abrir a tela).
-  const ciclos = await lerCiclosEmCache(contas.map((c) => c.contaId)).catch(() => new Map());
 
   for (const c of contas) {
     const u = c.clienteNome;
@@ -143,34 +167,17 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
     }
   }
 
-  // Boost: falhas nos últimos 3 dias (só contas com o boost ligado)
-  const ativas = contas.filter((c) => c.boostAutomaticoAtivo).map((c) => c.contaId);
-  if (ativas.length > 0) {
-    const desde = new Date(agora.getTime() - 3 * 86_400_000).toISOString();
-    const { data: falhas } = await supabase
-      .from("smartads_boost_automatico_log")
-      .select("conta_id, erro_mensagem, created_at")
-      .in("conta_id", ativas)
-      .eq("sucesso", false)
-      .gte("created_at", desde)
-      .order("created_at", { ascending: false });
-    const vistas = new Set<string>();
-    for (const f of falhas ?? []) {
-      if (vistas.has(f.conta_id)) continue;
-      vistas.add(f.conta_id);
-      const c = porId.get(f.conta_id);
-      if (!c) continue;
-      add({ severidade: "atencao", categoria: "boost", unidade: c.clienteNome, titulo: "Boost falhou nos últimos dias", detalhe: String(f.erro_mensagem ?? "Erro ao criar a campanha.").slice(0, 160), href: "/boost" }, c);
-    }
+  // Boost: falhas nos últimos 3 dias (só contas com o boost ligado), a mais recente de cada conta
+  const vistas = new Set<string>();
+  for (const f of falhas ?? []) {
+    if (vistas.has(f.conta_id)) continue;
+    vistas.add(f.conta_id);
+    const c = porId.get(f.conta_id);
+    if (!c) continue;
+    add({ severidade: "atencao", categoria: "boost", unidade: c.clienteNome, titulo: "Boost falhou nos últimos dias", detalhe: String(f.erro_mensagem ?? "Erro ao criar a campanha.").slice(0, 160), href: "/boost" }, c);
   }
 
-  // Postagens paradas (último post do Radar, só com cache recente)
-  const idsComIg = contas.map((c) => c.contaId);
-  const { data: radar } = await supabase
-    .from("smartads_relatorio_postagens_cache")
-    .select("conta_id, dia_calculado, ultimo_post_dia")
-    .in("conta_id", idsComIg)
-    .gte("dia_calculado", diaEmSaoPaulo(new Date(agora.getTime() - 3 * 86_400_000).toISOString()));
+  // Postagens paradas (último post do Radar)
   for (const r of radar ?? []) {
     const c = porId.get(r.conta_id);
     if (!c || !r.ultimo_post_dia) continue;
@@ -180,11 +187,7 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
     }
   }
 
-  // Campanhas ativas: terminando em breve e ativas sem gastar (do cache das campanhas da rede, 2x/dia)
-  const { data: ativasCache } = await supabase
-    .from("smartads_campanhas_rede_cache")
-    .select("conta_id, nome, fim_em")
-    .in("conta_id", idsComIg);
+  // Campanhas ativas: terminando em breve e ativas sem gastar
   const agoraMs = agora.getTime();
   const porContaCamp = new Map<string, Array<{ nome: string; fim_em: string | null }>>();
   for (const l of ativasCache ?? []) porContaCamp.set(l.conta_id, [...(porContaCamp.get(l.conta_id) ?? []), l]);
@@ -214,13 +217,7 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
     }
   }
 
-  // Queda forte de alcance do Instagram: última semana contra a semana anterior (Saúde da rede)
-  const { data: semanas } = await supabase
-    .from("smartads_saude_rede_cache")
-    .select("conta_id, dias, dados, calculado_em")
-    .in("conta_id", idsComIg)
-    .in("dias", [7, 1007])
-    .not("dados", "is", null);
+  // Queda forte de alcance do Instagram: última semana contra a semana anterior
   const alcancePorConta = new Map<string, { atual?: number; anterior?: number; recente: boolean }>();
   for (const l of semanas ?? []) {
     const alc = (l.dados as any)?.instagram?.alcance;

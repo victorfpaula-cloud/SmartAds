@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Cabecalho from "@/components/Cabecalho";
+import Esqueleto from "@/components/Esqueleto";
 import { exigirAmbiente } from "@/lib/ambiente";
 import VoltarParaContas from "@/components/VoltarParaContas";
 import ResumoNumeros, { periodoDaBusca } from "@/components/ResumoNumeros";
@@ -16,10 +18,14 @@ export default async function EstrategiasPage({ searchParams }: { searchParams: 
         <h1 className="font-display text-3xl font-bold">Início</h1>
         <p className="mt-1 text-sm text-neutral-400">{ambiente.nome} · o que precisa de você hoje.</p>
         <div className="mt-6">
-          <PainelEstrategias empresaId={ambiente.id} />
+          <Suspense fallback={<Esqueleto alturas={[220, 96, 116, 116]} telaCheia />}>
+            <PainelEstrategias empresaId={ambiente.id} />
+          </Suspense>
         </div>
         <div className="mt-8">
-          <ResumoNumeros empresaId={ambiente.id} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base="/estrategias" />
+          <Suspense fallback={<Esqueleto alturas={[96, 96]} />}>
+            <ResumoNumeros empresaId={ambiente.id} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base="/estrategias" />
+          </Suspense>
         </div>
       </main>
     </>

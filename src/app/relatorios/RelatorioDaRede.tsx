@@ -5,7 +5,7 @@ import { DownloadSimple, PaperPlaneTilt } from "@phosphor-icons/react";
 
 /** Relatório mensal da rede (PDF comparando as unidades). O cálculo é por etapas: o botão chama o
  * servidor várias vezes, algumas unidades por vez, e mostra o andamento. */
-export default function RelatorioDaRede({ mesPadrao, rotuloMes, podeEnviar }: { mesPadrao: string; rotuloMes: string; podeEnviar: boolean }) {
+export default function RelatorioDaRede({ empresaId, mesPadrao, rotuloMes, podeEnviar }: { empresaId: string; mesPadrao: string; rotuloMes: string; podeEnviar: boolean }) {
   const [estado, setEstado] = useState<{ texto: string; tom: "neutro" | "ok" | "erro" } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -17,7 +17,7 @@ export default function RelatorioDaRede({ mesPadrao, rotuloMes, podeEnviar }: { 
         const r = await fetch("/api/relatorio-rede", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mes: mesPadrao, enviar }),
+          body: JSON.stringify({ empresaId, mes: mesPadrao, enviar }),
         });
         const c = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(c.erro || "Falha ao calcular.");
@@ -26,7 +26,7 @@ export default function RelatorioDaRede({ mesPadrao, rotuloMes, podeEnviar }: { 
             setEstado(c.enviado ? { texto: "Enviado pro seu e-mail.", tom: "ok" } : { texto: c.motivo || "Não foi possível enviar.", tom: "erro" });
           } else {
             setEstado({ texto: "Pronto — baixando o PDF.", tom: "ok" });
-            window.location.href = `/api/relatorio-rede?mes=${mesPadrao}`;
+            window.location.href = `/api/relatorio-rede?empresa=${empresaId}&mes=${mesPadrao}`;
           }
           return;
         }

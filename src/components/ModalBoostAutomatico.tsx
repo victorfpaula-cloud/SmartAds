@@ -101,7 +101,7 @@ export default function ModalBoostAutomatico({
 
   useEffect(() => {
     fetch(`/api/contas-meta/${conta.id}/boost-automatico`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`resposta ${r.status}`))))
       .then((c) => {
         setTipoEntrega((c.tipoEntrega as TipoEntregaBoost) ?? "engajamento");
         setPostsPorDia(Number(c.postsPorDia) || 1);
@@ -109,7 +109,8 @@ export default function ModalBoostAutomatico({
         setTodosOsPosts(Boolean(c.todosOsPosts));
         setConfigCarregada(true);
       })
-      .catch(() => setConfigCarregada(true));
+      // Sem saber o que está gravado, salvar trocaria a configuração da conta pelos padrões da tela.
+      .catch(() => setErro("Não consegui ler a configuração desta conta. Feche e abra de novo."));
   }, [conta.id]);
 
   async function salvar(evento: React.FormEvent) {
@@ -334,7 +335,7 @@ export default function ModalBoostAutomatico({
 
           <button
             type="submit"
-            disabled={salvando}
+            disabled={salvando || !configCarregada}
             className="h-10 w-full rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             {salvando ? "Salvando…" : "Salvar"}

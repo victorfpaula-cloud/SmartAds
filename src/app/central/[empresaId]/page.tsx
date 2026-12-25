@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
+import Esqueleto from "@/components/Esqueleto";
 import VoltarParaContas from "@/components/VoltarParaContas";
 import ResumoNumeros, { periodoDaBusca } from "@/components/ResumoNumeros";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
@@ -22,35 +24,18 @@ const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
  * (com o boost) logo abaixo — sem atalhos que repetem o menu. */
 export default async function VisaoGeralDaContaPage({ params, searchParams }: { params: Promise<{ empresaId: string }>; searchParams: { dias?: string; cmp?: string } }) {
   const { empresaId } = await params;
-  const { data: empresa } = await criarClienteAdmin()
-    .from("smartads_empresas")
-    .select("id, nome, tipo")
-    .eq("id", empresaId)
-    .maybeSingle();
+  // Entrou direto pelo link (outro ambiente aberto, ou nenhum): trava o ambiente dessa conta pro menu e
+  // as telas seguintes.
+  const empresa = await lerAmbiente();
+  if (empresa?.id !== empresaId) {
+    const { data: outra } = await criarClienteAdmin().from("smartads_empresas").select("id").eq("id", empresaId).maybeSingle();
+    if (!outra) notFound();
+    redirect(`/api/ambiente?empresa=${outra.id}`);
+  }
+  if (empresa.tipo === "franquia") redirect("/estrategias");
 
-  if (!empresa) notFound();
-  if (empresa.tipo === "franquia") redirect(`/api/ambiente?empresa=${empresa.id}`);
-  // Entrou direto pelo link: trava o ambiente dessa conta pro menu e as telas seguintes.
-  if ((await lerAmbiente())?.id !== empresa.id) redirect(`/api/ambiente?empresa=${empresa.id}`);
-
-  const [{ unidades, atualizadoEm }, contasFin, alertas] = await Promise.all([
-    obterResumoPorUnidade({ apenasFranquia: false, empresaId }),
-    coletarFinanceiro(empresaId),
-    gerarAlertas(empresaId).catch(() => []),
-  ]);
-  const fin = contasFin[0];
-  const situacao = fin ? descreverSituacaoConta(fin.statusConta, fin.motivoDesativacao) : null;
-  const previsao = fin ? calcularPrevisaoSaldo(fin.saldoDisponivelCentavos, fin.mediaDiariaCentavos) : null;
-  const campanhasNoAr = unidades.reduce((t, u) => t + (u.semSaldo ? 0 : u.campanhasAtivas ?? 0), 0);
-  const paradasSemSaldo = unidades.reduce((t, u) => t + (u.semSaldo ? u.campanhasAtivas ?? 0 : 0), 0);
-  const gastoMes = unidades.some((u) => u.gastoMesCentavos !== null)
-    ? unidades.reduce((t, u) => t + (u.gastoMesCentavos ?? 0), 0)
-    : null;
-  const boostsNoAr = unidades.reduce((t, u) => t + (u.boost.ativo && !u.semSaldo ? u.boost.noAr : 0), 0);
-  const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
-    new Date(`${mesAtualEmSaoPaulo()}-01T00:00:00Z`)
-  );
-  const tomSituacao = { ok: "text-ok", atencao: "text-warn", critico: "text-danger", neutro: "text-neutral-400" };
+  // Uma leitura só, usada pelos números do topo e pela lista de campanhas.
+  const resumo = obterResumoPorUnidade({ apenasFranquia: false, empresaId });
 
   return (
     <>
@@ -61,9 +46,10 @@ export default async function VisaoGeralDaContaPage({ params, searchParams }: { 
           <div>
             <h1 className="font-display text-3xl font-bold">Início</h1>
             <p className="mt-1 text-sm text-neutral-400">
-              {empresa.nome} ·{" "}
-              {situacao && <span className={`font-semibold ${tomSituacao[situacao.tom]}`}>{situacao.texto}</span>}
-              {situacao?.detalhe ? ` — ${situacao.detalhe}` : ""}
+              {empresa.nome}
+              <Suspense fallback={null}>
+                <Situacao empresaId={empresaId} />
+              </Suspense>
             </p>
           </div>
           <Link
@@ -74,36 +60,85 @@ export default async function VisaoGeralDaContaPage({ params, searchParams }: { 
           </Link>
         </div>
 
-        <div className="mt-6">
-          <FilaDeAlertas alertas={alertas} />
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Numero rotulo="Campanhas no ar" valor={String(campanhasNoAr)} aviso={paradasSemSaldo > 0 ? `${paradasSemSaldo} parada${paradasSemSaldo > 1 ? "s" : ""} sem saldo` : undefined} />
-          <Numero rotulo={`Gasto em ${nomeMes}`} valor={gastoMes !== null ? reais(gastoMes) : "—"} />
-          <Numero
-            rotulo="Saldo disponível"
-            valor={fin?.saldoDisponivelCentavos != null ? reais(Math.max(fin.saldoDisponivelCentavos, 0)) : "—"}
-            aviso={previsao && previsao.dias !== null && previsao.dias <= 7 ? `acaba em ${previsao.texto}` : undefined}
-          />
-          <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} />
-        </div>
+        <Suspense fallback={<div className="mt-6"><Esqueleto alturas={[120, 180]} telaCheia /></div>}>
+          <Agora empresaId={empresaId} resumo={resumo} />
+        </Suspense>
 
         <div className="mt-8">
-          <ResumoNumeros empresaId={empresaId} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base={`/central/${empresaId}`} />
+          <Suspense fallback={<Esqueleto alturas={[96, 96]} />}>
+            <ResumoNumeros empresaId={empresaId} dias={periodoDaBusca(searchParams.dias)} comparar={searchParams.cmp !== "0"} base={`/central/${empresaId}`} />
+          </Suspense>
         </div>
 
         <div className="mt-6">
-          <PanoramaCampanhasRede
-            unidades={unidades}
-            atualizadoEm={atualizadoEm}
-            titulo={`Campanhas ativas · ${empresa.nome}`}
-            comBoost
-          />
+          <Suspense fallback={<Esqueleto alturas={[180]} />}>
+            <CampanhasDaConta nome={empresa.nome} resumo={resumo} />
+          </Suspense>
         </div>
       </main>
     </>
   );
+}
+
+const TOM_SITUACAO = { ok: "text-ok", atencao: "text-warn", critico: "text-danger", neutro: "text-neutral-400" };
+
+/** Situação da conta de anúncios na Meta, ao lado do nome. */
+async function Situacao({ empresaId }: { empresaId: string }) {
+  const fin = (await coletarFinanceiro(empresaId))[0];
+  if (!fin) return null;
+  const situacao = descreverSituacaoConta(fin.statusConta, fin.motivoDesativacao);
+  return (
+    <>
+      {" "}
+      · <span className={`font-semibold ${TOM_SITUACAO[situacao.tom]}`}>{situacao.texto}</span>
+      {situacao.detalhe ? ` — ${situacao.detalhe}` : ""}
+    </>
+  );
+}
+
+type Resumo = ReturnType<typeof obterResumoPorUnidade>;
+
+/** O que pede atenção e os quatro números de agora. */
+async function Agora({ empresaId, resumo }: { empresaId: string; resumo: Resumo }) {
+  const [{ unidades }, contasFin, alertas] = await Promise.all([
+    resumo,
+    coletarFinanceiro(empresaId),
+    gerarAlertas(empresaId).catch(() => []),
+  ]);
+  const fin = contasFin[0];
+  const previsao = fin ? calcularPrevisaoSaldo(fin.saldoDisponivelCentavos, fin.mediaDiariaCentavos) : null;
+  const campanhasNoAr = unidades.reduce((t, u) => t + (u.semSaldo ? 0 : u.campanhasAtivas ?? 0), 0);
+  const paradasSemSaldo = unidades.reduce((t, u) => t + (u.semSaldo ? u.campanhasAtivas ?? 0 : 0), 0);
+  const gastoMes = unidades.some((u) => u.gastoMesCentavos !== null)
+    ? unidades.reduce((t, u) => t + (u.gastoMesCentavos ?? 0), 0)
+    : null;
+  const boostsNoAr = unidades.reduce((t, u) => t + (u.boost.ativo && !u.semSaldo ? u.boost.noAr : 0), 0);
+  const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
+    new Date(`${mesAtualEmSaoPaulo()}-01T00:00:00Z`)
+  );
+
+  return (
+    <>
+      <div className="mt-6">
+        <FilaDeAlertas alertas={alertas} />
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Numero rotulo="Campanhas no ar" valor={String(campanhasNoAr)} aviso={paradasSemSaldo > 0 ? `${paradasSemSaldo} parada${paradasSemSaldo > 1 ? "s" : ""} sem saldo` : undefined} />
+        <Numero rotulo={`Gasto em ${nomeMes}`} valor={gastoMes !== null ? reais(gastoMes) : "—"} />
+        <Numero
+          rotulo="Saldo disponível"
+          valor={fin?.saldoDisponivelCentavos != null ? reais(Math.max(fin.saldoDisponivelCentavos, 0)) : "—"}
+          aviso={previsao && previsao.dias !== null && previsao.dias <= 7 ? `acaba em ${previsao.texto}` : undefined}
+        />
+        <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} />
+      </div>
+    </>
+  );
+}
+
+async function CampanhasDaConta({ nome, resumo }: { nome: string; resumo: Resumo }) {
+  const { unidades, atualizadoEm } = await resumo;
+  return <PanoramaCampanhasRede unidades={unidades} atualizadoEm={atualizadoEm} titulo={`Campanhas ativas · ${nome}`} comBoost />;
 }
 
 function Numero({ rotulo, valor, aviso }: { rotulo: string; valor: string; aviso?: string }) {

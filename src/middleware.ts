@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { acessoDoUsuario, apiComAmbienteLiberado } from "@/lib/acessoBase";
+import { acessoDoUsuario, apiComAmbienteLiberado, caminhoReal, idsNoTexto } from "@/lib/acessoBase";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { chaveDosCabecalhos, decidirAcesso, normalizar, formatoDeChaveValido, hashChave, type EscopoAgente } from "@/lib/agente/politica";
 import { COOKIE_VALIDACAO, VALIDADE_MS, emitirValidacao, validacaoVale } from "@/lib/validacaoSessao";
@@ -24,7 +24,6 @@ const API_LEITURA = [
 // de servidor que o middleware não carrega.
 const COOKIE_AMBIENTE = "smartads_ambiente";
 
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const sob = (caminho: string, bases: string[]) => bases.some((b) => caminho === b || caminho.startsWith(b + "/"));
 
 /** Algum id da URL (rota ou parâmetro) é de empresa/cliente/conta que NÃO está liberada pro usuário? */
@@ -125,6 +124,19 @@ async function tratarAgente(request: NextRequest, event: NextFetchEvent, chave: 
   return NextResponse.next({ request: { headers: cabecalhos } });
 }
 
+/** Sem sessão: quem abre uma página vai para o login. A chamada feita por uma tela já aberta recebe o
+ * motivo: com o redirecionamento ela lia a página de login como resposta certa, e a tela quebrava ou
+ * dizia que salvou. */
+function pedirLogin(request: NextRequest): NextResponse {
+  const abrindo = (request.headers.get("accept") ?? "").includes("text/html"); // link, formulário, arquivo para baixar
+  if (request.nextUrl.pathname.startsWith("/api/") && !abrindo) {
+    return NextResponse.json({ erro: "Seu login expirou. Atualize a página para entrar de novo." }, { status: 401 });
+  }
+  const destino = request.nextUrl.clone();
+  destino.pathname = "/login";
+  return NextResponse.redirect(destino);
+}
+
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chaveAnonima = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -173,11 +185,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     data: { session },
   } = await supabase.auth.getSession();
 
-  if (!session && request.nextUrl.pathname !== "/login") {
-    const destino = request.nextUrl.clone();
-    destino.pathname = "/login";
-    return NextResponse.redirect(destino);
-  }
+  if (!session && request.nextUrl.pathname !== "/login") return pedirLogin(request);
 
   if (session) {
     // Valida a sessão no servidor de Auth (não só decodifica o cookie): o papel de acesso não pode
@@ -205,10 +213,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     }
     if (!user) {
       // Já na tela de login (sessão apagada/revogada): deixa abrir, senão vira redirecionamento infinito.
-      if (request.nextUrl.pathname === "/login") return response;
-      const destino = request.nextUrl.clone();
-      destino.pathname = "/login";
-      return NextResponse.redirect(destino);
+      return request.nextUrl.pathname === "/login" ? response : pedirLogin(request);
     }
     const acesso = acessoDoUsuario(user);
     if (acesso.restrito) {
@@ -225,7 +230,8 @@ async function aplicarRestricoes(
   acesso: ReturnType<typeof acessoDoUsuario>,
   response: NextResponse
 ): Promise<NextResponse | null> {
-  const caminho = request.nextUrl.pathname;
+  const lido = caminhoReal(request.nextUrl.pathname);
+  const caminho = lido ?? request.nextUrl.pathname;
   const ehApi = caminho.startsWith("/api/");
   const negar = () =>
     ehApi
@@ -241,6 +247,7 @@ async function aplicarRestricoes(
   }
 
   if (caminho === "/login") return null;
+  if (lido === null) return negar();
   if (ehApi) {
     if (sob(caminho, API_BLOQUEADA)) return negar();
     const leitura = request.method === "GET" || request.method === "HEAD";
@@ -257,17 +264,12 @@ async function aplicarRestricoes(
   }
 
   // Qualquer id de empresa/cliente/conta na URL tem de ser de uma empresa liberada.
-  const ids = [
-    ...(caminho.match(UUID) ?? []),
-    ...Array.from(request.nextUrl.searchParams.values()).flatMap((v) => v.match(UUID) ?? []),
-  ];
+  const ids = [caminho, ...Array.from(request.nextUrl.searchParams.values())].flatMap(idsNoTexto);
   // Ids enviados no corpo (JSON) de POST/PATCH também contam — sem isso dava pra consultar outra
-  // empresa forjando a chamada à mão.
-  // Vale pra qualquer tipo de corpo (as rotas leem JSON sem olhar o content-type); upload de arquivo
-  // (multipart) fica de fora — nenhuma rota do app recebe arquivo assim.
-  if (ehApi && request.method !== "GET" && request.method !== "HEAD" && !(request.headers.get("content-type") ?? "").includes("multipart")) {
+  // empresa forjando a chamada à mão. Vale pra qualquer content-type: as rotas leem JSON sem olhar.
+  if (ehApi && request.method !== "GET" && request.method !== "HEAD") {
     try {
-      const doCorpo = (await request.clone().text()).match(UUID) ?? [];
+      const doCorpo = idsNoTexto(await request.clone().text());
       if (doCorpo.length > 120) return negar(); // nunca "corta" a lista: muitos ids = recusa
       ids.push(...doCorpo);
     } catch {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import SeletorTema from "@/components/SeletorTema";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   House,
   Binoculars,
@@ -93,25 +93,49 @@ function melhorMatch(caminho: string, hrefs: Array<{ chave: string; prefixos: st
   return ativo;
 }
 
+type Folha = null | "menu" | "criar";
+/** Folha que estava aberta quando as barras da espera saíram, e a página esperada: só continua aberta se
+ * foi essa a que chegou (quem tocou em voltar no meio não encontra os Ajustes abertos na anterior). */
+let folhaDaEspera: { folha: Folha; caminho: string } | null = null;
+const useEfeitoAntesDePintar = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 /** Navegação do celular: barra de baixo com as abas fixas (1 a 5), mais as folhas "Criar" e "Ajustes"
  * (abertas pelos botões do topo, no celular e no computador). */
 export default function NavegacaoMovel({
   barra,
   grupos,
   acoes,
+  emEspera = false,
 }: {
   barra: ItemBarra[];
   grupos: GrupoMenu[];
   acoes: ItemLista[];
+  /** Barras da tela de espera: se a página chegar com uma folha aberta, ela continua aberta. */
+  emEspera?: boolean;
 }) {
   const caminho = usePathname() ?? "/";
   const abaAberta = useSearchParams()?.get("aba") ?? "resumo";
-  const [aberta, setAberta] = useState<null | "menu" | "criar">(null);
+  const [aberta, setAberta] = useState<Folha>(null);
   const botaoFechar = useRef<HTMLButtonElement>(null);
   const folha = useRef<HTMLDivElement>(null);
   const origemDoFoco = useRef<HTMLElement | null>(null);
 
-  useEffect(() => setAberta(null), [caminho]);
+  // Mudou de página com a folha aberta: fecha.
+  const caminhoDaFolha = useRef(caminho);
+  useEffect(() => {
+    if (caminhoDaFolha.current !== caminho) setAberta(null);
+    caminhoDaFolha.current = caminho;
+  }, [caminho]);
+
+  const agora = useRef({ folha: aberta, caminho });
+  agora.current = { folha: aberta, caminho };
+  useEfeitoAntesDePintar(() => {
+    if (folhaDaEspera?.folha && folhaDaEspera.caminho === agora.current.caminho) setAberta(folhaDaEspera.folha);
+    folhaDaEspera = null;
+    return () => {
+      if (emEspera) folhaDaEspera = agora.current;
+    };
+  }, [emEspera]);
 
   useEffect(() => {
     const abrirMenu = () => setAberta("menu");

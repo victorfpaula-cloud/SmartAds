@@ -49,7 +49,7 @@ const PADROES_LINK = [
   /href:\s*["'`](\/[^"'`\s]*)["'`]/g,
   /redirect\(\s*["'`](\/[^"'`\s]*)["'`]/g,
   /router\.push\(\s*["'`](\/[^"'`\s]*)["'`]/g,
-  /limpar\(\s*["'`](\/[^"'`\s]*)["'`]/g,
+  /limparAmbiente\(\s*["'`](\/[^"'`\s]*)["'`]/g,
 ];
 
 describe("links internos", () => {

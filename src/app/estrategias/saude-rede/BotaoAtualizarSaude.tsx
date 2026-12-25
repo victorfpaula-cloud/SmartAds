@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowsClockwise } from "@phosphor-icons/react";
+import { quandoEstaJanelaEstiverEmUso } from "@/lib/barras";
 
 /** Busca na Meta os números do período, uma unidade por vez (cada chamada cabe no limite de tempo), e
  * mostra o andamento. Ao terminar recarrega a página com os totais novos. */
@@ -33,7 +34,7 @@ export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: stri
       setFeitas(i + 1);
       setFalhas(erros);
     }
-    router.refresh();
+    quandoEstaJanelaEstiverEmUso(() => router.refresh());
   }
 
   return (

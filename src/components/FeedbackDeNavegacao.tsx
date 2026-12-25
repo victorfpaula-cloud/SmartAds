@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { aoTrocarDeConta } from "@/lib/barras";
 
 /** Feedback imediato ao tocar num link: uma barra fina corre no topo e o botão tocado fica mais
  * apagado até a página nova chegar. Sem isso, páginas que demoram a carregar davam a impressão de
@@ -38,6 +39,12 @@ export default function FeedbackDeNavegacao() {
       if (destino.origin !== window.location.origin) return;
       // Mesma página (ou só âncora): não vai carregar nada.
       if (destino.pathname === window.location.pathname && destino.search === window.location.search) return;
+      if (destino.pathname === "/api/ambiente" && aoTrocarDeConta(destino.searchParams)) {
+        // Sair de uma conta recarrega o app. O navegador reaproveita por uns segundos as páginas que já
+        // abriu: numa troca rápida, a tela mostrava uma conta e a página seguinte abria a outra.
+        e.preventDefault();
+        window.location.assign(destino.href);
+      }
 
       limpar();
       link.setAttribute("data-nav-pendente", "");

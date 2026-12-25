@@ -10,11 +10,12 @@ const TIPOS = ["engajamento", "alcance", "ambos"];
 /** Configuração atual do boost da conta (tipo de entrega, posts por dia) — o modal carrega daqui. */
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { data } = await criarClienteAdmin()
+  const { data, error } = await criarClienteAdmin()
     .from("smartads_contas_meta")
     .select("boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, boost_todos_os_posts")
     .eq("id", id)
     .maybeSingle();
+  if (error) return NextResponse.json({ erro: "Não consegui ler a configuração do boost." }, { status: 500 });
   return NextResponse.json({ tipoEntrega: data?.boost_tipo_entrega ?? "engajamento", postsPorDia: data?.boost_posts_por_dia ?? 1, soFeed: data?.boost_posicionamento === "feed", todosOsPosts: data?.boost_todos_os_posts === true });
 }
 

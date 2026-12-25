@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
 
 export default async function BoostPage({ searchParams }: { searchParams: { empresa?: string } }) {
   const supabase = criarClienteAdmin();
-  const { data: empresas } = await supabase.from("smartads_empresas").select("id, nome, tipo").order("nome");
+  const [{ data: empresas }, empresaAlvo] = await Promise.all([
+    supabase.from("smartads_empresas").select("id, nome, tipo").order("nome"),
+    empresaDaPagina(searchParams.empresa),
+  ]);
   const lista = (empresas ?? []).sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === "franquia" ? -1 : 1));
-  const empresaAlvo = await empresaDaPagina(searchParams.empresa);
   const empresa = lista.find((e) => e.id === empresaAlvo) ?? lista[0];
 
   let unidades: UnidadeBoost[] = [];
