@@ -5,7 +5,7 @@ import { bancoFalso } from "./bancoFalso";
 let banco = bancoFalso({});
 vi.mock("@/lib/supabase/admin", () => ({ criarClienteAdmin: () => ({ from: (t: string) => banco.from(t) }) }));
 
-import { PATCH } from "@/app/api/contas-meta/[id]/boost-automatico/route";
+import { GET, PATCH } from "@/app/api/contas-meta/[id]/boost-automatico/route";
 import { FERRAMENTAS } from "@/lib/agente/ferramentas";
 
 const ID = "0013a0e3-0000-4000-8000-000000000000";
@@ -31,6 +31,12 @@ describe("chave do boost", () => {
     expect(conta()).toEqual({ ...gravada, boost_automatico_ativo: false });
     expect((await salvar({ ativo: true })).status).toBe(200);
     expect(conta()).toEqual(gravada);
+  });
+  it("ver o boost mostra tudo o que está gravado", async () => {
+    const r = await GET(new NextRequest(`http://app.test/api/contas-meta/${ID}/boost-automatico`), { params: Promise.resolve({ id: ID }) });
+    expect(await r.json()).toEqual({
+      ativo: true, publicoId: "pub", orcamentoCentavos: 1500, duracaoDias: 7, tipoEntrega: "ambos", postsPorDia: 2, soFeed: true, todosOsPosts: true,
+    });
   });
   it("a janela de configurar muda o que foi mandado", async () => {
     await salvar({ ativo: true, publicoId: "outro", orcamentoCentavos: 2000, duracaoDias: 3, tipoEntrega: "alcance", postsPorDia: 1, soFeed: false, todosOsPosts: false });

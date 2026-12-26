@@ -122,7 +122,8 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "ver_boost",
-    descricao: "Configuração do boost automático de uma conta (ligado, público, valor por dia, duração, tipo, posts por dia).",
+    descricao:
+      "Configuração do boost automático de uma conta, como está gravada: ativo (ligado ou não), publicoId (nome em listar_publicos), orcamentoCentavos por dia, duracaoDias, tipoEntrega, postsPorDia, soFeed e todosOsPosts.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/contas-meta/${uuid(a, "conta_id")}/boost-automatico`, empresaId: uuid(a, "empresa_id") }),
@@ -140,6 +141,14 @@ export const FERRAMENTAS: Ferramenta[] = [
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, instagram_business_id: { type: "string" } }, ["empresa_id", "instagram_business_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/meta/posts-instagram${qs({ instagramBusinessId: idMeta(a, "instagram_business_id") })}`, empresaId: uuid(a, "empresa_id") }),
+  },
+  {
+    nome: "ver_posts_em_campanha",
+    descricao:
+      "Posts do Instagram que já viraram anúncio nesta conta: midias (ids do post), codigo (o do link do post), campanha, noAr e fim. Confira antes de criar uma campanha com um post, para não anunciar o mesmo duas vezes.",
+    somenteLeitura: true,
+    entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
+    montar: (a) => ({ metodo: "GET", caminho: `/api/campanhas/posts-usados${qs({ contaId: uuid(a, "conta_id") })}`, empresaId: uuid(a, "empresa_id") }),
   },
   {
     nome: "ver_historico",
