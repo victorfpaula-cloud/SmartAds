@@ -185,11 +185,14 @@ export default async function PostagensPage({ searchParams }: { searchParams: { 
         ) : ordenadas.length === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-400">Nenhuma unidade neste filtro.</p>
         ) : (
-          <div role="list" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {ordenadas.map((unidade) => (
-              <CardUnidade key={unidade.contaId} unidade={unidade} mediaPosts={mediaRede} mediaStories={mediaStories} />
-            ))}
-          </div>
+          <>
+            <div role="list" className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              {ordenadas.map((unidade) => (
+                <CardUnidade key={unidade.contaId} unidade={unidade} mediaPosts={mediaRede} mediaStories={mediaStories} />
+              ))}
+            </div>
+            <ListaEmDia unidades={ordenadas.filter((u) => !PEDE_ATENCAO.has(estadoUnidade(u)))} />
+          </>
         )}
       </main>
     </>
@@ -241,12 +244,60 @@ function estadoUnidade(u: CardData): ChaveEstado {
   return "ok";
 }
 
+/** No celular só estes vêm no cartão completo; os outros ficam em uma linha (ver ListaEmDia). */
+const PEDE_ATENCAO = new Set<ChaveEstado>(["critico", "sempost", "atencao"]);
+
 /** Barra de 0 a 2x a média da rede; a marca no meio é a própria média. */
 function BarraContraRede({ valor, media, cor }: { valor: number; media: number; cor: string }) {
   return (
     <div className="relative mt-2 h-1.5 rounded-full bg-white/10" aria-hidden="true">
       <div className={`h-full rounded-full ${cor}`} style={{ width: `${Math.min(100, (valor / Math.max(1, media * 2)) * 100)}%` }} />
       <span className="absolute -bottom-0.5 -top-0.5 left-1/2 w-0.5 rounded bg-neutral-100/70" />
+    </div>
+  );
+}
+
+/** Só no celular: quem está em dia, uma unidade por linha, com o essencial. Tocar abre os 30 dias dela. */
+function ListaEmDia({ unidades }: { unidades: CardData[] }) {
+  const emDia = unidades.filter((u) => u.instagramVinculado);
+  const semInstagram = unidades.filter((u) => !u.instagramVinculado);
+  return (
+    <div className="mt-5 flex flex-col gap-3 sm:hidden">
+      {emDia.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-neutral-300">Em dia ({emDia.length})</h2>
+          <ul className="cartao-vidro overflow-hidden">
+            {emDia.map((u) => (
+              <li key={u.contaId} className="border-b border-white/[0.07] last:border-b-0">
+                <Link href={`/estrategias/postagens/${u.contaId}`} className="flex min-h-[60px] items-center gap-3 px-4 py-2 active:bg-white/[0.06]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold text-neutral-100">{u.clienteNome}</span>
+                    <span className="block text-[13px] text-neutral-400">
+                      {u.diasSemPostar === 0 ? <span className="text-ok">Postou hoje</span> : `Último post há ${u.diasSemPostar} ${u.diasSemPostar === 1 ? "dia" : "dias"}`}
+                      {" · "}
+                      {u.storiesHoje === 0 ? "sem story hoje" : `${u.storiesHoje} ${u.storiesHoje === 1 ? "story" : "stories"} hoje`}
+                    </span>
+                    {u.leituraAntiga && <span className="block text-xs text-warn">Posts lidos {quandoFoi(u.leituraAntiga)}</span>}
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[15px] font-bold tabular-nums text-neutral-100">
+                      {u.totalPostagens} {u.totalPostagens === 1 ? "post" : "posts"}
+                    </span>
+                    <span className={`block text-xs font-semibold ${u.comparativo ? CLASSE_COMPARATIVO_CURTO[u.comparativo] : ""}`}>
+                      {u.comparativo ? ROTULO_COMPARATIVO_CURTO[u.comparativo] : ""}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {semInstagram.length > 0 && (
+        <p className="cartao-vidro px-4 py-3.5 text-sm text-neutral-400">
+          <strong className="text-neutral-200">{semInstagram.length} sem Instagram vinculado:</strong> {semInstagram.map((u) => u.clienteNome).join(", ")}.
+        </p>
+      )}
     </div>
   );
 }
@@ -274,7 +325,7 @@ function CardUnidade({ unidade, mediaPosts, mediaStories }: { unidade: CardData;
     <Link
       href={`/estrategias/postagens/${unidade.contaId}`}
       aria-label={falado}
-      className={`cartao-vidro group relative block min-h-[88px] overflow-hidden p-4 pl-5 transition hover:border-accent/40 active:scale-[0.99] motion-reduce:transition-none ${chave === "semInsta" ? "opacity-80" : ""} ${critico ? "border-danger/30" : ""}`}
+      className={`cartao-vidro group relative min-h-[88px] overflow-hidden p-4 pl-5 transition hover:border-accent/40 active:scale-[0.99] motion-reduce:transition-none ${PEDE_ATENCAO.has(chave) ? "block" : "hidden sm:block"} ${chave === "semInsta" ? "opacity-80" : ""} ${critico ? "border-danger/30" : ""}`}
     >
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${c.faixa}`} />
       {critico && <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-danger/[0.06]" />}

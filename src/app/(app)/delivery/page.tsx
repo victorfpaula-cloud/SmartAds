@@ -33,8 +33,8 @@ export default async function DeliveryPage() {
         <AbasCampanhas />
         <h1 className="font-display text-2xl font-bold">Delivery · {ambiente.nome}</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          Deixe o link do iFood e o do WhatsApp salvos em cada conta e crie a campanha de clique no link em poucos
-          passos. A entrega é só nos Stories do Instagram.
+          Salve o link do iFood ou o WhatsApp de cada unidade e crie a campanha em poucos passos. A entrega é só nos
+          Stories do Instagram.
         </p>
         <PainelDelivery contas={contas} />
       </main>

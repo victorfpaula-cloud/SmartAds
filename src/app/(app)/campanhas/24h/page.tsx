@@ -23,9 +23,8 @@ export default async function Ultimas24hPage() {
         <AbasCampanhas />
         <h1 className="font-display text-2xl font-bold">Resultado das últimas 24h</h1>
         <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-          O que o tráfego pago entregou hoje (até agora) e ontem, por unidade. Toque numa unidade pra ver cada campanha no
-          ar: há quantas horas está rodando e quantas curtidas e quanto alcance trouxe desde que entrou no ar. Só anúncio
-          (nada de orgânico).
+          O que os anúncios entregaram hoje e ontem, por unidade. Toque na unidade para ver cada campanha: há quanto
+          tempo está no ar e o que trouxe desde então.
         </p>
         <div className="mt-4">
           <PainelUltimas24h unidades={unidades} />

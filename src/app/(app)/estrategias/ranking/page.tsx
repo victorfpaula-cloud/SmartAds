@@ -5,6 +5,7 @@ import { exigirAmbiente } from "@/lib/ambiente";
 import { lerAnaliseTrafego, periodoAnalise, PERIODOS_ANALISE, type Escopo } from "@/lib/analiseTrafego";
 import { carregarHistoricoSeguidores } from "@/lib/seguidoresHistorico";
 import { montarRanking, pontas, QUADRANTES, type LinhaRanking, type Quadrante, type SeguidoresUnidade } from "@/lib/rankingRede";
+import Ficha, { Dados } from "@/components/Ficha";
 import BotaoAtualizarAnalise from "../analise-trafego/BotaoAtualizarAnalise";
 
 export const dynamic = "force-dynamic";
@@ -42,24 +43,37 @@ function CartaoTop({ titulo, explica, lista, valor, vazio }: { titulo: string; e
       <span className="shrink-0 text-[12.5px] font-semibold tabular-nums text-neutral-100">{valor(l)}</span>
     </li>
   );
-  return (
-    <div className="cartao-vidro flex flex-col px-4 py-3.5">
-      <p className="text-[14px] font-bold text-neutral-100">{titulo}</p>
-      <p className="mt-0.5 text-[11px] leading-snug text-neutral-500">{explica}</p>
+  const conteudo = (
+    <>
+      <p className="mt-0.5 text-xs leading-snug text-neutral-500 sm:text-[11px]">{explica}</p>
       {lista.length === 0 ? (
-        <p className="mt-3 text-[12px] text-neutral-500">{vazio}</p>
+        <p className="mt-3 text-[13px] text-neutral-500 sm:text-[12px]">{vazio}</p>
       ) : (
         <>
           <ul className="mt-2 divide-y divide-white/5">{melhores.map((l, n) => <Item key={l.contaId} l={l} pos={n + 1} />)}</ul>
           {piores.length > 0 && (
             <>
-              <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-600">Por último</p>
+              <p className="mt-2 text-xs font-semibold text-neutral-500 sm:text-[10px] sm:uppercase sm:tracking-wide sm:text-neutral-600">Por último</p>
               <ul className="divide-y divide-white/5">{piores.map((l, n) => <Item key={l.contaId} l={l} pos={lista.length - n} ruim />)}</ul>
             </>
           )}
         </>
       )}
-    </div>
+    </>
+  );
+  // No celular cada destaque é uma linha com quem está em primeiro; tocar mostra os outros.
+  return (
+    <>
+      <div className="sm:hidden">
+        <Ficha titulo={titulo} detalhe={melhores[0] ? `${melhores[0].unidade.replace(/^DB\s*-\s*/i, "")}: ${valor(melhores[0])}` : vazio}>
+          {conteudo}
+        </Ficha>
+      </div>
+      <div className="cartao-vidro hidden flex-col px-4 py-3.5 sm:flex">
+        <p className="text-[14px] font-bold text-neutral-100">{titulo}</p>
+        {conteudo}
+      </div>
+    </>
   );
 }
 
@@ -111,7 +125,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
               visualizações, engajamento, visitas ao perfil, cliques e vídeo. A conta central (Principal/Expansão) fica de fora.
             </p>
             {analise && (
-              <p className="mt-1 text-[11px] text-neutral-600">
+              <p className="mt-1 text-xs text-neutral-500 sm:text-[11px] sm:text-neutral-600">
                 De {dataBR(analise.periodo.desde)} a {dataBR(analise.periodo.ate)}, comparado com os {dias} dias anteriores · calculado em{" "}
                 {new Date(analise.calculadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · atualiza sozinho toda segunda
               </p>
@@ -142,24 +156,24 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
           <>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="cartao-vidro px-4 py-3">
-                <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">Investido pela rede</p>
+                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Investido pela rede</p>
                 <p className="mt-0.5 text-lg font-bold text-neutral-100">{R(ranking.totalGasto)}</p>
-                {varGasto !== null && <p className="text-[11px] text-neutral-500">{varGasto >= 0 ? "+" : ""}{varGasto}% vs período anterior</p>}
+                {varGasto !== null && <p className="text-xs sm:text-[11px] text-neutral-500">{varGasto >= 0 ? "+" : ""}{varGasto}% vs período anterior</p>}
               </div>
               <div className="cartao-vidro px-4 py-3">
-                <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">Unidades comparadas</p>
+                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Unidades comparadas</p>
                 <p className="mt-0.5 text-lg font-bold text-neutral-100">{comIndice.length} de {ranking.linhas.length}</p>
-                <p className="text-[11px] text-neutral-500">mínimo de {R0(ranking.minimoGasto)} no período</p>
+                <p className="text-xs sm:text-[11px] text-neutral-500">mínimo de {R0(ranking.minimoGasto)} no período</p>
               </div>
               <div className="cartao-vidro px-4 py-3">
-                <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">Verba mediana por unidade</p>
+                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Verba mediana por unidade</p>
                 <p className="mt-0.5 text-lg font-bold text-neutral-100">{R(ranking.medianaGastoDia)}/dia</p>
-                <p className="text-[11px] text-neutral-500">linha que separa "investe pouco" de "investe bastante"</p>
+                <p className="text-xs sm:text-[11px] text-neutral-500">linha que separa "investe pouco" de "investe bastante"</p>
               </div>
               <div className="cartao-vidro px-4 py-3">
-                <p className="text-[10.5px] uppercase tracking-wide text-neutral-500">Melhor rendimento</p>
+                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Melhor rendimento</p>
                 <p className="mt-0.5 truncate text-lg font-bold text-neutral-100">{comIndice[0] ? curto(comIndice[0].unidade) : "—"}</p>
-                {comIndice[0] && <p className="text-[11px] text-ok">índice {comIndice[0].indice}{comIndice[0].indice! > 100 ? `: cada real rende ${comIndice[0].indice! - 100}% acima da mediana` : ""}</p>}
+                {comIndice[0] && <p className="text-xs sm:text-[11px] text-ok">índice {comIndice[0].indice}{comIndice[0].indice! > 100 ? `: cada real rende ${comIndice[0].indice! - 100}% acima da mediana` : ""}</p>}
               </div>
             </div>
 
@@ -167,15 +181,15 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
               <section className="mt-6">
                 <h2 className="font-display text-base font-bold">Top 3 do período</h2>
                 <div className="cartao-vidro mt-3 overflow-x-auto p-4">
-                  <table className="w-full min-w-[480px] text-left text-[13px]">
+                  <table className="w-full text-left text-sm sm:text-[13px]">
                     <thead className="text-[10.5px] uppercase tracking-wide text-neutral-500">
                       <tr>
                         <th className="py-2 font-medium">#</th>
                         <th className="py-2 font-medium">Unidade</th>
                         <th className="py-2 text-right font-medium">Índice</th>
                         <th className="py-2 text-right font-medium">Investido</th>
-                        <th className="py-2 text-right font-medium">Por dia</th>
-                        <th className="py-2 text-right font-medium">vs ant.</th>
+                        <th className="hidden py-2 text-right font-medium sm:table-cell">Por dia</th>
+                        <th className="hidden py-2 text-right font-medium sm:table-cell">vs ant.</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -185,8 +199,8 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
                           <td className="py-2 font-medium text-neutral-100">{curto(l.unidade)}</td>
                           <td className={`py-2 text-right font-bold tabular-nums ${corIndice(l.indice)}`}>{l.indice}</td>
                           <td className="py-2 text-right tabular-nums">{R0(l.gasto)}</td>
-                          <td className="py-2 text-right tabular-nums">{R(l.gastoDia)}</td>
-                          <td className={`py-2 text-right tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-warn" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
+                          <td className="hidden py-2 text-right tabular-nums sm:table-cell">{R(l.gastoDia)}</td>
+                          <td className={`hidden py-2 text-right sm:table-cell tabular-nums ${l.evolucao === null ? "text-neutral-600" : l.evolucao >= 10 ? "text-ok" : l.evolucao <= -10 ? "text-warn" : ""}`}>{l.evolucao === null ? "—" : sinal(l.evolucao)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -197,7 +211,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
 
             <section className="mt-6">
               <h2 className="font-display text-base font-bold">Investimento × resultado</h2>
-              <p className="mt-0.5 text-[12px] text-neutral-500">
+              <p className="mt-0.5 text-[13px] sm:text-[12px] text-neutral-500">
                 Cada unidade cai num quadro conforme investe acima ou abaixo da verba mediana ({R(ranking.medianaGastoDia)}/dia) e rende acima ou abaixo da mediana da rede (índice 100).
               </p>
               <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -206,23 +220,23 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
                   return (
                     <div key={q} className={`cartao-vidro border ${COR_QUADRANTE[q].borda} px-4 py-3.5`}>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[14px] font-bold text-neutral-100">{QUADRANTES[q].titulo}</p>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${COR_QUADRANTE[q].etiqueta}`}>{lista.length}</span>
+                        <p className="text-[15px] sm:text-[14px] font-bold text-neutral-100">{QUADRANTES[q].titulo}</p>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${COR_QUADRANTE[q].etiqueta}`}>{lista.length}</span>
                       </div>
-                      <p className="mt-0.5 text-[11.5px] text-neutral-500">{QUADRANTES[q].resumo}</p>
+                      <p className="mt-0.5 text-[13px] sm:text-[11.5px] text-neutral-500">{QUADRANTES[q].resumo}</p>
                       {lista.length === 0 ? (
-                        <p className="mt-2 text-[12px] text-neutral-600">Nenhuma unidade aqui.</p>
+                        <p className="mt-2 text-[13px] sm:text-[12px] text-neutral-600">Nenhuma unidade aqui.</p>
                       ) : (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {lista.map((l) => (
-                            <Link key={l.contaId} href={`/unidade/${l.contaId}`} className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[12px] text-neutral-200 hover:bg-white/[0.06]">
+                            <Link key={l.contaId} href={`/unidade/${l.contaId}`} className="rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[13px] sm:text-[12px] text-neutral-200 hover:bg-white/[0.06]">
                               {curto(l.unidade)} <span className="text-neutral-500">· {R(l.gastoDia)}/dia · </span>
                               <span className={`font-semibold ${corIndice(l.indice)}`}>{l.indice}</span>
                             </Link>
                           ))}
                         </div>
                       )}
-                      <p className="mt-2.5 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-neutral-300">
+                      <p className="mt-2.5 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[13px] sm:text-[12px] text-neutral-300">
                         <span className="font-semibold text-neutral-100">O que fazer: </span>
                         {QUADRANTES[q].acao}
                       </p>
@@ -234,7 +248,7 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
 
             <section className="mt-6">
               <h2 className="font-display text-base font-bold">Destaques {nomePeriodo}</h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 max-sm:cartao-vidro sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                 <CartaoTop titulo="Quem mais investe" explica="Valor gasto em anúncios no período e a fatia de cada unidade no total da rede." lista={porGasto} valor={(l) => `${R0(l.gasto)} · ${P(l.participacao, 0)}`} vazio="Nenhum investimento no período." />
                 <CartaoTop titulo="Quem mais rende por real" explica="Índice geral: 100 é a mediana da rede, 130 quer dizer que cada real rende 30% a mais." lista={comIndice} valor={(l) => `índice ${l.indice}`} vazio="Poucas unidades com volume para comparar." />
                 <CartaoTop titulo="Quem mais melhorou" explica={`Variação do índice em relação aos ${dias} dias anteriores.`} lista={porEvolucao} valor={(l) => `${sinal(l.evolucao ?? 0)} pts`} vazio="Sem índice nos dois períodos para comparar." />
@@ -251,7 +265,44 @@ export default async function RankingPage({ searchParams }: { searchParams: { di
               </div>
             </section>
 
-            <section className="cartao-vidro mt-6 overflow-x-auto p-4">
+            <section className="mt-6 sm:hidden">
+              <h2 className="font-display text-base font-bold">Ranking geral</h2>
+              <p className="mt-0.5 text-[13px] text-neutral-500">Pelo índice: quanto cada real rende. 100 é a mediana da rede. Toque para ver os números da unidade.</p>
+              <div className="cartao-vidro mt-3 overflow-hidden">
+                {[...comIndice, ...semDados].map((l, n) => (
+                  <Ficha
+                    key={l.contaId}
+                    titulo={l.indice !== null ? `${n + 1}º ${curto(l.unidade)}` : curto(l.unidade)}
+                    detalhe={`${R0(l.gasto)} · ${l.quadrante ? ROTULO_CURTO[l.quadrante] : l.semDados}`}
+                    valor={l.indice !== null && <span className={corIndice(l.indice)}>{l.indice}</span>}
+                  >
+                    <Dados
+                      itens={[
+                        ["Investido por dia", R(l.gastoDia)],
+                        ["Parte da rede", P(l.participacao, 0)],
+                        ["Índice contra o período anterior", l.evolucao === null ? "—" : `${sinal(l.evolucao)} pts`],
+                        ["Alcance", I(l.m.alcance)],
+                        ["Engajamentos", I(l.m.interacoes)],
+                        ["Custo por engajamento", R(l.t.custoEngajamento)],
+                        ["Visitas ao perfil", I(l.m.visitasPerfil ?? 0)],
+                        [
+                          l.seguidores?.completo === false && l.seguidores.desde ? `Seguidores desde ${dataBR(l.seguidores.desde)}` : "Seguidores",
+                          l.seguidores?.ganho != null ? `${sinal(l.seguidores.ganho)}${l.crescimentoSeguidores !== null ? ` (${P(l.crescimentoSeguidores)})` : ""}` : "—",
+                        ],
+                      ]}
+                    />
+                    <Link href={`/unidade/${l.contaId}`} className="mt-3 flex min-h-[44px] items-center text-sm font-semibold text-accent-strong">
+                      Abrir a unidade
+                    </Link>
+                  </Ficha>
+                ))}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-neutral-500">
+                Só tem índice quem investiu pelo menos {R0(ranking.minimoGasto)} {nomePeriodo}. Seguidores somam orgânico e anúncios.
+              </p>
+            </section>
+
+            <section className="cartao-vidro mt-6 hidden overflow-x-auto p-4 sm:block">
               <h2 className="font-display text-base font-bold">Ranking geral</h2>
               <p className="mt-0.5 text-[11px] text-neutral-500">Ordenado pelo índice (rendimento por real). Verde = bem acima da mediana; amarelo = bem abaixo.</p>
               <table className="mt-3 w-full min-w-[980px] text-left text-[12.5px]">

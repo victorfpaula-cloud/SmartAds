@@ -1,6 +1,7 @@
 import Cabecalho from "@/components/Cabecalho";
 import { lerAmbiente } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import { CaretRight } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -31,7 +32,7 @@ export default async function EscolherContaPage() {
         </Link>
         <h1 className="font-display text-2xl font-bold">Nova campanha</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          Escolha a conta pra qual você quer criar a campanha.
+          Escolha para quem é a campanha.
         </p>
 
         {clientesComConta.length === 0 ? (
@@ -42,34 +43,30 @@ export default async function EscolherContaPage() {
             </Link>
           </div>
         ) : (
-          <div className="mt-6 flex flex-col gap-5">
-            {clientesComConta.map((cliente) => (
-              <div key={cliente.id}>
-                <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  {cliente.nome}
-                </h2>
-                <div className="flex flex-col gap-2">
-                  {cliente.smartads_contas_meta.map((conta: any) => (
-                    <Link
-                      key={conta.id}
-                      href={`/campanhas/nova/${conta.id}`}
-                      className="cartao-vidro-interno flex items-center justify-between px-4 py-3.5 transition hover:border-accent/40"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-neutral-100">
-                          {conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id}
-                        </p>
-                        <p className="mt-0.5 text-xs text-neutral-500">
-                          {conta.page_nome}
-                          {conta.instagram_username ? ` · @${conta.instagram_username}` : ""}
-                        </p>
-                      </div>
-                      <span className="text-neutral-500">→</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div className="cartao-vidro mt-6 overflow-hidden sm:grid sm:grid-cols-2">
+            {clientesComConta.flatMap((cliente) =>
+              cliente.smartads_contas_meta.map((conta: any) => (
+                <Link
+                  key={conta.id}
+                  href={`/campanhas/nova/${conta.id}`}
+                  className="flex min-h-[56px] items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-2 hover:bg-white/[0.04] active:bg-white/[0.06]"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold text-neutral-100">{cliente.nome}</span>
+                    <span className="block truncate text-[13px] text-neutral-500">
+                      {[
+                        // O nome da conta só ajuda quando o cliente tem mais de uma.
+                        cliente.smartads_contas_meta.length > 1 && (conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id),
+                        conta.instagram_username ? `@${conta.instagram_username}` : conta.page_nome,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <CaretRight size={14} aria-hidden="true" className="shrink-0 text-neutral-500" />
+                </Link>
+              ))
+            )}
           </div>
         )}
       </main>

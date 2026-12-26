@@ -235,7 +235,11 @@ export default async function UnidadePage({
           <section className="flex flex-col gap-4">
             <div className="cartao-vidro p-5">
               <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
-              {!acesso.restrito && <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />}
+              {!acesso.restrito && (
+                <div className="mt-3">
+                  <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />
+                </div>
+              )}
             </div>
             <section className="flex flex-col gap-2" aria-labelledby="delivery">
               <h2 id="delivery" className="font-display text-base font-bold">Delivery</h2>

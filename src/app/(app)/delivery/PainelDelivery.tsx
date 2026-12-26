@@ -2,90 +2,168 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Janela from "@/components/Janela";
+import { pedir } from "@/lib/pedir";
 
-export interface ContaDelivery {
-  id: string;
-  nome: string;
-  unidade: string;
+interface Links {
   linkIfood: string;
   linkWhatsapp: string;
 }
+export interface ContaDelivery extends Links {
+  id: string;
+  nome: string;
+  unidade: string;
+}
 
-const campo = "mt-1 h-10 w-full rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100";
+const campo = "mt-1 h-11 w-full rounded-lg border border-white/14 bg-ink-850 px-3 text-base text-neutral-100 sm:text-sm";
+const botao = "flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold";
 
-export function CartaoDelivery({ conta }: { conta: ContaDelivery }) {
+function CamposDosLinks({ conta, aoSalvar }: { conta: ContaDelivery; aoSalvar: (links: Links) => void }) {
   const [ifood, setIfood] = useState(conta.linkIfood);
   const [whats, setWhats] = useState(conta.linkWhatsapp);
-  const [salvo, setSalvo] = useState({ ifood: conta.linkIfood, whats: conta.linkWhatsapp });
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const alterado = ifood !== salvo.ifood || whats !== salvo.whats;
+  const alterado = ifood !== conta.linkIfood || whats !== conta.linkWhatsapp;
 
-  async function salvar() {
+  async function salvar(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (!alterado || salvando) return;
     setSalvando(true);
     setMsg(null);
-    const r = await fetch("/api/delivery", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contaId: conta.id, linkIfood: ifood, linkWhatsapp: whats }),
-    });
-    const j = await r.json().catch(() => ({}));
+    const { dados, erro } = await pedir<Partial<Links>>("/api/delivery", "POST", { contaId: conta.id, linkIfood: ifood, linkWhatsapp: whats });
     setSalvando(false);
-    if (!r.ok) return setMsg(j.erro ?? "Não consegui salvar.");
-    const novo = { ifood: j.linkIfood ?? "", whats: j.linkWhatsapp ?? "" };
-    setIfood(novo.ifood);
-    setWhats(novo.whats);
-    setSalvo(novo);
+    if (erro !== null) return setMsg(erro);
+    // Volta como ficou guardado: o número digitado vira o link do WhatsApp.
+    const novo = { linkIfood: dados.linkIfood ?? "", linkWhatsapp: dados.linkWhatsapp ?? "" };
+    setIfood(novo.linkIfood);
+    setWhats(novo.linkWhatsapp);
     setMsg("Salvo.");
+    aoSalvar(novo);
   }
 
-  const base = `/campanhas/nova/${conta.id}/cliques_link`;
-  const botao = "rounded-lg px-3 py-2 text-sm font-semibold";
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-      <p className="font-semibold">{conta.nome}</p>
-      {conta.unidade !== conta.nome && <p className="text-xs text-neutral-500">{conta.unidade}</p>}
-      <label className="mt-3 block text-xs font-semibold text-neutral-400">Link do iFood</label>
-      <input value={ifood} onChange={(e) => setIfood(e.target.value)} placeholder="https://www.ifood.com.br/…" className={campo} />
-      <label className="mt-3 block text-xs font-semibold text-neutral-400">Link ou número do WhatsApp</label>
-      <input value={whats} onChange={(e) => setWhats(e.target.value)} placeholder="https://wa.me/55… ou (19) 99999-9999" className={campo} />
+    <form onSubmit={salvar}>
+      <label className="mt-3 block text-xs font-semibold text-neutral-400">
+        Link do iFood
+        <input value={ifood} onChange={(e) => setIfood(e.target.value)} placeholder="https://www.ifood.com.br/…" autoComplete="off" className={campo} />
+      </label>
+      <label className="mt-3 block text-xs font-semibold text-neutral-400">
+        Link ou número do WhatsApp
+        <input value={whats} onChange={(e) => setWhats(e.target.value)} placeholder="https://wa.me/55… ou (19) 99999-9999" autoComplete="off" className={campo} />
+      </label>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          onClick={salvar}
-          disabled={!alterado || salvando}
-          className={`${botao} border border-white/14 text-neutral-100 disabled:opacity-40`}
-        >
+        <button type="submit" disabled={!alterado || salvando} className={`${botao} border border-white/14 text-neutral-100 disabled:opacity-40`}>
           {salvando ? "Salvando…" : "Salvar links"}
         </button>
-        {msg && <span className="text-xs text-neutral-400">{msg}</span>}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-        {salvo.ifood ? (
-          <Link href={`${base}?canal=ifood`} className={`${botao} bg-accent text-on-accent hover:bg-accent-strong`}>
-            Campanha iFood
-          </Link>
-        ) : (
-          <span className={`${botao} cursor-not-allowed bg-white/5 text-neutral-500`}>Campanha iFood</span>
-        )}
-        {salvo.whats ? (
-          <Link href={`${base}?canal=whatsapp`} className={`${botao} bg-accent text-on-accent hover:bg-accent-strong`}>
-            Campanha WhatsApp
-          </Link>
-        ) : (
-          <span className={`${botao} cursor-not-allowed bg-white/5 text-neutral-500`}>Campanha WhatsApp</span>
+        {msg && (
+          <span role="status" className="text-sm text-neutral-400">
+            {msg}
+          </span>
         )}
       </div>
+    </form>
+  );
+}
+
+function BotoesDeCampanha({ id, links }: { id: string; links: Links }) {
+  const canais = [
+    { canal: "ifood", nome: "Campanha iFood", tem: links.linkIfood },
+    { canal: "whatsapp", nome: "Campanha WhatsApp", tem: links.linkWhatsapp },
+  ].filter((c) => c.tem);
+  return canais.length === 0 ? null : (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {canais.map((c) => (
+        <Link key={c.canal} href={`/campanhas/nova/${id}/cliques_link?canal=${c.canal}`} className={`${botao} bg-accent text-on-accent hover:bg-accent-strong`}>
+          {c.nome}
+        </Link>
+      ))}
     </div>
   );
 }
 
-export default function PainelDelivery({ contas }: { contas: ContaDelivery[] }) {
-  if (!contas.length) return <p className="mt-6 text-sm text-neutral-400">Nenhuma conta ativa neste ambiente.</p>;
+/** Os links de uma conta, com os campos à vista: é o que aparece dentro da unidade. */
+export function CartaoDelivery({ conta }: { conta: ContaDelivery }) {
+  const [salvos, setSalvos] = useState<Links | null>(null);
+  const atual = { ...conta, ...salvos };
   return (
-    <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {contas.map((c) => (
-        <CartaoDelivery key={c.id} conta={c} />
-      ))}
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="font-semibold">{conta.nome}</p>
+      {conta.unidade !== conta.nome && <p className="text-xs text-neutral-500">{conta.unidade}</p>}
+      <CamposDosLinks conta={atual} aoSalvar={setSalvos} />
+      <BotoesDeCampanha id={conta.id} links={atual} />
+    </div>
+  );
+}
+
+const semProtocolo = (link: string) => link.replace(/^https?:\/\/(www\.)?/, "");
+
+/** Quem já tem link vem primeiro, com o botão da campanha. Quem não tem fica numa linha só. */
+export default function PainelDelivery({ contas }: { contas: ContaDelivery[] }) {
+  const [salvos, setSalvos] = useState<Record<string, Links>>({});
+  const [editando, setEditando] = useState<string | null>(null);
+  if (!contas.length) return <p className="mt-6 text-sm text-neutral-400">Nenhuma conta ativa neste ambiente.</p>;
+
+  const repetida = (c: ContaDelivery) => contas.filter((o) => o.unidade === c.unidade).length > 1;
+  const lista = contas.map((c) => ({ ...c, ...salvos[c.id], detalhe: repetida(c) ? c.nome : null }));
+  const comLink = lista.filter((c) => c.linkIfood || c.linkWhatsapp);
+  const semLink = lista.filter((c) => !comLink.includes(c));
+  const aberta = lista.find((c) => c.id === editando);
+  const nome = (c: (typeof lista)[number]) => (
+    <span className="min-w-0">
+      <span className="block truncate font-semibold text-neutral-100">{c.unidade}</span>
+      {c.detalhe && <span className="block truncate text-xs text-neutral-500">{c.detalhe}</span>}
+    </span>
+  );
+
+  return (
+    <div className="mt-6 flex flex-col gap-6">
+      {comLink.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {comLink.map((c) => (
+            <div key={c.id} className="cartao-vidro p-4">
+              <div className="flex items-center justify-between gap-3">
+                {nome(c)}
+                <button type="button" onClick={() => setEditando(c.id)} className="-my-2 -mr-2 flex min-h-[44px] shrink-0 items-center px-2 text-sm font-semibold text-accent-strong">
+                  Editar links
+                </button>
+              </div>
+              {[c.linkIfood, c.linkWhatsapp].filter(Boolean).map((l) => (
+                <p key={l} className="mt-0.5 truncate text-xs text-neutral-400">
+                  {semProtocolo(l)}
+                </p>
+              ))}
+              <BotoesDeCampanha id={c.id} links={c} />
+            </div>
+          ))}
+        </div>
+      )}
+      {semLink.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-neutral-300">Sem link salvo ({semLink.length})</h2>
+          <ul className="cartao-vidro grid px-4 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-3">
+            {semLink.map((c) => (
+              <li key={c.id} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-white/[0.07] py-1 last:border-b-0">
+                {nome(c)}
+                <button type="button" onClick={() => setEditando(c.id)} aria-label={`Adicionar link: ${c.unidade}`} className="-mr-2 flex min-h-[44px] shrink-0 items-center px-2 text-sm font-semibold text-accent-strong">
+                  Adicionar link
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {aberta && (
+        <Janela titulo={`Links de ${aberta.unidade}`} onFechar={() => setEditando(null)}>
+          {aberta.detalhe && <p className="mt-1 text-sm text-neutral-400">{aberta.detalhe}</p>}
+          <CamposDosLinks
+            conta={aberta}
+            aoSalvar={(links) => {
+              setSalvos((s) => ({ ...s, [aberta.id]: links }));
+              setEditando(null);
+            }}
+          />
+        </Janela>
+      )}
     </div>
   );
 }

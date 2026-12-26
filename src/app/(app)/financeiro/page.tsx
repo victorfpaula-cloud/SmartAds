@@ -2,10 +2,12 @@ import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
 import { empresaDaPagina, lerAmbiente } from "@/lib/ambiente";
 import { coletarFinanceiro, calcularPlanejamento, unicasPorContaDeAnuncio, type ContaFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
-import { Wallet, Info, ChartLine } from "@phosphor-icons/react/dist/ssr";
+import { ChartLine } from "@phosphor-icons/react/dist/ssr";
 import { calcularPrevisaoSaldo, type NivelPrevisao } from "@/lib/financeiro/previsaoSaldo";
 import EditarSaldo from "./EditarSaldo";
 import AtualizarAgora from "./AtualizarAgora";
+import ContaQueAbre from "./ContaQueAbre";
+import Ficha, { type ResumoDaFicha } from "@/components/Ficha";
 import AbasFinanceiro from "@/components/AbasFinanceiro";
 import SaldoEmDia from "@/components/SaldoEmDia";
 import { cobradaDepois, contaSemSaldo, descreverSituacaoConta, textoDoSaldo, type TomSituacao } from "@/lib/financeiro/situacaoConta";
@@ -119,16 +121,6 @@ export default async function FinanceiroPage({
           </div>
         )}
 
-        <div className="cartao-vidro mt-4 flex items-start gap-2.5 border border-white/10 px-4 py-3 text-xs text-neutral-400">
-          <Info size={15} className="mt-0.5 shrink-0 text-neutral-500" />
-          <p>
-            Contas pré-pagas: o saldo vem da forma de pagamento na Meta (o mesmo texto do Gerenciador, ex.:
-            "Saldo disponível (R$ 115,81)") e é conferido de novo quando você abre esta tela. Contas com cartão não têm
-            saldo: a Meta cobra depois. A projeção do mês é o gasto até hoje mais o ritmo dos últimos dias vezes os
-            dias que faltam, e se refaz uma vez por dia.
-          </p>
-        </div>
-
         {semSaldoConfigurado > 0 && (
           <div className="cartao-vidro mt-3 border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-warn">
             {semSaldoConfigurado} conta{semSaldoConfigurado !== 1 ? "s" : ""} pré-paga{semSaldoConfigurado !== 1 ? "s" : ""} com o saldo
@@ -138,10 +130,10 @@ export default async function FinanceiroPage({
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="cartao-vidro px-4 py-3.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Saldo disponível (total)</p>
+            <p className="text-xs font-medium text-neutral-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Saldo disponível (total)</p>
             <p className="mt-1 text-lg font-bold text-neutral-100">{reais(totalSaldoDisponivel)}</p>
             {(noCartao > 0 || naoLidas > 0) && (
-              <p className="mt-0.5 text-[10.5px] text-neutral-500">
+              <p className="mt-0.5 text-xs sm:text-[10.5px] text-neutral-500">
                 {[`soma de ${contasComSaldo.length}`, noCartao > 0 && `${noCartao} no cartão`, naoLidas > 0 && `${naoLidas} não lida${naoLidas !== 1 ? "s" : ""}`]
                   .filter(Boolean)
                   .join(" · ")}
@@ -149,25 +141,25 @@ export default async function FinanceiroPage({
             )}
           </div>
           <div className="cartao-vidro px-4 py-3.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Gasto últimos 7 dias</p>
+            <p className="text-xs font-medium text-neutral-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Gasto últimos 7 dias</p>
             <p className="mt-1 text-lg font-bold text-neutral-100">{reais(totalGasto7d)}</p>
           </div>
           <div className="cartao-vidro px-4 py-3.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Gasto no mês</p>
+            <p className="text-xs font-medium text-neutral-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Gasto no mês</p>
             <p className="mt-1 text-lg font-bold text-neutral-100">{reais(totalGastoMes)}</p>
             {contasComGastoMes.length < contasUnicas.length && (
-              <p className="mt-0.5 text-[10.5px] text-neutral-500">
+              <p className="mt-0.5 text-xs sm:text-[10.5px] text-neutral-500">
                 {contasUnicas.length - contasComGastoMes.length} conta(s) sem leitura do mês
               </p>
             )}
           </div>
           <div className="cartao-vidro px-4 py-3.5">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Saldo acabando (até 7 dias)</p>
+            <p className="text-xs font-medium text-neutral-500 sm:text-[11px] sm:uppercase sm:tracking-wide">Saldo acabando (até 7 dias)</p>
             <p className={`mt-1 text-lg font-bold ${acabam.length > 0 ? "text-danger" : "text-ok"}`}>
               {acabam.length} {acabam.length === 1 ? "conta" : "contas"}
             </p>
-            {jaAcabou > 0 && <p className="mt-0.5 text-[10.5px] text-danger">{jaAcabou} já sem saldo</p>}
-            {contasComErro > 0 && <p className="mt-0.5 text-[10.5px] text-warn">{contasComErro} com erro de leitura</p>}
+            {jaAcabou > 0 && <p className="mt-0.5 text-xs sm:text-[10.5px] text-danger">{jaAcabou} já sem saldo</p>}
+            {contasComErro > 0 && <p className="mt-0.5 text-xs sm:text-[10.5px] text-warn">{contasComErro} com erro de leitura</p>}
           </div>
         </div>
 
@@ -177,7 +169,7 @@ export default async function FinanceiroPage({
               <ChartLine size={16} className="shrink-0 text-neutral-400" />
               <div>
                 <h2 className="text-sm font-semibold text-neutral-200">O mês por unidade</h2>
-                <p className="mt-0.5 text-[11px] text-neutral-500">
+                <p className="mt-0.5 hidden text-[11px] text-neutral-500 sm:block">
                   Quanto cada unidade recarregou e gastou até hoje, e para onde o mês caminha (gasto até hoje + ritmo dos
                   últimos dias × dias que faltam). Cada unidade investe o valor que decidir.
                 </p>
@@ -186,27 +178,27 @@ export default async function FinanceiroPage({
 
             <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
               <div>
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Recarregado no mês</p>
+                <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Recarregado no mês</p>
                 <p className="mt-0.5 text-sm font-semibold text-neutral-200">{reais(totalRecarga)}</p>
               </div>
               <div>
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Gasto até hoje</p>
+                <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Gasto até hoje</p>
                 <p className="mt-0.5 text-sm font-semibold text-neutral-200">{reais(totalGastoMes)}</p>
               </div>
               <div>
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Projeção do mês</p>
+                <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Projeção do mês</p>
                 <p className="mt-0.5 text-sm font-semibold text-neutral-200">{reais(totalProjecao)}</p>
-                <p className="text-[10px] text-neutral-500">teto do boost: {reais(totalBoostReservado)}</p>
+                <p className="text-xs text-neutral-500 sm:text-[10px]">teto do boost: {reais(totalBoostReservado)}</p>
               </div>
               <div>
-                <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Sem investimento no mês</p>
+                <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Sem investimento no mês</p>
                 <p className={`mt-0.5 text-sm font-semibold ${unidadesSemInvestimento > 0 ? "text-warn" : "text-ok"}`}>
                   {unidadesSemInvestimento} de {contasUnicas.length}
                 </p>
               </div>
             </div>
 
-            <div className="overflow-x-auto border-t border-white/10">
+            <div className="hidden overflow-x-auto border-t border-white/10 sm:block">
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-neutral-500">
@@ -244,7 +236,7 @@ export default async function FinanceiroPage({
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-white/10 px-4 py-2.5 text-[10.5px] text-neutral-500">
+            <p className="hidden border-t border-white/10 px-4 py-2.5 text-[10.5px] text-neutral-500 sm:block">
               “Recarregado” é o que a unidade pagou nas recargas deste mês (a Meta registra o valor pago; o que cai de crédito é
               menor por causa dos impostos). “Teto do boost” é o máximo que o boost automático poderia gastar no mês, não o gasto
               real. Contas que dividem a mesma conta de anúncio aparecem uma vez.
@@ -257,17 +249,13 @@ export default async function FinanceiroPage({
             Nenhuma conta de anúncio ativa ainda.
           </p>
         ) : (
-          <div className="mt-6 flex flex-col gap-3">
-            {contas.map((conta) => (
-              <div
-                key={conta.contaId}
-                id={`conta-${conta.contaId}`}
-                className="cartao-vidro overflow-hidden border border-white/10 scroll-mt-20"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 px-5 py-3.5">
+          <div className="mt-6 max-sm:cartao-vidro max-sm:overflow-hidden sm:flex sm:flex-col sm:gap-3">
+            {[...contas].sort((a, b) => urgencia(b) - urgencia(a)).map((conta) => (
+              <ContaQueAbre key={conta.contaId} id={`conta-${conta.contaId}`} resumo={resumir(conta, apenasRede && semInvestimento(conta), contas.filter((c) => c.clienteNome === conta.clienteNome).length > 1)} aberta={contas.length === 1}>
+                <div className="flex flex-wrap items-start justify-between gap-3 border-white/10 px-4 py-3.5 max-sm:pb-0 max-sm:pt-1 sm:border-b sm:px-5">
                   <div>
                     <p className="text-sm font-semibold text-neutral-100">{conta.contaNome}</p>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-xs text-neutral-500 sm:text-[11px]">
                       {conta.empresaNome} · {conta.clienteNome} · {formatarAtualizacao(conta.atualizadoEm)}
                     </p>
                   </div>
@@ -278,7 +266,7 @@ export default async function FinanceiroPage({
                       href={conta.linkAdicionarCredito}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-accent-strong"
+                      className="flex min-h-[44px] items-center rounded-lg bg-accent px-3 text-sm font-semibold text-on-accent hover:bg-accent-strong sm:min-h-0 sm:py-1.5 sm:text-xs"
                     >
                       Adicionar crédito na Meta
                     </a>
@@ -286,17 +274,17 @@ export default async function FinanceiroPage({
                 </div>
 
                 {conta.erro ? (
-                  <p className="px-5 py-4 text-xs text-danger">{conta.erro}</p>
+                  <p className="px-4 py-4 text-sm text-danger sm:px-5 sm:text-xs">{conta.erro}</p>
                 ) : (
-                  <div className="flex flex-col gap-3 px-5 py-4">
+                  <div className="flex flex-col gap-3 px-4 py-4 sm:px-5">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                       <div>
-                        <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Saldo disponível</p>
+                        <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Saldo disponível</p>
                         <p className={`mt-0.5 text-sm font-semibold ${contaSemSaldo(conta.saldoDisponivelCentavos, conta.contaPrePaga) ? "text-danger" : "text-accent-strong"}`}>
                           {textoDoSaldo(conta.saldoDisponivelCentavos, conta.contaPrePaga)}
                         </p>
                         {conta.fontePagamentoTexto && (
-                          <p className="mt-0.5 text-[10px] text-neutral-500">Meta: {conta.fontePagamentoTexto}</p>
+                          <p className="mt-0.5 text-xs sm:text-[10px] text-neutral-500">Meta: {conta.fontePagamentoTexto}</p>
                         )}
                       </div>
                       <Metrica rotulo="Gasto 7 dias" valor={reais(conta.gasto7diasCentavos)} />
@@ -305,18 +293,77 @@ export default async function FinanceiroPage({
                       <PrevisaoDoSaldo
                         previsao={calcularPrevisaoSaldo(conta.saldoDisponivelCentavos, conta.mediaDiariaCentavos, new Date(), conta.contaPrePaga)}
                       />
+                      {apenasRede && (
+                        <div className="sm:hidden">
+                          <Metrica rotulo="Teto do boost no mês" valor={conta.boostAutomaticoAtivo ? reais(calcularPlanejamento(conta).boostReservadoMensalCentavos) : "Boost desligado"} />
+                        </div>
+                      )}
                     </div>
                     {apenasRede && <ResumoDoMes conta={conta} />}
                     <EditarSaldo contaId={conta.contaId} saldoAtualCentavos={conta.saldoDisponivelCentavos} />
                   </div>
                 )}
-              </div>
+              </ContaQueAbre>
             ))}
           </div>
         )}
+
+        <div className="cartao-vidro mt-6 overflow-hidden">
+          <Ficha titulo="De onde vêm estes números?">
+            <div className="flex max-w-3xl flex-col gap-2 text-sm text-neutral-400">
+              <p>
+                O saldo das contas pré-pagas vem da forma de pagamento na Meta, o mesmo texto do Gerenciador, e é conferido
+                de novo quando você abre esta tela. Conta com cartão não tem saldo: a Meta cobra depois.
+              </p>
+              <p>
+                A projeção do mês é o gasto até hoje mais o ritmo dos últimos dias vezes os dias que faltam. Ela se refaz uma
+                vez por dia.
+              </p>
+              {apenasRede && (
+                <>
+                  <p>
+                    Recarregado é o que a unidade pagou neste mês. O que cai de crédito é menor, por causa dos impostos.
+                  </p>
+                  <p>Teto do boost é o máximo que o boost automático poderia gastar no mês, não o gasto real.</p>
+                </>
+              )}
+            </div>
+          </Ficha>
+        </div>
       </main>
     </>
   );
+}
+
+const preverSaldo = (c: ContaFinanceiro) => calcularPrevisaoSaldo(c.saldoDisponivelCentavos, c.mediaDiariaCentavos, new Date(), c.contaPrePaga);
+
+/** Quem precisa de alguma coisa vem primeiro; empatadas, vale a ordem do nome. */
+function urgencia(c: ContaFinanceiro): number {
+  const tons = [descreverSituacaoConta(c.statusConta, c.motivoDesativacao).tom, preverSaldo(c).nivel];
+  if (c.erro || tons.includes("critico")) return 3;
+  if (tons.includes("atencao")) return 2;
+  return c.boostAutomaticoAtivo && contaSemSaldo(c.saldoDisponivelCentavos, c.contaPrePaga) ? 1 : 0;
+}
+
+/** A linha da conta no celular: o que está acontecendo com ela, o saldo e o gasto. */
+function resumir(c: ContaFinanceiro, semInvestimento: boolean, temOutraConta: boolean): ResumoDaFicha {
+  const situacao = descreverSituacaoConta(c.statusConta, c.motivoDesativacao);
+  const prev = preverSaldo(c);
+  const semSaldo = contaSemSaldo(c.saldoDisponivelCentavos, c.contaPrePaga);
+  const detalhe = (() => {
+    if (c.erro) return <span className="text-danger">Não consegui ler esta conta</span>;
+    if (situacao.tom === "critico" || situacao.tom === "atencao") return <span className={TOM_PREVISAO[situacao.tom]}>{situacao.texto}</span>;
+    if (semSaldo && prev.dias !== null) return <span className="text-danger">O saldo acabou</span>;
+    if (prev.dias !== null) return <span className={prev.nivel === "ok" ? "" : TOM_PREVISAO[prev.nivel]}>{prev.dias < 1 ? "O saldo acaba hoje" : `Saldo para ${prev.texto.replace("+", "mais de ")}`}</span>;
+    if (semSaldo && c.boostAutomaticoAtivo) return <span className="text-warn">Boost ligado, sem saldo</span>;
+    return semInvestimento ? "Sem investimento neste mês" : c.gasto7diasCentavos === 0 ? "Sem gasto nos últimos 7 dias" : null;
+  })();
+  return {
+    titulo: c.clienteNome,
+    detalhe: temOutraConta ? <>{c.contaNome}{detalhe && " · "}{detalhe}</> : detalhe,
+    valor: <span className={semSaldo ? "text-danger" : ""}>{textoDoSaldo(c.saldoDisponivelCentavos, c.contaPrePaga)}</span>,
+    notaDoValor: c.gasto7diasCentavos > 0 ? `${reais(c.gasto7diasCentavos)} em 7 dias` : null,
+  };
 }
 
 const TOM_SITUACAO: Record<TomSituacao, string> = {
@@ -331,7 +378,7 @@ function SituacaoChip({ conta }: { conta: ContaFinanceiro }) {
   return (
     <span
       title={st.detalhe ?? undefined}
-      className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold ${TOM_SITUACAO[st.tom]}`}
+      className={`rounded-full border px-2.5 py-1 text-xs font-semibold sm:text-[10.5px] ${TOM_SITUACAO[st.tom]}`}
     >
       {st.texto}
     </span>
@@ -347,7 +394,7 @@ function ResumoDoMes({ conta }: { conta: ContaFinanceiro }) {
   const desde = conta.recargaContadaDesde ? formatoDiaMes.format(new Date(`${conta.recargaContadaDesde}T00:00:00Z`)) : null;
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-[11.5px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px] sm:text-[11.5px]">
         <span className="text-neutral-400">
           Recarregado no mês: <span className="font-semibold text-neutral-100">{recarga !== null ? reais(recarga) : "—"}</span>
         </span>
@@ -356,7 +403,7 @@ function ResumoDoMes({ conta }: { conta: ContaFinanceiro }) {
           <span className="font-semibold text-neutral-100">{conta.gastoMesCentavos !== null ? reais(conta.gastoMesCentavos) : "—"}</span>
         </span>
       </div>
-      <p className="mt-1.5 text-[10px] text-neutral-500">
+      <p className="mt-1.5 text-xs sm:text-[10px] text-neutral-500">
         {conta.recargaErro
           ? `Não consegui ler as recargas na Meta: ${conta.recargaErro}`
           : desde
@@ -377,9 +424,9 @@ const TOM_PREVISAO: Record<NivelPrevisao, string> = {
 function PrevisaoDoSaldo({ previsao }: { previsao: ReturnType<typeof calcularPrevisaoSaldo> }) {
   return (
     <div>
-      <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Saldo acaba em</p>
+      <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">Saldo acaba em</p>
       <p className={`mt-0.5 text-sm font-semibold ${TOM_PREVISAO[previsao.nivel]}`}>{previsao.texto}</p>
-      {previsao.detalhe && <p className="mt-0.5 text-[10px] text-neutral-500">{previsao.detalhe}</p>}
+      {previsao.detalhe && <p className="mt-0.5 text-xs sm:text-[10px] text-neutral-500">{previsao.detalhe}</p>}
     </div>
   );
 }
@@ -387,7 +434,7 @@ function PrevisaoDoSaldo({ previsao }: { previsao: ReturnType<typeof calcularPre
 function Metrica({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
     <div>
-      <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">{rotulo}</p>
+      <p className="text-xs font-medium text-neutral-500 sm:text-[10.5px] sm:uppercase sm:tracking-wide">{rotulo}</p>
       <p className="mt-0.5 text-sm font-semibold text-neutral-200">{valor}</p>
     </div>
   );
