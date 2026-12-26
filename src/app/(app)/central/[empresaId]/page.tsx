@@ -23,8 +23,11 @@ const reais = (c: number) => new Intl.NumberFormat("pt-BR", { style: "currency",
 
 /** Visão geral de uma conta única: situação e saldo no topo, os números do mês e as campanhas dela
  * (com o boost) logo abaixo — sem atalhos que repetem o menu. */
-export default async function VisaoGeralDaContaPage({ params, searchParams }: { params: Promise<{ empresaId: string }>; searchParams: { dias?: string; cmp?: string } }) {
-  const { empresaId } = await params;
+export default async function VisaoGeralDaContaPage(
+  props: { params: Promise<{ empresaId: string }>; searchParams: Promise<{ dias?: string; cmp?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const { empresaId } = await props.params;
   // Entrou direto pelo link (outro ambiente aberto, ou nenhum): trava o ambiente dessa conta pro menu e
   // as telas seguintes.
   const empresa = await lerAmbiente();

@@ -5,17 +5,18 @@ import SeletorTema from "@/components/SeletorTema";
 
 export const dynamic = "force-dynamic";
 
-export default async function ContasPage({
-  searchParams,
-}: {
-  searchParams: {
-    meta_conectado?: string;
-    meta_erro?: string;
-    nova_conexao?: string;
-    cliente?: string;
-    conta_reconectada?: string;
-  };
-}) {
+export default async function ContasPage(
+  props: {
+    searchParams: Promise<{
+      meta_conectado?: string;
+      meta_erro?: string;
+      nova_conexao?: string;
+      cliente?: string;
+      conta_reconectada?: string;
+    }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const supabase = criarClienteAdmin();
 
   const [{ data: clientes }, { data: statusMeta }, { data: empresas }] = await Promise.all([

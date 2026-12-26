@@ -29,11 +29,12 @@ function formatarAtualizacao(iso: string | null): string {
   return `Atualizado há ${dias} dia${dias !== 1 ? "s" : ""}`;
 }
 
-export default async function FinanceiroPage({
-  searchParams,
-}: {
-  searchParams: { empresa?: string };
-}) {
+export default async function FinanceiroPage(
+  props: {
+    searchParams: Promise<{ empresa?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const ambiente = await lerAmbiente();
   const empresaId = await empresaDaPagina(searchParams.empresa);
   // Estrito: com ambiente (ou empresa escolhida) só entram as contas dela — nunca as de outras empresas.

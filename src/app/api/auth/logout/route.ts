@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
-  const supabase = criarClienteServidor();
+  const supabase = await criarClienteServidor();
   await supabase.auth.signOut();
 
   const destino = request.nextUrl.clone();

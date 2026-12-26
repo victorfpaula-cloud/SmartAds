@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // jsPDF roda no servidor (relatório mensal por e-mail): fica fora do bundle pra usar a versão de Node.
-  experimental: { serverComponentsExternalPackages: ["jspdf"] },
+  // O app não usa o otimizador de imagens do Next: as fotos vêm da Meta já no tamanho certo. (Na Vercel, quem
+  // responde /_next/image é a própria Vercel, só para os ícones do app; endereço de fora é recusado.)
+  images: { unoptimized: true },
   // Telas que saíram do app (Planejamento): quem tinha o link salvo cai na visão geral, em vez de um 404.
   async redirects() {
     return [
@@ -18,6 +19,8 @@ const nextConfig = {
   experimental: {
     // Importa só os ícones usados (o pacote tem milhares).
     optimizePackageImports: ["@phosphor-icons/react"],
+    // Voltar a uma tela vista há menos de 30 segundos é instantâneo (era o padrão do Next 14).
+    staleTimes: { dynamic: 30 },
   },
   async headers() {
     return [

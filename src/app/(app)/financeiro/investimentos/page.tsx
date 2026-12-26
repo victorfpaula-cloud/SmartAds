@@ -19,7 +19,8 @@ function deslocarMes(mes: string, delta: number): string {
 const nomeDoMes = (mes: string) =>
   new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${mes}-01T00:00:00Z`));
 
-export default async function InvestimentosPage({ searchParams }: { searchParams: { mes?: string; empresa?: string } }) {
+export default async function InvestimentosPage(props: { searchParams: Promise<{ mes?: string; empresa?: string }> }) {
+  const searchParams = await props.searchParams;
   const mesAtual = mesAtualEmSaoPaulo();
   const mes = /^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? (searchParams.mes as string) : mesAtual;
   const { data: empresas } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome");

@@ -56,14 +56,14 @@ type Busca = { aba?: string; dias?: string; cmp?: string };
 /** Tudo de UMA unidade, em abas: Resumo (números do período, custo justo, simulador), Boost,
  * Campanhas, Posts, Financeiro (com o botão de adicionar saldo) e Ajustes. Só lê o que o app já
  * guarda; as campanhas, os melhores posts e o plano do teto buscam na Meta depois que a pessoa abre a aba. */
-export default async function UnidadePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ contaId: string }>;
-  searchParams: Busca;
-}) {
-  const { contaId } = await params;
+export default async function UnidadePage(
+  props: {
+    params: Promise<{ contaId: string }>;
+    searchParams: Promise<Busca>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const { contaId } = await props.params;
   const aba: Aba = ABAS.some((a) => a.id === searchParams.aba) ? (searchParams.aba as Aba) : "resumo";
   const dias = (PERIODOS as readonly number[]).includes(Number(searchParams.dias)) ? Number(searchParams.dias) : 30;
   const comparar = searchParams.cmp !== "0";

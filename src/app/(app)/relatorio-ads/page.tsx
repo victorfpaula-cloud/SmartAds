@@ -7,7 +7,8 @@ import PainelRelatorioAds, { type OpcaoConta } from "./PainelRelatorioAds";
 
 export const dynamic = "force-dynamic";
 
-export default async function RelatorioAdsPage({ searchParams }: { searchParams: { conta?: string } }) {
+export default async function RelatorioAdsPage(props: { searchParams: Promise<{ conta?: string }> }) {
+  const searchParams = await props.searchParams;
   const supabase = criarClienteAdmin();
   const ambiente = await lerAmbiente();
   let consulta = supabase

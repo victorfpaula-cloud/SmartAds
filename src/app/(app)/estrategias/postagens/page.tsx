@@ -61,7 +61,8 @@ const FILTROS: { id: Filtro; rotulo: string }[] = [
   { id: "story", rotulo: "Sem story hoje" },
 ];
 
-export default async function PostagensPage({ searchParams }: { searchParams: { f?: string } }) {
+export default async function PostagensPage(props: { searchParams: Promise<{ f?: string }> }) {
+  const searchParams = await props.searchParams;
   const filtro: Filtro = FILTROS.some((x) => x.id === searchParams.f) ? (searchParams.f as Filtro) : "todas";
   // Mesma fonte de dados do relatório e da página de detalhe (obterRelatorioPostagens) — antes essa
   // grade usava obterUltimasPostagensPorUnidade, uma busca separada que batia na Meta de novo e

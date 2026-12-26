@@ -53,7 +53,8 @@ const CARDS: Array<{ tipo: string; titulo: string; descricao: string; Icone: Ico
   },
 ];
 
-export default async function EscolherModeloPage({ params }: { params: { contaId: string } }) {
+export default async function EscolherModeloPage(props: { params: Promise<{ contaId: string }> }) {
+  const params = await props.params;
   const supabase = criarClienteAdmin();
   const { data: conta } = await supabase
     .from("smartads_contas_meta")

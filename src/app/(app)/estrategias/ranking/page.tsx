@@ -79,7 +79,8 @@ function CartaoTop({ titulo, explica, lista, valor, vazio }: { titulo: string; e
 
 /** Ranking das unidades: quem investe mais, quem faz cada real render mais, quem melhorou, quem
  * cresce no Instagram e o cruzamento investimento × resultado — nos últimos 7, 15, 30, 60 ou 90 dias. */
-export default async function RankingPage({ searchParams }: { searchParams: { dias?: string; escopo?: string } }) {
+export default async function RankingPage(props: { searchParams: Promise<{ dias?: string; escopo?: string }> }) {
+  const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   const dias = periodoAnalise(searchParams.dias ?? 30);
   const escopo: Escopo = searchParams.escopo === "tudo" ? "tudo" : "boost";

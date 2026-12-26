@@ -18,6 +18,9 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "SmartAds",
   },
+  // O Next 16 só escreve "mobile-web-app-capable". O iPhone lê o nome da Apple para abrir sem as barras do
+  // navegador e aplicar o estilo da barra de status acima.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = {
