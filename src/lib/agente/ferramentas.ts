@@ -253,7 +253,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   {
     nome: "criar_campanha",
     descricao:
-      "Cria e PUBLICA uma campanha (entra ativa e gasta de verdade). 'campanha' é o mesmo corpo que o app envia: contaId, tipoModelo (alcance, engajamento, cliques_link, mensagens_whatsapp, ...), nomeCampanha, publicoId ou publico, orcamento {tipo, valorCentavos, dataFim}, criativo {usarPostExistente, postSelecionadoId, ...}. Há teto de gasto para agentes. Para mensagens_whatsapp a unidade precisa ter WhatsApp cadastrado (salvar_links_delivery).",
+      "Cria e PUBLICA uma campanha (entra ativa e gasta de verdade). 'campanha' é o mesmo corpo que o app envia: contaId, tipoModelo (alcance, engajamento, cliques_link, mensagens_whatsapp, ...), nomeCampanha, publicoId (um público salvo da mesma unidade, de listar_publicos) ou publico, orcamento {tipo, valorCentavos, dataFim}, criativo {usarPostExistente, postSelecionadoId, ...}. Há teto de gasto para agentes. Para mensagens_whatsapp a unidade precisa ter WhatsApp cadastrado (salvar_links_delivery).",
     somenteLeitura: false,
     entrada: obj({ ...EMPRESA, campanha: { type: "object", description: "Corpo da criação de campanha (veja docs/API-AGENTES.md)." } }, ["empresa_id", "campanha"]),
     montar: (a) => {

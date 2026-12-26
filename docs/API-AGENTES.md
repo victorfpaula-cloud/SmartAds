@@ -73,6 +73,9 @@ Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orca
 Em `configurar_boost`, o que não for informado fica como está gravado: para só ligar ou desligar, mande só
 `ativo`. `ver_boost` mostra o que está gravado (ligado ou não, público, valor por dia, duração e o resto).
 
+Em `criar_campanha`, basta o `publicoId` de um público salvo da mesma unidade (`listar_publicos`). O de outra
+unidade é recusado.
+
 Antes de `criar_campanha` com um post, `ver_posts_em_campanha` diz se ele já está anunciado: é o mesmo aviso
 que o app mostra.
 
