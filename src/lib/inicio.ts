@@ -28,7 +28,7 @@ export interface EmpresaInicio {
 export async function obterEmpresasParaInicio(): Promise<EmpresaInicio[]> {
   const supabase = criarClienteAdmin();
   const [{ data: empresas }, { unidades }, { data: financeiro }] = await Promise.all([
-    supabase.from("smartads_empresas").select("id, nome, tipo").order("nome"),
+    supabase.from("smartads_empresas").select("id, nome, tipo").eq("ativo", true).order("nome"),
     obterResumoPorUnidade({ apenasFranquia: false }),
     supabase.from("smartads_financeiro_cache").select("conta_id, saldo_disponivel_centavos, saldo_calculado_em, media_diaria_centavos, conta_pre_paga"),
   ]);

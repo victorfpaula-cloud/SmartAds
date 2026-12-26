@@ -10,6 +10,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("smartads_empresas")
     .select("*, smartads_clientes(id, nome, ativo, smartads_contas_meta(id))")
+    .eq("ativo", true)
     .order("nome");
 
   if (error) return NextResponse.json({ erro: error.message }, { status: 500 });

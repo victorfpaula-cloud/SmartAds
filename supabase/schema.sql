@@ -526,6 +526,10 @@ create table if not exists smartads_empresas (
   updated_at timestamptz not null default now()
 );
 
+-- Empresa escondida (cadastro repetido, cliente que saiu): some das listas e das rotinas, sem apagar nada.
+-- Clientes e contas de anúncio têm a mesma marca.
+alter table smartads_empresas add column if not exists ativo boolean not null default true;
+
 alter table smartads_empresas enable row level security;
 
 alter table smartads_clientes add column if not exists empresa_id uuid references smartads_empresas(id) on delete restrict;
