@@ -36,7 +36,7 @@ const DESTINATARIO_PADRAO = "victorfpaula@gmail.com";
 
 /** Alertas de todas as empresas (franquias e contas únicas), cada uma com o nome. */
 export async function alertasDeTodasAsEmpresas(): Promise<Array<{ empresaId: string; empresa: string; alertas: Alerta[] }>> {
-  const { data: empresas } = await criarClienteAdmin().from("smartads_empresas").select("id, nome").order("nome");
+  const { data: empresas } = await criarClienteAdmin().from("smartads_empresas").select("id, nome").eq("ativo", true).order("nome");
   const saida: Array<{ empresaId: string; empresa: string; alertas: Alerta[] }> = [];
   for (const e of empresas ?? []) {
     try {

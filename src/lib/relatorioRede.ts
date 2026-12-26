@@ -301,7 +301,7 @@ export async function rodarRelatorioRede(limiteMs = 42_000): Promise<{ redes: nu
   const inicio = Date.now();
   const mes = mesDoRelatorio();
   const db = criarClienteAdmin();
-  const { data: franquias } = await db.from("smartads_empresas").select("id").eq("tipo", "franquia");
+  const { data: franquias } = await db.from("smartads_empresas").select("id").eq("tipo", "franquia").eq("ativo", true);
   const { data: enviadas } = await db.from("smartads_relatorio_rede_envios").select("empresa_id").eq("mes", mes.mes);
   const feitas = new Set((enviadas ?? []).map((e) => e.empresa_id as string));
   let enviados = 0;

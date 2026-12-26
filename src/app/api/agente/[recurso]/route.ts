@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const empresaId = request.nextUrl.searchParams.get("empresa") ?? "";
 
   if (recurso === "empresas") {
-    const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome");
+    const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").eq("ativo", true).order("nome");
     return NextResponse.json({ empresas: data ?? [] });
   }
 

@@ -23,13 +23,14 @@ export default async function ContasPage(
     supabase
       .from("smartads_clientes")
       .select("*, smartads_empresas(id, nome, tipo), smartads_contas_meta(*)")
+      .eq("ativo", true)
       .order("nome"),
     supabase
       .from("smartads_meta_status")
       .select("conectado, meta_user_nome, token_expira_em, ultimo_erro")
       .eq("id", "default")
       .single(),
-    supabase.from("smartads_empresas").select("id, nome, tipo").order("nome"),
+    supabase.from("smartads_empresas").select("id, nome, tipo").eq("ativo", true).order("nome"),
   ]);
 
   return (

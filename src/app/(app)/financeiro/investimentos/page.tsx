@@ -23,7 +23,7 @@ export default async function InvestimentosPage(props: { searchParams: Promise<{
   const searchParams = await props.searchParams;
   const mesAtual = mesAtualEmSaoPaulo();
   const mes = /^\d{4}-\d{2}$/.test(searchParams.mes ?? "") ? (searchParams.mes as string) : mesAtual;
-  const { data: empresas } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome");
+  const { data: empresas } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").eq("ativo", true).order("nome");
   const lista = (empresas ?? []).sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === "franquia" ? -1 : 1));
   const alvo = await empresaDaPagina(searchParams.empresa);
   const empresaId = lista.find((e) => e.id === alvo)?.id ?? lista.find((e) => e.tipo === "franquia")?.id ?? lista[0]?.id;

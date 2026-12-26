@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function UsuariosPage() {
   const acesso = await lerAcesso();
   if (acesso.restrito) redirect("/");
-  const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome");
+  const { data } = await criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").eq("ativo", true).order("nome");
 
   return (
     <>

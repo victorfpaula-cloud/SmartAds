@@ -14,7 +14,7 @@ export async function rodarAnaliseTrafegoCron(request: NextRequest, periodos: nu
     return NextResponse.json({ erro: "Não autorizado." }, { status: 401 });
   }
   const inicio = Date.now();
-  const { data: franquias } = await criarClienteAdmin().from("smartads_empresas").select("id").eq("tipo", "franquia");
+  const { data: franquias } = await criarClienteAdmin().from("smartads_empresas").select("id").eq("tipo", "franquia").eq("ativo", true);
   let feitas = 0;
   const falhas: string[] = [];
   for (const f of franquias ?? []) {
