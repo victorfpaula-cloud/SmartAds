@@ -1,10 +1,10 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
 import { campanhaAtivaAgora, listarConjuntosDaConta, listarTodasCampanhas, obterInsightsConta } from "@/lib/meta/api";
-import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { mesAtualEmSaoPaulo, terminou } from "@/lib/tempoSaoPaulo";
 import { resumirBoost, SEM_BOOST, type ResumoBoostConta } from "@/lib/boostResumo";
 import { mapearEmLotes } from "@/lib/lotes";
-import { agruparPorCampanha, donaDaCampanha, linhaGuardada, terminou, type LinhaGuardada } from "@/lib/listaDeCampanhas";
+import { agruparPorCampanha, donaDaCampanha, linhaGuardada, type LinhaGuardada } from "@/lib/listaDeCampanhas";
 
 export const ROTULO_OBJETIVO: Record<string, string> = {
   OUTCOME_ENGAGEMENT: "Engajamento",

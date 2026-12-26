@@ -12,6 +12,7 @@ import PlanoTeto from "./PlanoTeto";
 import CartaoCiclo from "@/app/(app)/financeiro/ritmo/CartaoCiclo";
 import { lerCiclosEmCache } from "@/lib/cicloSaldo";
 import MelhoresPosts from "./MelhoresPosts";
+import BoostDaUnidade from "./BoostDaUnidade";
 import EventosUnidade from "./EventosUnidade";
 import { CartaoDelivery } from "@/app/(app)/delivery/PainelDelivery";
 import SimuladorResultado, { type ItemSimulador } from "./SimuladorResultado";
@@ -20,6 +21,7 @@ import { ajustarPorInvestimento, custoPorMil, julgarPorInvestimento, variacao } 
 import { gerarAlertas } from "@/lib/alertas";
 import { ehDeDinheiro } from "@/lib/avisos";
 import { resumirBoost } from "@/lib/boostResumo";
+import type { TipoEntregaBoost } from "@/lib/boostRede";
 import { linkAdicionarSaldo, linkPedirRecarga } from "@/lib/pedirRecarga";
 import AvisoDeSaldo, { type SaldoDaConta } from "@/components/AvisoDeSaldo";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
@@ -69,7 +71,7 @@ export default async function UnidadePage({
     db
       .from("smartads_contas_meta")
       .select(
-        "id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
+        "id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
       )
       .eq("id", contaId)
       .maybeSingle(),
@@ -101,7 +103,6 @@ export default async function UnidadePage({
   const prev = calcularPrevisaoSaldo(saldo, media, new Date(), prePaga);
   const gastoMes = fin?.gasto_mes_ref === mesAtual ? ((fin?.gasto_mes_centavos as number | null) ?? null) : null;
   const boostLigado = Boolean(conta.boost_automatico_ativo);
-  const orcBoost = (conta.boost_automatico_orcamento_centavos as number | null) ?? null;
   const boost = resumirBoost({ contas: [conta], linhas: noAr ?? [], tentativas: boosts ?? [] }).get(contaId)!;
   const erroBoost = boost.falha ? (boost.falha.erroMensagem ?? "erro não informado").slice(0, 200) : null;
   const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
@@ -160,30 +161,26 @@ export default async function UnidadePage({
                 detalhe="O boost continua ligado e volta a rodar sozinho quando a recarga cair."
               />
             )}
-            <div className="cartao-vidro p-5">
-              <h2 className="font-display text-base font-bold">Boost automático</h2>
-              <dl className="mt-3 divide-y divide-white/5 text-sm">
-                <Linha
-                  rotulo="Estado"
-                  valor={boostParado ? "Ligado, mas sem saldo" : erroBoost ? "Falhou na última tentativa" : boostLigado ? "Ligado" : "Desligado"}
-                  tom={boostParado || erroBoost ? "text-danger" : boostLigado ? "text-ok" : "text-neutral-400"}
-                />
-                <Linha
-                  rotulo={semSaldo && boost.noAr > 0 ? "Parados agora" : "No ar agora"}
-                  valor={boost.noAr === 0 ? "nenhum" : `${boost.noAr} boost${boost.noAr !== 1 ? "s" : ""}`}
-                />
-                <Linha rotulo="Gasto por dia, somando todos" valor={boost.porDiaCentavos > 0 ? `até ${reais(boost.porDiaCentavos)}` : "—"} />
-                <Linha
-                  rotulo="Cada boost"
-                  valor={orcBoost ? `${reais(orcBoost)} por dia, ${conta.boost_automatico_duracao_dias ?? 3} dias` : "—"}
-                />
-              </dl>
-              {erroBoost && <p className="mt-3 text-xs text-warn">Último boost falhou: {erroBoost}</p>}
-              <Link href="/boost" className="mt-4 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
-                Configurar boost
-              </Link>
-              <p className="mt-2 text-xs text-neutral-500">Valor por dia, duração, só feed, todos os posts e datas especiais ficam em Boost.</p>
-            </div>
+            <BoostDaUnidade
+              clienteId={cliente.id}
+              clienteNome={cliente.nome}
+              conta={{
+                id: contaId,
+                nome_exibicao: conta.nome_exibicao as string | null,
+                meta_ad_account_nome: conta.meta_ad_account_nome as string | null,
+                meta_ad_account_id: conta.meta_ad_account_id as string,
+                boost_automatico_ativo: boostLigado,
+                boost_automatico_publico_id: (conta.boost_automatico_publico_id as string | null) ?? null,
+                boost_automatico_orcamento_centavos: (conta.boost_automatico_orcamento_centavos as number | null) ?? null,
+                boost_automatico_duracao_dias: (conta.boost_automatico_duracao_dias as number | null) ?? 3,
+                boost_tipo_entrega: (conta.boost_tipo_entrega as TipoEntregaBoost | null) ?? "engajamento",
+                boost_posts_por_dia: (conta.boost_posts_por_dia as number | null) ?? 1,
+              }}
+              temInstagram={Boolean(conta.instagram_business_id)}
+              resumo={boost}
+              semSaldo={semSaldo}
+              podeMudar={!acesso.restrito}
+            />
             <EventosUnidade contaId={contaId} podeEditar={!acesso.restrito} />
           </section>
         )}
@@ -238,7 +235,11 @@ export default async function UnidadePage({
           <section className="flex flex-col gap-4">
             <div className="cartao-vidro p-5">
               <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
-              {!acesso.restrito && <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />}
+              {!acesso.restrito && (
+                <div className="mt-3">
+                  <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio} />
+                </div>
+              )}
             </div>
             <section className="flex flex-col gap-2" aria-labelledby="delivery">
               <h2 id="delivery" className="font-display text-base font-bold">Delivery</h2>

@@ -4,6 +4,9 @@ import EmailRelatorioMensal from "./EmailRelatorioMensal";
 import { useEffect, useMemo, useState } from "react";
 import { Sparkle, Buildings, Storefront, Lightning } from "@phosphor-icons/react";
 import ModalBoostAutomatico from "@/components/ModalBoostAutomatico";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
+import Ficha from "@/components/Ficha";
 
 interface ContaMeta {
   id: string;
@@ -58,6 +61,24 @@ interface PaginaDisponivel {
 }
 
 const NOVA_EMPRESA = "__nova__";
+const CAMPO =
+  "h-11 w-full rounded-lg border border-white/14 bg-ink-850 px-3 text-base text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20 sm:h-10 sm:w-auto sm:text-sm";
+const BOTAO =
+  "flex min-h-[44px] items-center gap-1.5 rounded-lg border border-white/14 px-3 text-sm font-medium text-neutral-300 hover:bg-white/[0.04] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px] sm:text-[13px]";
+
+/** O que a linha do cliente mostra sem abrir: o que falta nele ou, se está tudo certo, o perfil e o boost. */
+function SituacaoDoCliente({ contas }: { contas: ContaMeta[] }) {
+  if (contas.length === 0) return <span className="text-warn">Sem conta de anúncio</span>;
+  if (contas.some((c) => !c.instagram_username)) return <span className="text-warn">Sem Instagram vinculado</span>;
+  const perfis = [...new Set(contas.map((c) => `@${c.instagram_username}`))].join(", ");
+  return (
+    <>
+      {perfis}
+      {contas.length > 1 && ` · ${contas.length} contas`}
+      {contas.some((c) => c.boost_automatico_ativo) && <span className="text-ok"> · boost ligado</span>}
+    </>
+  );
+}
 
 export default function PainelContas({
   clientesIniciais,
@@ -86,6 +107,10 @@ export default function PainelContas({
   const [nomeNovaEmpresa, setNomeNovaEmpresa] = useState("");
   const [tipoNovaEmpresa, setTipoNovaEmpresa] = useState<"individual" | "franquia">("individual");
   const [criandoCliente, setCriandoCliente] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(clientesIniciais.length === 0);
+  const [recemCriado, setRecemCriado] = useState<string | null>(null);
+  const [erroCliente, setErroCliente] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
   const [clienteExpandidoId, setClienteExpandidoId] = useState<string | null>(novaConexao?.clienteId ?? null);
   const [boostContaSelecionada, setBoostContaSelecionada] = useState<{ clienteId: string; conta: ContaMeta } | null>(
     null
@@ -110,57 +135,49 @@ export default function PainelContas({
     evento.preventDefault();
     if (!nomeNovoCliente.trim()) return;
     const criandoEmpresaNova = empresaSelecionada === NOVA_EMPRESA;
-    if (criandoEmpresaNova && !nomeNovaEmpresa.trim()) {
-      alert("Informe o nome da empresa.");
-      return;
-    }
+    setErroCliente(null);
+    if (criandoEmpresaNova && !nomeNovaEmpresa.trim()) return setErroCliente("Informe o nome da empresa.");
     setCriandoCliente(true);
 
     let empresa: Empresa | null = null;
     if (criandoEmpresaNova) {
-      const respostaEmpresa = await fetch("/api/empresas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome: nomeNovaEmpresa.trim(), tipo: tipoNovaEmpresa }),
-      });
-      const corpoEmpresa = await respostaEmpresa.json();
-      if (!respostaEmpresa.ok) {
+      const criada = await pedir<{ empresa: Empresa }>("/api/empresas", "POST", { nome: nomeNovaEmpresa.trim(), tipo: tipoNovaEmpresa });
+      if (criada.erro !== null) {
         setCriandoCliente(false);
-        alert(corpoEmpresa.erro || "Falha ao criar a empresa.");
-        return;
+        return setErroCliente(criada.erro);
       }
-      empresa = corpoEmpresa.empresa;
+      empresa = criada.dados.empresa;
     } else {
       empresa = empresas.find((e) => e.id === empresaSelecionada) ?? null;
     }
     if (!empresa) {
       setCriandoCliente(false);
-      alert("Selecione ou cadastre uma empresa.");
-      return;
+      return setErroCliente("Selecione ou cadastre uma empresa.");
+    }
+    // A empresa nova já existe daqui em diante: se o cliente falhar, tentar de novo não cria outra igual.
+    if (criandoEmpresaNova) {
+      setEmpresas((atual) => [...atual, empresa!]);
+      setEmpresaSelecionada(empresa.id);
+      setNomeNovaEmpresa("");
     }
 
-    const resposta = await fetch("/api/clientes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nome: nomeNovoCliente.trim(), empresaId: empresa.id }),
-    });
-    const corpo = await resposta.json();
+    const { dados, erro } = await pedir<{ cliente: Cliente }>("/api/clientes", "POST", { nome: nomeNovoCliente.trim(), empresaId: empresa.id });
     setCriandoCliente(false);
+    if (erro !== null) return setErroCliente(erro);
+    setClientes((atual) => [...atual, { ...dados.cliente, smartads_empresas: empresa, smartads_contas_meta: [] }]);
+    setNomeNovoCliente("");
+    // O cliente novo já aparece aberto: o passo seguinte é ligar a conta de anúncio dele.
+    setRecemCriado(dados.cliente.id);
+    setFormularioAberto(false);
+  }
 
-    if (resposta.ok) {
-      if (criandoEmpresaNova) {
-        setEmpresas((atual) => [...atual, empresa!]);
-        setEmpresaSelecionada(empresa!.id);
-        setNomeNovaEmpresa("");
-      }
-      setClientes((atual) => [
-        ...atual,
-        { ...corpo.cliente, smartads_empresas: empresa, smartads_contas_meta: [] },
-      ]);
-      setNomeNovoCliente("");
-    } else {
-      alert(corpo.erro || "Falha ao criar cliente.");
-    }
+  async function reconectar(contaId: string) {
+    const sim = await confirmar({
+      titulo: "Reconectar o login da Meta?",
+      texto: "Você passa pela tela de login da Meta de novo. A conta, o boost automático e o histórico continuam os mesmos: só o acesso é renovado.",
+      botao: "Reconectar",
+    });
+    if (sim) window.location.href = `/api/auth/meta/login?conta=${encodeURIComponent(contaId)}`;
   }
 
   function adicionarContaAoCliente(clienteId: string, conta: ContaMeta) {
@@ -172,21 +189,17 @@ export default function PainelContas({
     setClienteExpandidoId(null);
   }
 
-  // Agrupado por empresa em vez de lista solta — era o pedido direto: "Dona Baunilha - Expansão"
-  // e "Dona Baunilha - Principal" são unidades da MESMA franquia, deveriam ficar visualmente juntas
-  // num container só (com o nome da marca), não espalhadas como se não tivessem relação nenhuma.
-  // Empresa individual (Único Sushi) naturalmente vira um container com uma unidade só dentro.
+  // Cada franquia com as unidades dela; as empresas individuais (uma unidade só) ficam juntas no fim.
   const gruposEmpresa = useMemo(() => {
-    const porEmpresa = new Map<string, { empresa: Empresa; clientes: Cliente[] }>();
+    const grupos = new Map<string, { id: string; nome: string; franquia: boolean; clientes: Cliente[] }>();
     for (const cliente of clientes) {
       const empresa = cliente.smartads_empresas;
-      const chave = empresa?.id ?? "sem-empresa";
-      if (!porEmpresa.has(chave)) {
-        porEmpresa.set(chave, { empresa: empresa ?? { id: chave, nome: "Sem empresa", tipo: "individual" }, clientes: [] });
-      }
-      porEmpresa.get(chave)!.clientes.push(cliente);
+      const franquia = empresa?.tipo === "franquia";
+      const id = franquia ? empresa!.id : "individuais";
+      if (!grupos.has(id)) grupos.set(id, { id, nome: franquia ? empresa!.nome : "Empresas individuais", franquia, clientes: [] });
+      grupos.get(id)!.clientes.push(cliente);
     }
-    return [...porEmpresa.values()].sort((a, b) => a.empresa.nome.localeCompare(b.empresa.nome));
+    return [...grupos.values()].sort((a, b) => Number(b.franquia) - Number(a.franquia) || a.nome.localeCompare(b.nome));
   }, [clientes]);
 
   return (
@@ -194,8 +207,8 @@ export default function PainelContas({
       <div>
         <h1 className="font-display text-2xl font-bold">Contas</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          Cadastro e conexão com a Meta — empresas, clientes e contas de anúncio. O dia a dia (campanhas,
-          financeiro, boost) fica dentro de cada empresa: Início → card da empresa.
+          Cadastro de clientes e conexão com a Meta. Toque num cliente para ver a conta de anúncio, o boost e o e-mail
+          dos relatórios.
         </p>
       </div>
 
@@ -221,63 +234,80 @@ export default function PainelContas({
       <AvisoCAPI />
 
       <section className="cartao-vidro overflow-hidden">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <h2 className="text-sm font-semibold text-neutral-200">Clientes</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5 sm:px-5">
+          <h2 className="text-sm font-semibold text-neutral-200">Clientes ({clientes.length})</h2>
+          <button
+            type="button"
+            aria-expanded={formularioAberto}
+            onClick={() => setFormularioAberto(!formularioAberto)}
+            className="-mr-2 flex min-h-[44px] items-center px-2 text-sm font-semibold text-accent-strong"
+          >
+            {formularioAberto ? "Fechar" : "Novo cliente"}
+          </button>
         </div>
 
-        <form onSubmit={criarCliente} className="flex flex-col gap-2.5 border-b border-white/10 px-5 py-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              value={nomeNovoCliente}
-              onChange={(e) => setNomeNovoCliente(e.target.value)}
-              placeholder="Nome do novo cliente (ex: Dona Baunilha - Expansão)"
-              className="h-10 flex-1 rounded-lg border border-white/14 bg-ink-850 px-3.5 text-sm text-neutral-100 outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/20"
-            />
-            <select
-              value={empresaSelecionada}
-              onChange={(e) => setEmpresaSelecionada(e.target.value)}
-              className="h-10 rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100"
-            >
-              {empresas.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.nome} ({e.tipo === "franquia" ? "franquia" : "individual"})
-                </option>
-              ))}
-              <option value={NOVA_EMPRESA}>+ Nova empresa…</option>
-            </select>
-            <button
-              type="submit"
-              disabled={criandoCliente}
-              className="h-10 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition active:scale-[0.98] hover:bg-accent-strong disabled:opacity-60"
-            >
-              {criandoCliente ? "Criando…" : "Adicionar cliente"}
-            </button>
-          </div>
-
-          {empresaSelecionada === NOVA_EMPRESA && (
-            <div className="flex flex-col gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3 sm:flex-row">
+        {formularioAberto && (
+          <form onSubmit={criarCliente} className="flex flex-col gap-2.5 border-b border-white/10 px-4 py-4 sm:px-5">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
-                value={nomeNovaEmpresa}
-                onChange={(e) => setNomeNovaEmpresa(e.target.value)}
-                placeholder="Nome da empresa (ex: Dona Baunilha)"
-                className="h-9 flex-1 rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100"
+                value={nomeNovoCliente}
+                onChange={(e) => setNomeNovoCliente(e.target.value)}
+                aria-label="Nome do novo cliente"
+                placeholder="Nome (ex: Dona Baunilha - Expansão)"
+                className={`${CAMPO} sm:flex-1`}
               />
               <select
-                value={tipoNovaEmpresa}
-                onChange={(e) => setTipoNovaEmpresa(e.target.value as "individual" | "franquia")}
-                className="h-9 rounded-lg border border-white/14 bg-ink-850 px-3 text-sm text-neutral-100"
+                value={empresaSelecionada}
+                onChange={(e) => setEmpresaSelecionada(e.target.value)}
+                aria-label="Empresa do novo cliente"
+                className={CAMPO}
               >
-                <option value="individual">Empresa individual (unidade única)</option>
-                <option value="franquia">Franquia (várias unidades)</option>
+                {empresas.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.nome} ({e.tipo === "franquia" ? "franquia" : "individual"})
+                  </option>
+                ))}
+                <option value={NOVA_EMPRESA}>+ Nova empresa…</option>
               </select>
+              <button
+                type="submit"
+                disabled={criandoCliente}
+                className="h-11 shrink-0 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition active:scale-[0.98] hover:bg-accent-strong disabled:opacity-60 sm:h-10"
+              >
+                {criandoCliente ? "Criando…" : "Adicionar cliente"}
+              </button>
             </div>
-          )}
-          <p className="text-[11px] leading-relaxed text-neutral-500">
-            Franquia libera comparação entre unidades (semáforo, análise da rede).
-            Empresa individual fica com o essencial: campanhas e boost, sem comparação com
-            outros negócios.
-          </p>
-        </form>
+
+            {empresaSelecionada === NOVA_EMPRESA && (
+              <div className="flex flex-col gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-3 sm:flex-row">
+                <input
+                  value={nomeNovaEmpresa}
+                  onChange={(e) => setNomeNovaEmpresa(e.target.value)}
+                  aria-label="Nome da empresa"
+                  placeholder="Nome da empresa (ex: Dona Baunilha)"
+                  className={`${CAMPO} sm:flex-1`}
+                />
+                <select
+                  value={tipoNovaEmpresa}
+                  onChange={(e) => setTipoNovaEmpresa(e.target.value as "individual" | "franquia")}
+                  aria-label="Tipo da empresa"
+                  className={CAMPO}
+                >
+                  <option value="individual">Empresa individual (unidade única)</option>
+                  <option value="franquia">Franquia (várias unidades)</option>
+                </select>
+              </div>
+            )}
+            {erroCliente && (
+              <p role="alert" className="text-sm text-danger">
+                {erroCliente}
+              </p>
+            )}
+            <p className="text-xs leading-relaxed text-neutral-500">
+              Franquia compara as unidades entre si. Empresa individual fica com o essencial: campanhas e boost.
+            </p>
+          </form>
+        )}
 
         {clientes.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-neutral-500">
@@ -286,118 +316,92 @@ export default function PainelContas({
         ) : (
           <div className="flex flex-col">
             {gruposEmpresa.map((grupo) => {
-              const IconeEmpresa = grupo.empresa.tipo === "franquia" ? Buildings : Storefront;
+              const IconeEmpresa = grupo.franquia ? Buildings : Storefront;
               return (
-                <div key={grupo.empresa.id} className="border-b border-white/10 last:border-b-0">
-                  <div className="flex items-center gap-2.5 bg-white/[0.02] px-5 py-2.5">
+                <div key={grupo.id} className="border-b border-white/10 last:border-b-0">
+                  <div className="flex items-center gap-2.5 bg-white/[0.04] px-4 py-2.5 sm:px-5">
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-neutral-300">
                       <IconeEmpresa size={14} weight="fill" />
                     </div>
-                    <span className="text-sm font-semibold text-neutral-100">{grupo.empresa.nome}</span>
-                    <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-neutral-400">
-                      {grupo.empresa.tipo === "franquia" ? "franquia" : "individual"}
-                    </span>
-                    <span className="ml-auto text-[11px] text-neutral-500">
-                      {grupo.clientes.length} unidade{grupo.clientes.length !== 1 ? "s" : ""}
+                    <span className="text-sm font-semibold text-neutral-100">{grupo.nome}</span>
+                    <span className="ml-auto text-xs text-neutral-500">
+                      {grupo.clientes.length} {grupo.franquia ? "unidade" : "empresa"}{grupo.clientes.length !== 1 ? "s" : ""}
                     </span>
                   </div>
 
-                  <ul className="flex flex-col gap-2 p-3">
-                    {grupo.clientes.map((cliente) => (
-              <li key={cliente.id} className="cartao-vidro-interno px-4 py-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-neutral-100">{cliente.nome}</span>
-                  <button
-                    onClick={() =>
-                      setClienteExpandidoId(clienteExpandidoId === cliente.id ? null : cliente.id)
-                    }
-                    disabled={!statusMeta.conectado}
-                    className="botao-icone-vidro rounded-lg px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                    title={statusMeta.conectado ? undefined : "Conecte a Meta primeiro"}
-                  >
-                    + Conta de anúncio
-                  </button>
-                </div>
+                  {grupo.clientes.map((cliente) => {
+                    const ativas = cliente.smartads_contas_meta.filter((c) => c.ativo !== false);
+                    return (
+                      <Ficha
+                        key={cliente.id}
+                        titulo={cliente.nome}
+                        detalhe={
+                          <>
+                            {!grupo.franquia && cliente.smartads_empresas && cliente.smartads_empresas.nome !== cliente.nome && `${cliente.smartads_empresas.nome} · `}
+                            <SituacaoDoCliente contas={ativas} />
+                          </>
+                        }
+                        aberta={cliente.id === recemCriado || cliente.id === novaConexao?.clienteId}
+                      >
+                        {ativas.map((conta) => (
+                          <div key={conta.id} className="mb-3 border-b border-white/[0.07] pb-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-neutral-200">
+                                {conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id}
+                              </p>
+                              <p className="text-[13px] text-neutral-500">
+                                {[conta.page_nome, conta.instagram_username && `@${conta.instagram_username}`, conta.sigla_campanha && `sigla ${conta.sigla_campanha}`]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                              {!conta.instagram_username && (
+                                <p className="mt-1 text-[13px] text-warn">
+                                  Esta Página não tem Instagram vinculado: o Radar de posts, o boost e o relatório orgânico
+                                  não funcionam aqui.
+                                </p>
+                              )}
+                            </div>
+                            <div className="mt-2 flex shrink-0 flex-wrap gap-2 sm:mt-0">
+                              {conta.instagram_business_id && (
+                                <button
+                                  type="button"
+                                  onClick={() => setBoostContaSelecionada({ clienteId: cliente.id, conta })}
+                                  className={`${BOTAO} ${conta.boost_automatico_ativo ? "text-ok" : ""}`}
+                                >
+                                  <Lightning size={14} weight={conta.boost_automatico_ativo ? "fill" : "regular"} />
+                                  Boost {conta.boost_automatico_ativo ? "ligado" : "desligado"}
+                                </button>
+                              )}
+                              {conta.conexao_id && (
+                                <button type="button" onClick={() => reconectar(conta.id)} className={BOTAO}>
+                                  Reconectar o login
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
 
-                <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio ?? null} />
+                        <EmailRelatorioMensal clienteId={cliente.id} inicial={cliente.email_relatorio ?? null} />
 
-                {cliente.smartads_contas_meta.some((c) => c.ativo !== false) && (
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    {cliente.smartads_contas_meta.filter((c) => c.ativo !== false).map((conta) => (
-                      <div key={conta.id} className="selo-vidro px-3 py-2 text-xs text-neutral-400">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-neutral-200">
-                            {conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id}
-                          </span>
-                          {conta.page_nome && <span>· {conta.page_nome}</span>}
-                          {conta.instagram_username ? (
-                            <span>· @{conta.instagram_username}</span>
-                          ) : (
-                            <span
-                              title="Sem Instagram vinculado a essa Página: Radar de posts, boost e relatório orgânico não funcionam nessa unidade."
-                              className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn"
-                            >
-                              Sem Instagram
-                            </span>
-                          )}
-                          {conta.sigla_campanha && (
-                            <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-neutral-300">
-                              {conta.sigla_campanha}
-                            </span>
-                          )}
-                          {conta.conexao_id && (
-                            <a
-                              href={`/api/auth/meta/login?conta=${encodeURIComponent(conta.id)}`}
-                              onClick={(e) => {
-                                if (
-                                  !window.confirm(
-                                    "Reconectar o login da Meta dessa conta?\n\nVocê vai passar pela tela de login da Meta de novo. A conta, o boost automático e o histórico continuam os mesmos — só o acesso é renovado."
-                                  )
-                                )
-                                  e.preventDefault();
-                              }}
-                              title="Renova o login da Meta só dessa conta, sem criar outra"
-                              className="ml-auto flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-neutral-400 hover:text-neutral-200"
-                            >
-                              Reconectar
-                            </a>
-                          )}
-                          <button
-                            onClick={() => setBoostContaSelecionada({ clienteId: cliente.id, conta })}
-                            disabled={!conta.instagram_business_id}
-                            title={
-                              conta.instagram_business_id
-                                ? undefined
-                                : "Essa conta não tem Instagram vinculado"
-                            }
-                            className={
-                              (conta.conexao_id ? "" : "ml-auto ") +
-                              "flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 " +
-                              (conta.boost_automatico_ativo
-                                ? "bg-ok/15 text-ok"
-                                : "bg-white/[0.06] text-neutral-400 hover:text-neutral-200")
-                            }
-                          >
-                            <Lightning size={11} weight={conta.boost_automatico_ativo ? "fill" : "regular"} />
-                            Boost automático{conta.boost_automatico_ativo ? " · ligado" : ""}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {clienteExpandidoId === cliente.id && (
-                  <AdicionarConta
-                    clienteId={cliente.id}
-                    franquia={cliente.smartads_empresas?.tipo === "franquia"}
-                    conexaoId={novaConexao?.clienteId === cliente.id ? novaConexao.conexaoId : null}
-                    onAssociada={(conta) => adicionarContaAoCliente(cliente.id, conta)}
-                  />
-                )}
-              </li>
-                    ))}
-                  </ul>
+                        <button
+                          type="button"
+                          onClick={() => setClienteExpandidoId(clienteExpandidoId === cliente.id ? null : cliente.id)}
+                          disabled={!statusMeta.conectado}
+                          className={`${BOTAO} mt-3`}
+                        >
+                          {statusMeta.conectado ? "Adicionar conta de anúncio" : "Conecte a Meta para adicionar uma conta"}
+                        </button>
+                        {clienteExpandidoId === cliente.id && (
+                          <AdicionarConta
+                            clienteId={cliente.id}
+                            franquia={cliente.smartads_empresas?.tipo === "franquia"}
+                            conexaoId={novaConexao?.clienteId === cliente.id ? novaConexao.conexaoId : null}
+                            onAssociada={(conta) => adicionarContaAoCliente(cliente.id, conta)}
+                          />
+                        )}
+                      </Ficha>
+                    );
+                  })}
                 </div>
               );
             })}
@@ -410,11 +414,13 @@ export default function PainelContas({
           clienteId={boostContaSelecionada.clienteId}
           conta={boostContaSelecionada.conta}
           onFechar={() => setBoostContaSelecionada(null)}
-          onSalvo={(alteracoes) =>
-            atualizarContaLocal(boostContaSelecionada.clienteId, boostContaSelecionada.conta.id, alteracoes)
-          }
+          onSalvo={(alteracoes) => {
+            atualizarContaLocal(boostContaSelecionada.clienteId, boostContaSelecionada.conta.id, alteracoes);
+            setBoostContaSelecionada(null);
+          }}
         />
       )}
+      {janelaDeConfirmar}
     </div>
   );
 }
@@ -540,6 +546,7 @@ function AdicionarConta({
   const [nomeExibicao, setNomeExibicao] = useState("");
   const [siglaCampanha, setSiglaCampanha] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
 
   useEffect(() => {
     if (!etapaFormulario) return;
@@ -559,34 +566,26 @@ function AdicionarConta({
     evento.preventDefault();
     if (!contaSelecionada || !paginaSelecionada) return;
     setSalvando(true);
+    setErroAoSalvar(null);
 
     const conta = contas.find((c) => c.id === contaSelecionada);
     const pagina = paginas.find((p) => p.id === paginaSelecionada);
 
-    const resposta = await fetch("/api/contas-meta", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clienteId,
-        metaAdAccountId: contaSelecionada,
-        metaAdAccountNome: conta?.name,
-        pageId: paginaSelecionada,
-        pageNome: pagina?.name,
-        instagramBusinessId: pagina?.instagram_business_account?.id,
-        instagramUsername: pagina?.instagram_business_account?.username,
-        nomeExibicao: nomeExibicao.trim() || undefined,
-        siglaCampanha: siglaCampanha.trim() || undefined,
-        conexaoId: conexaoId || undefined,
-      }),
+    const { dados, erro: falha } = await pedir<{ conta: ContaMeta }>("/api/contas-meta", "POST", {
+      clienteId,
+      metaAdAccountId: contaSelecionada,
+      metaAdAccountNome: conta?.name,
+      pageId: paginaSelecionada,
+      pageNome: pagina?.name,
+      instagramBusinessId: pagina?.instagram_business_account?.id,
+      instagramUsername: pagina?.instagram_business_account?.username,
+      nomeExibicao: nomeExibicao.trim() || undefined,
+      siglaCampanha: siglaCampanha.trim() || undefined,
+      conexaoId: conexaoId || undefined,
     });
-    const corpo = await resposta.json();
     setSalvando(false);
-
-    if (resposta.ok) {
-      onAssociada(corpo.conta);
-    } else {
-      alert(corpo.erro || "Falha ao associar a conta.");
-    }
+    if (falha !== null) return setErroAoSalvar(falha);
+    onAssociada(dados.conta);
   }
 
   if (!etapaFormulario) {
@@ -706,6 +705,11 @@ function AdicionarConta({
         </p>
       </div>
 
+      {erroAoSalvar && (
+        <p role="alert" className="text-sm text-danger">
+          {erroAoSalvar}
+        </p>
+      )}
       <button
         type="submit"
         disabled={salvando}

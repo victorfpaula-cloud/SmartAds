@@ -3,6 +3,7 @@
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useConfirmar } from "@/components/useConfirmar";
 import type { Publico } from "@/lib/meta/tipos";
 
 export interface UnidadeRede {
@@ -52,13 +53,17 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
   const [estados, setEstados] = useState<Record<string, Estado>>({});
   const [enviando, setEnviando] = useState(false);
   const [erroImagem, setErroImagem] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   const valorCentavos = Math.max(0, reaisDigitadosParaCentavos(valor || "0") ?? 0);
   const escolhidas = unidades.filter((u) => marcadas[u.contaId] && publicoPorConta[u.contaId]);
   const orcOk = valorCentavos > 0 && (tipoOrc === "diario" || (inicio && fim && fim >= inicio));
   const pronto = escolhidas.length > 0 && nomeBase.trim() && mensagem.trim() && imagens.length > 0 && orcOk && !enviando;
 
-  const todasMarcadas = useMemo(() => unidades.filter((u) => u.publicos.length).every((u) => marcadas[u.contaId]), [unidades, marcadas]);
+  const comPublico = useMemo(() => unidades.filter((u) => u.publicos.length > 0), [unidades]);
+  const semPublico = unidades.filter((u) => u.publicos.length === 0);
+  const todasMarcadas = comPublico.length > 0 && comPublico.every((u) => marcadas[u.contaId]);
 
   async function adicionarImagens(arquivos: FileList | null) {
     setErroImagem(null);
@@ -74,12 +79,15 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
   async function publicar() {
     // Quem já foi criada numa tentativa anterior não é criada de novo (evita campanha duplicada).
     const pendentes = escolhidas.filter((u) => estados[u.contaId]?.tipo !== "ok");
-    if (pendentes.length === 0) {
-      window.alert("Todas as unidades marcadas já tiveram a campanha criada.");
-      return;
-    }
-    const reais = (valorCentavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-    if (!window.confirm(`Criar e colocar no ar a campanha em ${pendentes.length} unidade${pendentes.length !== 1 ? "s" : ""}, com ${reais}${tipoOrc === "diario" ? " por dia" : " no total"} em cada uma?`)) return;
+    setAviso(pendentes.length === 0 ? "Todas as unidades marcadas já tiveram a campanha criada." : null);
+    if (pendentes.length === 0) return;
+    const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const porQuanto = tipoOrc === "diario" ? "por dia" : "no total";
+    const uma = pendentes.length === 1;
+    const texto = uma
+      ? `A campanha entra no ar em ${pendentes[0].nome}, com ${reais(valorCentavos)} ${porQuanto}.`
+      : `A campanha entra no ar em cada uma, com ${reais(valorCentavos)} ${porQuanto}. Somando todas, ${reais(valorCentavos * pendentes.length)} ${porQuanto}.`;
+    if (!(await confirmar({ titulo: uma ? "Criar a campanha?" : `Criar em ${pendentes.length} unidades?`, texto, botao: "Criar" }))) return;
     setEnviando(true);
     setEstados((e) => ({ ...e, ...Object.fromEntries(pendentes.map((u) => [u.contaId, { tipo: "espera" } as Estado])) }));
     for (const u of pendentes) {
@@ -121,34 +129,38 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
       <section className="cartao-vidro p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-neutral-200">1. Unidades</h2>
-          <button
-            type="button"
-            className="text-xs font-semibold text-accent-strong hover:underline"
-            onClick={() =>
-              setMarcadas(Object.fromEntries(unidades.map((u) => [u.contaId, !todasMarcadas && u.publicos.length > 0])))
-            }
-          >
-            {todasMarcadas ? "Desmarcar todas" : "Marcar todas"}
-          </button>
+          {comPublico.length > 0 && (
+            <button
+              type="button"
+              disabled={enviando}
+              className="-my-2 -mr-2 flex min-h-[44px] items-center px-2 text-sm font-semibold text-accent-strong hover:underline disabled:opacity-50"
+              onClick={() => setMarcadas(Object.fromEntries(comPublico.map((u) => [u.contaId, !todasMarcadas])))}
+            >
+              {todasMarcadas ? "Desmarcar todas" : "Marcar todas"}
+            </button>
+          )}
         </div>
-        <ul className="mt-3 flex flex-col gap-2">
-          {unidades.map((u) => {
-            const sem = u.publicos.length === 0;
+        <ul className="mt-2 divide-y divide-white/[0.07]">
+          {comPublico.map((u) => {
             const est = estados[u.contaId];
+            const publico = u.publicos.find((p) => p.id === publicoPorConta[u.contaId]) ?? u.publicos[0];
             return (
-              <li key={u.contaId} className={`rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 ${sem ? "opacity-60" : ""}`}>
-                <label className="flex items-center gap-2.5">
+              <li key={u.contaId} className="py-1">
+                <label className="flex min-h-[48px] cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
-                    disabled={sem || enviando}
+                    disabled={enviando}
                     checked={!!marcadas[u.contaId]}
                     onChange={(e) => setMarcadas((m) => ({ ...m, [u.contaId]: e.target.checked }))}
-                    className="h-4 w-4 accent-accent"
+                    className="h-5 w-5 shrink-0 accent-accent"
                   />
-                  <span className="text-sm font-medium text-neutral-100">{u.nome}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-neutral-100">{u.nome}</span>
+                    <span className="block truncate text-xs text-neutral-500">Público: {publico.nome}</span>
+                  </span>
                   {est && (
                     <span
-                      className={`ml-auto text-[11px] font-semibold ${
+                      className={`shrink-0 text-xs font-semibold ${
                         est.tipo === "ok" ? "text-ok" : est.tipo === "erro" ? "text-danger" : "text-neutral-400"
                       }`}
                     >
@@ -156,32 +168,34 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
                     </span>
                   )}
                 </label>
-                {sem ? (
-                  <p className="mt-1 pl-6 text-[11px] text-warn">
-                    Sem público salvo —{" "}
-                    <Link href="/publicos" className="underline">
-                      crie um em Públicos
-                    </Link>
-                  </p>
-                ) : (
+                {marcadas[u.contaId] && u.publicos.length > 1 && (
                   <select
                     value={publicoPorConta[u.contaId]}
                     onChange={(e) => setPublicoPorConta((p) => ({ ...p, [u.contaId]: e.target.value }))}
                     disabled={enviando}
-                    className="mt-1.5 h-8 w-full rounded-md border border-white/14 bg-ink-850 px-2 text-xs text-neutral-200"
+                    aria-label={`Público de ${u.nome}`}
+                    className="mb-1.5 h-11 w-full rounded-lg border border-white/14 bg-ink-850 px-2 text-base text-neutral-200 sm:h-9 sm:text-sm"
                   >
                     {u.publicos.map((p) => (
                       <option key={p.id} value={p.id}>
-                        Público: {p.nome}
+                        {p.nome}
                       </option>
                     ))}
                   </select>
                 )}
-                {est?.tipo === "erro" && <p className="mt-1 pl-6 text-[11px] text-danger">{est.msg}</p>}
+                {est?.tipo === "erro" && <p className="mb-1.5 pl-8 text-xs text-danger">{est.msg}</p>}
               </li>
             );
           })}
         </ul>
+        {semPublico.length > 0 && (
+          <p className="mt-3 text-[13px] text-neutral-400">
+            <strong className="text-warn">{semPublico.length} sem público salvo:</strong> {semPublico.map((u) => u.nome).join(", ")}.{" "}
+            <Link href="/publicos" className="font-semibold text-accent-strong hover:underline">
+              Criar em Públicos
+            </Link>
+          </p>
+        )}
       </section>
 
       <section className="cartao-vidro flex flex-col gap-4 p-5">
@@ -273,8 +287,14 @@ export default function FormularioCampanhaRede({ unidades }: { unidades: Unidade
               Ver campanhas →
             </Link>
           )}
+          {aviso && (
+            <p role="status" className="text-sm text-neutral-300">
+              {aviso}
+            </p>
+          )}
         </div>
       </section>
+      {janelaDeConfirmar}
     </div>
   );
 }

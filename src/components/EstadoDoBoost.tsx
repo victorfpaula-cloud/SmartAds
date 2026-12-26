@@ -8,6 +8,7 @@ const COR: Record<EstadoBoost, string> = {
   espera: "bg-warn/15 text-warn",
   desligado: "bg-white/10 text-neutral-400",
 };
+export const COR_DO_TEXTO: Record<EstadoBoost, string> = { rodando: "text-ok", semsaldo: "text-danger", falha: "text-danger", espera: "text-warn", desligado: "text-neutral-400" };
 export const COR_DA_BARRA: Record<EstadoBoost, string> = { rodando: "bg-ok", semsaldo: "bg-danger", falha: "bg-danger", espera: "bg-warn", desligado: "bg-white/10" };
 
 export default function SeloDoBoost({ estado }: { estado: EstadoBoost }) {

@@ -1,12 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Janela from "@/components/Janela";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 
 interface Empresa { id: string; nome: string; tipo: string }
 interface Usuario {
   id: string; email: string; nome: string; restrito: boolean; empresas: string[];
   podeEditar: boolean; bloqueado: boolean; ultimoAcesso: string | null;
 }
+
+type Metodo = "POST" | "PATCH" | "DELETE";
 
 const campo = "w-full rounded-lg border border-white/14 bg-white/[0.04] px-3 py-2 text-sm outline-none focus:border-accent";
 const botao = "rounded-lg border border-white/14 px-3 py-1.5 text-xs font-medium text-neutral-300 hover:bg-white/[0.04] disabled:opacity-50";
@@ -42,13 +47,12 @@ export default function PainelUsuarios({ empresas }: { empresas: Empresa[] }) {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
-  async function chamar(url: string, metodo: string, corpo?: unknown, ok = "Salvo.") {
+  async function chamar(url: string, metodo: Metodo, corpo?: unknown, ok = "Salvo.") {
     setOcupado(true);
     setMsg(null);
-    const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined });
-    const c = await r.json().catch(() => ({}));
+    const { erro } = await pedir(url, metodo, corpo);
     setOcupado(false);
-    if (!r.ok) { setMsg({ tipo: "erro", texto: c.erro || "Não consegui concluir." }); return false; }
+    if (erro) { setMsg({ tipo: "erro", texto: erro }); return false; }
     setMsg({ tipo: "ok", texto: ok });
     await carregar();
     return true;
@@ -107,10 +111,12 @@ export default function PainelUsuarios({ empresas }: { empresas: Empresa[] }) {
 
 function LinhaUsuario({ u, empresas, nomeEmpresa, ocupado, chamar }: {
   u: Usuario; empresas: Empresa[]; nomeEmpresa: (id: string) => string; ocupado: boolean;
-  chamar: (url: string, metodo: string, corpo?: unknown, ok?: string) => Promise<boolean>;
+  chamar: (url: string, metodo: Metodo, corpo?: unknown, ok?: string) => Promise<boolean>;
 }) {
   const [editando, setEditando] = useState(false);
   const [sel, setSel] = useState(u.empresas);
+  const [trocandoSenha, setTrocandoSenha] = useState(false);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
   const url = `/api/admin/usuarios/${u.id}`;
 
   return (
@@ -124,9 +130,12 @@ function LinhaUsuario({ u, empresas, nomeEmpresa, ocupado, chamar }: {
         <div className="flex flex-wrap gap-2">
           <button className={botao} disabled={ocupado} onClick={() => setEditando(!editando)}>Empresas</button>
           <button className={botao} disabled={ocupado} onClick={() => chamar(url, "PATCH", { podeEditar: !u.podeEditar }, u.podeEditar ? "Agora só consulta." : "Agora pode editar.")}>{u.podeEditar ? "Tirar edição" : "Liberar edição"}</button>
-          <button className={botao} disabled={ocupado} onClick={() => { const s = window.prompt("Nova senha (mínimo 8 caracteres):"); if (s) chamar(url, "PATCH", { senha: s }, "Senha alterada."); }}>Nova senha</button>
+          <button className={botao} disabled={ocupado} onClick={() => setTrocandoSenha(true)}>Nova senha</button>
           <button className={botao} disabled={ocupado} onClick={() => chamar(url, "PATCH", { bloqueado: !u.bloqueado }, u.bloqueado ? "Desbloqueado." : "Bloqueado — não consegue mais entrar.")}>{u.bloqueado ? "Desbloquear" : "Bloquear"}</button>
-          <button className={`${botao} text-danger`} disabled={ocupado} onClick={() => { if (window.confirm(`Apagar o acesso de ${u.nome || u.email}?`)) chamar(url, "DELETE", undefined, "Acesso apagado."); }}>Apagar</button>
+          <button className={`${botao} text-danger`} disabled={ocupado} onClick={async () => {
+            const sim = await confirmar({ titulo: `Apagar o acesso de ${u.nome || u.email}?`, texto: "A pessoa não entra mais no app. Para voltar, é preciso criar outro acesso.", botao: "Apagar", perigo: true });
+            if (sim) chamar(url, "DELETE", undefined, "Acesso apagado.");
+          }}>Apagar</button>
         </div>
       </div>
       {editando && (
@@ -136,6 +145,39 @@ function LinhaUsuario({ u, empresas, nomeEmpresa, ocupado, chamar }: {
             onClick={async () => { if (await chamar(url, "PATCH", { empresas: sel }, "Empresas atualizadas.")) setEditando(false); }}>Salvar empresas</button>
         </div>
       )}
+      {trocandoSenha && (
+        <JanelaSenha
+          nome={u.nome || u.email}
+          onFechar={() => setTrocandoSenha(false)}
+          onSalvar={(senha) => { setTrocandoSenha(false); chamar(url, "PATCH", { senha }, "Senha alterada."); }}
+        />
+      )}
+      {janelaDeConfirmar}
     </div>
+  );
+}
+
+function JanelaSenha({ nome, onFechar, onSalvar }: { nome: string; onFechar: () => void; onSalvar: (senha: string) => void }) {
+  const [senha, setSenha] = useState("");
+  return (
+    <Janela titulo="Nova senha" onFechar={onFechar} mexida={senha !== ""}>
+      <p className="mt-1 text-sm text-neutral-400">{nome}</p>
+      <form className="mt-4 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (senha.length >= 8) onSalvar(senha); }}>
+        <input
+          data-foco
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          aria-label="Nova senha, com 8 caracteres ou mais"
+          placeholder="8 caracteres ou mais"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          className="h-12 w-full rounded-xl border border-white/14 bg-ink-850 px-3.5 text-base text-neutral-100 outline-none focus:border-accent"
+        />
+        <button disabled={senha.length < 8} className="h-12 rounded-xl bg-accent text-[15px] font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40">
+          Trocar a senha
+        </button>
+      </form>
+    </Janela>
   );
 }

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useConfirmar } from "@/components/useConfirmar";
 import { cobradaDepois } from "@/lib/financeiro/situacaoConta";
+import { pedir } from "@/lib/pedir";
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useRouter } from "next/navigation";
 import { Trash, CaretDown, CheckCircle, WarningCircle } from "@phosphor-icons/react";
@@ -236,6 +238,7 @@ function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onM
   const [editando, setEditando] = useState(false);
   const [valor, setValor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   /** Abre sempre com o crédito de agora, e não com o de quando a tela abriu. */
   function abrirOuFechar() {
@@ -247,12 +250,8 @@ function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onM
   async function salvar(limpar = false) {
     const c = limpar ? null : paraCentavos(valor);
     if (!limpar && (c === null || c <= 0)) return setErro("Valor inválido.");
-    const r = await fetch("/api/investimentos", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: a.id, valorCreditadoCentavos: c }),
-    });
-    if (!r.ok) return setErro("Falha ao salvar.");
+    const { erro } = await pedir("/api/investimentos", "PATCH", { id: a.id, valorCreditadoCentavos: c });
+    if (erro) return setErro(erro);
     setEditando(false);
     setErro(null);
     onMudou();
@@ -283,9 +282,11 @@ function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onM
         {a.origem === "manual" && (
           <button
             onClick={async () => {
-              if (!window.confirm("Apagar esse aporte?")) return;
-              const r = await fetch(`/api/investimentos?id=${a.id}`, { method: "DELETE" });
-              if (r.ok) onMudou();
+              const texto = `${reais(a.valorCentavos)} de ${dataBR(a.data)}. Ele sai da soma do mês.`;
+              if (!(await confirmar({ titulo: "Apagar este aporte?", texto, botao: "Apagar", perigo: true }))) return;
+              const { erro } = await pedir(`/api/investimentos?id=${a.id}`, "DELETE");
+              if (erro) return setErro(erro);
+              onMudou();
             }}
             aria-label="Apagar aporte"
             className="text-neutral-500 hover:text-danger"
@@ -311,9 +312,14 @@ function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onM
               Usar o valor pago
             </button>
           )}
-          {erro && <span className="text-xs text-danger">{erro}</span>}
         </div>
       )}
+      {erro && (
+        <p role="alert" className="mt-2 text-xs text-danger">
+          {erro}
+        </p>
+      )}
+      {janelaDeConfirmar}
     </li>
   );
 }

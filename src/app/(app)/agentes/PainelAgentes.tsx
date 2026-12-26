@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useConfirmar } from "@/components/useConfirmar";
+import { pedir } from "@/lib/pedir";
 
 interface Chave {
   id: string;
@@ -32,6 +34,7 @@ export default function PainelAgentes() {
   const [copiou, setCopiou] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [origem, setOrigem] = useState("");
+  const { confirmar, janelaDeConfirmar } = useConfirmar();
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/admin/agentes").catch(() => null);
@@ -64,9 +67,9 @@ export default function PainelAgentes() {
   }
 
   async function revogar(c: Chave) {
-    if (!window.confirm(`Revogar a chave "${c.nome}"? Ela para de funcionar na hora.`)) return;
-    const r = await fetch(`/api/admin/agentes/${c.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) return setErro("Não consegui revogar.");
+    if (!(await confirmar({ titulo: `Revogar a chave “${c.nome}”?`, texto: "Ela para de funcionar na hora, e não dá para voltar atrás.", botao: "Revogar", perigo: true }))) return;
+    const { erro } = await pedir(`/api/admin/agentes/${c.id}`, "DELETE");
+    if (erro) return setErro(erro);
     carregar();
   }
 
@@ -191,6 +194,7 @@ export default function PainelAgentes() {
           </ul>
         )}
       </section>
+      {janelaDeConfirmar}
     </div>
   );
 }

@@ -48,3 +48,6 @@ export function mesAtualEmSaoPaulo(agora: Date = new Date()): string {
 export function maisAntigo(datas: Array<string | null>): string | null {
   return datas.filter((d): d is string => !!d).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 }
+
+/** A cópia guarda quando cada campanha acaba: entre uma leitura e outra, a que passou do prazo já não roda. */
+export const terminou = (fimEm: string | null | undefined, agora = Date.now()): boolean => !!fimEm && Date.parse(fimEm) < agora;

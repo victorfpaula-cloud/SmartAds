@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ConstrutorDePublico from "@/components/ConstrutorDePublico";
+import { pedir } from "@/lib/pedir";
 import type { Publico } from "@/lib/meta/tipos";
 
 interface Cliente {
@@ -18,6 +19,9 @@ interface PublicoSalvo {
 
 const PUBLICO_VAZIO: Publico = { localizacoes: [], interesses: [], idadeMin: 18, idadeMax: 65, genero: "todos" };
 
+const contar = (lista: unknown[] | undefined, um: string, varios: string) =>
+  lista?.length ? `${lista.length} ${lista.length === 1 ? um : varios}` : "";
+
 export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
   const [clienteId, setClienteId] = useState(clientes[0]?.id ?? "");
   const [publicos, setPublicos] = useState<PublicoSalvo[]>([]);
@@ -26,37 +30,37 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
   const [nomeNovo, setNomeNovo] = useState("");
   const [publicoNovo, setPublicoNovo] = useState<Publico>(PUBLICO_VAZIO);
   const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [erroAoLer, setErroAoLer] = useState<string | null>(null);
 
   useEffect(() => {
     if (!clienteId) return;
+    let naTela = true;
     setCarregando(true);
-    fetch(`/api/publicos?clienteId=${clienteId}`)
-      .then((r) => r.json())
-      .then((corpo) => setPublicos(corpo.publicos ?? []))
-      .finally(() => setCarregando(false));
+    setErroAoLer(null);
+    pedir<{ publicos: PublicoSalvo[] }>(`/api/publicos?clienteId=${clienteId}`).then(({ dados, erro }) => {
+      if (!naTela) return; // já escolheu outro cliente
+      setPublicos(dados?.publicos ?? []);
+      setErroAoLer(erro);
+      setCarregando(false);
+    });
+    return () => {
+      naTela = false;
+    };
   }, [clienteId]);
 
   async function salvarPublico(evento: React.FormEvent) {
     evento.preventDefault();
     if (!nomeNovo.trim() || publicoNovo.localizacoes.length === 0) return;
     setSalvando(true);
-
-    const resposta = await fetch("/api/publicos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clienteId, nome: nomeNovo.trim(), publico: publicoNovo }),
-    });
-    const corpo = await resposta.json();
+    setErro(null);
+    const { dados, erro } = await pedir<{ publico: PublicoSalvo }>("/api/publicos", "POST", { clienteId, nome: nomeNovo.trim(), publico: publicoNovo });
     setSalvando(false);
-
-    if (resposta.ok) {
-      setPublicos((atual) => [...atual, corpo.publico]);
-      setNomeNovo("");
-      setPublicoNovo(PUBLICO_VAZIO);
-      setCriando(false);
-    } else {
-      alert(corpo.erro || "Falha ao salvar público.");
-    }
+    if (erro !== null) return setErro(erro);
+    setPublicos((atual) => [...atual, dados.publico]);
+    setNomeNovo("");
+    setPublicoNovo(PUBLICO_VAZIO);
+    setCriando(false);
   }
 
   if (clientes.length === 0) {
@@ -101,6 +105,11 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
               className="h-10 w-full rounded-lg border border-white/14 bg-ink-850 px-3.5 text-sm text-neutral-100"
             />
             <ConstrutorDePublico valor={publicoNovo} onChange={setPublicoNovo} />
+            {erro && (
+              <p role="alert" className="text-sm text-danger">
+                {erro}
+              </p>
+            )}
             <button
               type="submit"
               disabled={salvando || !nomeNovo.trim() || publicoNovo.localizacoes.length === 0}
@@ -113,6 +122,10 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
 
         {carregando ? (
           <p className="px-5 py-6 text-sm text-neutral-500">Carregando…</p>
+        ) : erroAoLer ? (
+          <p role="alert" className="px-5 py-6 text-sm text-danger">
+            {erroAoLer}
+          </p>
         ) : publicos.length === 0 ? (
           <p className="px-5 py-6 text-sm text-neutral-500">Nenhum público salvo pra esse cliente ainda.</p>
         ) : (
@@ -121,11 +134,12 @@ export default function PainelPublicos({ clientes }: { clientes: Cliente[] }) {
               <li key={publico.id} className="cartao-vidro-interno px-4 py-3">
                 <p className="text-sm font-semibold text-neutral-100">{publico.nome}</p>
                 <p className="mt-0.5 text-xs text-neutral-500">
-                  {publico.targeting.localizacoes.length} localização
-                  {publico.targeting.localizacoes.length !== 1 ? "ões" : ""}
-                  {(publico.targeting.interesses?.length ?? 0) > 0
-                    ? ` · ${publico.targeting.interesses!.length} interesse(s)`
-                    : ""}
+                  {[
+                    contar(publico.targeting.localizacoes, "localização", "localizações"),
+                    contar(publico.targeting.interesses, "interesse", "interesses"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </li>
             ))}

@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Lightning, WarningCircle } from "@phosphor-icons/react";
+import Chave from "@/components/Chave";
 import ModalBoostAutomatico, { type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import { salvarBoost } from "@/lib/salvarBoost";
 import { quandoFoi } from "@/lib/campanhasExibicao";
 import type { UnidadeRedeResumo } from "@/lib/campanhasRede";
@@ -53,20 +56,26 @@ export default function LinhaUnidadeRede({
   unidade,
   nomeMes,
   comBoost,
+  temOutraConta,
 }: {
   unidade: UnidadeRedeResumo;
   nomeMes: string;
   comBoost: boolean;
+  /** O cliente aparece em mais de uma linha: o nome da conta é o que diferencia. */
+  temOutraConta: boolean;
 }) {
-  const [boostConfig, setBoostConfig] = useState<AlteracoesBoost>({
+  const router = useRouter();
+  const lido: AlteracoesBoost = {
     boost_automatico_ativo: unidade.boost.ativo,
     boost_automatico_publico_id: unidade.boost.publicoId,
     boost_automatico_orcamento_centavos: unidade.boost.orcamentoCentavos,
     boost_automatico_duracao_dias: unidade.boost.duracaoDias,
-  });
+  };
+  const { atual, mudar } = useMudancasLocais({ [unidade.contaId]: lido });
+  const boostConfig = atual(unidade.contaId);
   const [alternando, setAlternando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [modalAberto, setModalAberto] = useState(false);
+  const [janela, setJanela] = useState<"configurar" | "ligar" | null>(null);
   const [mostrarErro, setMostrarErro] = useState(false);
 
   const semDados = unidade.campanhasAtivas === null;
@@ -74,22 +83,29 @@ export default function LinhaUnidadeRede({
   const semSaldo = ativaNaMeta && unidade.semSaldo;
   // Sem saldo na conta pré-paga, a campanha "ativa" na Meta não entrega — não conta como no ar.
   const ativa = ativaNaMeta && !unidade.semSaldo;
+  // Nada no ar: no celular a unidade cabe em uma linha, só com o nome e o gasto.
+  const parada = unidade.campanhasAtivas === 0;
   const href = `/campanhas/conta/${unidade.contaId}`;
   const boostLigado = boostConfig.boost_automatico_ativo;
+
+  function mudou(alteracoes: AlteracoesBoost) {
+    mudar(unidade.contaId, alteracoes);
+    router.refresh(); // as outras telas também mostram a chave
+  }
 
   async function alternar() {
     const configCompleta = Boolean(
       boostConfig.boost_automatico_publico_id && boostConfig.boost_automatico_orcamento_centavos
     );
     if (!boostLigado && !configCompleta) {
-      setModalAberto(true); // a API exige público e orçamento pra ligar
+      setJanela("ligar"); // a API exige público e orçamento pra ligar
       return;
     }
     setAlternando(true);
     const erro = await salvarBoost(unidade.contaId, { ativo: !boostLigado });
     setAlternando(false);
     setAviso(erro);
-    if (!erro) setBoostConfig({ ...boostConfig, boost_automatico_ativo: !boostLigado });
+    if (!erro) mudou({ ...boostConfig, boost_automatico_ativo: !boostLigado });
   }
 
   const colunas = classeColunas(comBoost);
@@ -106,14 +122,14 @@ export default function LinhaUnidadeRede({
             <p className={`truncate text-sm font-semibold ${ativaNaMeta ? "text-neutral-100" : "text-neutral-500"}`}>
               {unidade.clienteNome}
             </p>
-            <p className="truncate text-[10.5px] text-neutral-600">{unidade.contaNome}</p>
+            <p className={`truncate text-xs text-neutral-500 sm:text-[10.5px] sm:text-neutral-600 ${temOutraConta ? "" : "hidden sm:block"}`}>{unidade.contaNome}</p>
             {unidade.listaAntigaDe && <p className="text-xs text-warn">Lista de {quandoFoi(unidade.listaAntigaDe)}</p>}
           </div>
         </Link>
 
         <Link
           href={href}
-          className={`justify-self-end whitespace-nowrap rounded-full px-2.5 py-1 text-center text-xs font-semibold sm:justify-self-start ${
+          className={`${parada ? "max-sm:hidden" : ""} justify-self-end whitespace-nowrap rounded-full px-2.5 py-1 text-center text-xs font-semibold sm:justify-self-start ${
             semSaldo ? "bg-danger/15 text-danger" : ativa ? "bg-ok/15 text-ok" : "bg-white/[0.05] text-neutral-500"
           }`}
         >
@@ -128,10 +144,10 @@ export default function LinhaUnidadeRede({
 
         <Link
           href={href}
-          className="col-span-2 flex items-baseline justify-between gap-2 sm:col-span-1 sm:block sm:text-right"
+          className={`flex items-baseline justify-between gap-2 sm:col-span-1 sm:block sm:text-right ${parada ? "" : "col-span-2"}`}
         >
-          <span className="text-[10.5px] text-neutral-500 sm:hidden">Gasto em {nomeMes}</span>
-          <span className="block text-sm font-semibold text-neutral-100">
+          {!parada && <span className="text-xs text-neutral-500 sm:hidden">Gasto em {nomeMes}</span>}
+          <span className={`block text-sm font-semibold ${parada ? "text-neutral-400 sm:text-neutral-100" : "text-neutral-100"}`}>
             {unidade.gastoMesCentavos !== null ? reais(unidade.gastoMesCentavos) : "—"}
           </span>
         </Link>
@@ -142,7 +158,7 @@ export default function LinhaUnidadeRede({
               <div className="grid grid-cols-[1fr_1rem_auto] items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setModalAberto(true)}
+                  onClick={() => setJanela("configurar")}
                   className="flex items-center gap-1.5 justify-self-start text-[11px] font-semibold text-neutral-300 hover:text-neutral-100"
                 >
                   <Lightning
@@ -173,21 +189,7 @@ export default function LinhaUnidadeRede({
                     </button>
                   )}
                 </span>
-                <button
-                  type="button"
-                  onClick={alternar}
-                  disabled={alternando}
-                  aria-label={boostLigado ? "Desligar boost automático" : "Ligar boost automático"}
-                  className={`relative h-5 w-9 shrink-0 rounded-full transition disabled:opacity-50 ${
-                    boostLigado ? "bg-ok/70" : "bg-white/10"
-                  }`}
-                >
-                  <span
-                    className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-on-accent transition-transform ${
-                      boostLigado ? "translate-x-4" : "translate-x-0"
-                    }`}
-                  />
-                </button>
+                <Chave ligada={boostLigado} onTrocar={alternar} ocupada={alternando} rotulo={`Boost automático de ${unidade.clienteNome}`} />
               </div>
             ) : (
               <span className="text-[10.5px] text-neutral-600" title="Sem Instagram vinculado a essa conta">
@@ -206,7 +208,7 @@ export default function LinhaUnidadeRede({
         </div>
       )}
 
-      {modalAberto && (
+      {janela && (
         <ModalBoostAutomatico
           clienteId={unidade.boost.clienteId}
           conta={{
@@ -216,10 +218,11 @@ export default function LinhaUnidadeRede({
             meta_ad_account_id: unidade.boost.metaAdAccountId,
             ...boostConfig,
           }}
-          onFechar={() => setModalAberto(false)}
+          ligar={janela === "ligar"}
+          onFechar={() => setJanela(null)}
           onSalvo={(alteracoes) => {
-            setBoostConfig(alteracoes);
-            setModalAberto(false);
+            setJanela(null);
+            mudou(alteracoes);
           }}
         />
       )}

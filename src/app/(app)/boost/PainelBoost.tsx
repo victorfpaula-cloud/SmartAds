@@ -2,117 +2,164 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Chave from "@/components/Chave";
+import { COR_DO_TEXTO } from "@/components/EstadoDoBoost";
 import ModalBoostAutomatico, { type ContaBoost, type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { ROTULO_ENTREGA, porDiaEmCadaPost } from "@/lib/boostRede";
+import { estadoDoBoost, fraseDoBoost, gastoEConta, type ResumoBoostConta } from "@/lib/boostResumo";
+import { reais } from "@/lib/campanhasExibicao";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import { salvarBoost } from "@/lib/salvarBoost";
-import { ROTULO_ENTREGA, custoPorBoostCentavos, type TipoEntregaBoost } from "@/lib/boostRede";
 
 export interface UnidadeBoost {
   clienteId: string;
   clienteNome: string;
-  conta: ContaBoost & { ativo?: boolean };
+  /** Abre a unidade (e, na visão geral, entra antes na empresa dela). */
+  href: string;
+  temInstagram: boolean;
+  semSaldo: boolean;
+  resumo: ResumoBoostConta;
+  conta: ContaBoost;
 }
 
-const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const reais = (centavos: number) => formatoReal.format(centavos / 100);
-const rotuloPosts = (n: number) => (n >= 10 ? "Todos do dia" : n === 1 ? "1 por dia" : `Até ${n} por dia`);
+const EDITAR = "shrink-0 rounded-full border border-white/10 bg-white/[0.06] font-semibold text-neutral-100 hover:bg-white/10";
 
-/** Uma linha por conta — tudo do boost (liga/desliga, o que entrega, público, orçamento, duração, posts
- * por dia e datas especiais) é configurado dentro do "Configurar" dela. */
-export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: UnidadeBoost[] }) {
-  const [unidades, setUnidades] = useState(unidadesIniciais);
-  // Sempre: contas com o boost ligado em cima, desligadas embaixo (e por nome dentro de cada grupo).
-  const ordenadas = [...unidades].sort(
-    (a, b) =>
-      Number(Boolean(b.conta.boost_automatico_ativo)) - Number(Boolean(a.conta.boost_automatico_ativo)) ||
-      a.clienteNome.localeCompare(b.clienteNome, "pt-BR")
-  );
-  const [editando, setEditando] = useState<UnidadeBoost | null>(null);
+/** Quem está turbinando agora e quanto gasta. As contas ligadas aparecem inteiras; as desligadas, uma linha
+ * cada. Tudo o que dá para mudar (o que entrega, público, valor, duração, posts por dia, datas especiais)
+ * fica na janela do "Editar". Quem tem acesso limitado vê, mas não muda. */
+export default function PainelBoost({ unidades: lidas, podeMudar }: { unidades: UnidadeBoost[]; podeMudar: boolean }) {
+  const router = useRouter();
+  const { atual, mudar } = useMudancasLocais(Object.fromEntries(lidas.map((u) => [u.conta.id, u.conta])));
+  const unidades = lidas.map((u) => ({ ...u, conta: atual(u.conta.id) }));
+  // Quem estava ligado ao abrir a tela fica no lugar: a linha não foge do dedo ao tocar na chave.
+  const [ligadasAoAbrir] = useState(() => new Set(lidas.filter((u) => u.conta.boost_automatico_ativo).map((u) => u.conta.id)));
+  const [editando, setEditando] = useState<{ id: string; ligar: boolean } | null>(null);
   const [trocando, setTrocando] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ id: string; texto: string } | null>(null);
 
-  /** Chave rápida (celular): liga/desliga com a configuração que a conta já tem. Se faltar público
-   * ou orçamento para ligar, abre o "Configurar" em vez de tentar. */
-  async function alternar(u: UnidadeBoost) {
-    const c = u.conta;
-    const ligar = !c.boost_automatico_ativo;
-    if (ligar && (!c.boost_automatico_publico_id || !c.boost_automatico_orcamento_centavos)) {
-      setEditando(u);
-      return;
-    }
-    setTrocando(c.id);
-    const erro = await salvarBoost(c.id, { ativo: ligar });
+  function mudou(id: string, alteracoes: Partial<AlteracoesBoost>) {
+    setAviso(null);
+    mudar(id, alteracoes);
+    router.refresh(); // as outras telas também mostram a chave
+  }
+
+  /** Liga e desliga com o que a conta já tem. Sem público ou valor, abre a janela já ligada. */
+  async function alternar({ conta }: UnidadeBoost) {
+    const ligar = !conta.boost_automatico_ativo;
+    if (ligar && (!conta.boost_automatico_publico_id || !conta.boost_automatico_orcamento_centavos)) return setEditando({ id: conta.id, ligar: true });
+    setTrocando(conta.id);
+    const erro = await salvarBoost(conta.id, { ativo: ligar });
     setTrocando(null);
-    setAviso(erro);
-    if (!erro) setUnidades((atual) => atual.map((x) => (x.conta.id === c.id ? { ...x, conta: { ...x.conta, boost_automatico_ativo: ligar } } : x)));
+    if (erro) return setAviso({ id: conta.id, texto: erro });
+    mudou(conta.id, { boost_automatico_ativo: ligar });
   }
 
   if (unidades.length === 0) {
-    return <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-500">Nenhuma conta ativa neste ambiente.</p>;
+    return <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-500">Nenhuma conta ativa aqui.</p>;
   }
+
+  const linhas = unidades
+    .map((u) => {
+      const c = u.conta;
+      const b = { ativo: c.boost_automatico_ativo, temInstagram: u.temInstagram, noAr: u.resumo.noAr, falha: c.boost_automatico_ativo ? u.resumo.falha : null };
+      const config = {
+        orcamentoCentavos: c.boost_automatico_orcamento_centavos,
+        duracaoDias: c.boost_automatico_duracao_dias ?? 3,
+        tipoEntrega: c.boost_tipo_entrega ?? "engajamento",
+      };
+      const motivo = b.falha?.erroMensagem?.slice(0, 200) ?? (b.ativo && !c.boost_automatico_publico_id ? "Falta escolher o público." : null);
+      return {
+        u,
+        ligada: b.ativo,
+        mostra: b.ativo || b.noAr > 0,
+        cor: COR_DO_TEXTO[estadoDoBoost(b, u.semSaldo)],
+        frase: !u.temInstagram ? "Sem Instagram vinculado" : fraseDoBoost(b, u.semSaldo),
+        aviso: aviso?.id === c.id ? aviso.texto : motivo,
+        config,
+        pronto: Boolean(c.boost_automatico_publico_id && config.orcamentoCentavos),
+        ...gastoEConta(u.resumo, config),
+        // Sem Instagram não há o que turbinar: só dá para desligar o que ficou ligado.
+        muda: podeMudar && (u.temInstagram || b.ativo),
+      };
+    })
+    .sort((a, b) => a.u.clienteNome.localeCompare(b.u.clienteNome, "pt-BR"));
+  const ligadas = linhas.filter((l) => ligadasAoAbrir.has(l.u.conta.id));
+  const desligadas = linhas.filter((l) => !ligadasAoAbrir.has(l.u.conta.id));
+  const chave = (l: (typeof linhas)[number]) =>
+    l.muda && <Chave ligada={l.ligada} onTrocar={() => alternar(l.u)} ocupada={trocando === l.u.conta.id} rotulo={`Boost de ${l.u.clienteNome}`} />;
+  const aberta = editando && unidades.find((u) => u.conta.id === editando.id);
 
   return (
     <>
-      {aviso && <p className="mt-4 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">{aviso}</p>}
-
-      {/* Celular: uma ficha por conta, sem rolagem lateral. */}
-      <ul className="mt-6 flex flex-col gap-3 sm:hidden">
-        {ordenadas.map((u) => {
-          const c = u.conta;
-          const tipo = (c.boost_tipo_entrega ?? "engajamento") as TipoEntregaBoost;
-          const orc = c.boost_automatico_orcamento_centavos;
-          const dur = c.boost_automatico_duracao_dias ?? 3;
-          const custo = orc ? custoPorBoostCentavos(orc, dur, tipo) : null;
-          const semPublico = c.boost_automatico_ativo && !c.boost_automatico_publico_id;
-          return (
-            <li key={c.id} className="cartao-vidro p-4">
+      <div className="sm:hidden">
+        <ul className="mt-5 flex flex-col gap-3">
+          {ligadas.map((l) => (
+            <li key={l.u.conta.id} className="cartao-vidro p-4">
               <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <Link href={`/unidade/${c.id}`} className="block truncate text-base font-semibold text-neutral-100">{u.clienteNome}</Link>
-                  <p className={`text-xs font-semibold ${c.boost_automatico_ativo ? "text-ok" : "text-neutral-500"}`}>
-                    {c.boost_automatico_ativo ? "Boost ligado" : "Boost desligado"}
-                  </p>
+                  <NomeDaConta u={l.u} className="block truncate text-base font-semibold text-neutral-100" />
+                  <p className={`text-[13px] font-semibold ${l.cor}`}>{l.frase}</p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(c.boost_automatico_ativo)}
-                  aria-label={`Boost de ${u.clienteNome}`}
-                  disabled={trocando === c.id}
-                  onClick={() => alternar(u)}
-                  className={`relative h-8 w-14 shrink-0 rounded-full transition disabled:opacity-50 ${c.boost_automatico_ativo ? "bg-accent" : "bg-white/20"}`}
-                >
-                  <span className={`absolute top-1 h-6 w-6 rounded-full bg-on-accent shadow transition-all ${c.boost_automatico_ativo ? "left-[28px]" : "left-1"}`} />
-                </button>
+                {chave(l)}
               </div>
-              {semPublico && <p className="mt-2 text-xs text-warn">Falta escolher o público.</p>}
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-sm">
-                <div>
-                  <dt className="text-[11px] text-neutral-500">Por dia</dt>
-                  <dd className="font-semibold text-neutral-100">{orc ? reais(orc) : "—"}</dd>
+              {l.aviso && (
+                <p role="alert" className="mt-1.5 text-[13px] leading-snug text-warn">
+                  {l.aviso}
+                </p>
+              )}
+              <div className="mt-3 flex items-center gap-3 border-t border-white/10 pt-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-semibold leading-tight text-neutral-100">{l.gasto}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-neutral-400">{l.conta}</p>
                 </div>
-                <div>
-                  <dt className="text-[11px] text-neutral-500">Entrega</dt>
-                  <dd className="font-semibold text-neutral-100">{ROTULO_ENTREGA[tipo]}</dd>
-                </div>
-                <div>
-                  <dt className="text-[11px] text-neutral-500">Posts</dt>
-                  <dd className="font-semibold text-neutral-100">{rotuloPosts(c.boost_posts_por_dia ?? 1)}</dd>
-                </div>
-              </dl>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <p className="text-xs text-neutral-500">{custo ? `Custo por boost: ${reais(custo)} (${dur} dias)` : "Sem valor definido"}</p>
-                <button
-                  type="button"
-                  onClick={() => setEditando(u)}
-                  className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[13px] font-semibold text-neutral-100"
-                >
-                  Editar
-                </button>
+                {l.muda && (
+                  <button type="button" onClick={() => setEditando({ id: l.u.conta.id, ligar: false })} className={`h-11 px-5 text-sm ${EDITAR}`}>
+                    Editar
+                  </button>
+                )}
               </div>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+          {ligadas.length === 0 && <li className="cartao-vidro px-4 py-5 text-sm text-neutral-400">Nenhuma conta com o boost ligado.</li>}
+        </ul>
+
+        {desligadas.length > 0 && (
+          <>
+            <h2 className="mt-6 text-sm font-semibold text-neutral-400">Desligados ({desligadas.filter((l) => !l.ligada).length})</h2>
+            <ul className="cartao-vidro mt-2 divide-y divide-white/10">
+              {desligadas.map((l) => {
+                const detalhe = l.mostra || !l.u.temInstagram ? l.frase : l.pronto ? `${reais(porDiaEmCadaPost(l.config.orcamentoCentavos!, l.config.tipoEntrega))} por dia em cada post` : l.muda ? "Toque para configurar" : "Desligado";
+                const texto = (
+                  <>
+                    <span className="block truncate text-[15px] font-semibold text-neutral-100">{l.u.clienteNome}</span>
+                    <span className={`block truncate text-[13px] ${l.mostra ? l.cor : "text-neutral-400"}`}>{detalhe}</span>
+                  </>
+                );
+                return (
+                  <li key={l.u.conta.id} className="px-4">
+                    <div className="flex min-h-[60px] items-center gap-3">
+                      {l.muda ? (
+                        <button type="button" onClick={() => setEditando({ id: l.u.conta.id, ligar: false })} className="min-w-0 flex-1 py-2 text-left">
+                          {texto}
+                        </button>
+                      ) : (
+                        <div className="min-w-0 flex-1 py-2">{texto}</div>
+                      )}
+                      {chave(l)}
+                    </div>
+                    {l.aviso && (
+                      <p role="alert" className="pb-3 text-[13px] leading-snug text-warn">
+                        {l.aviso}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </div>
 
       <section className="cartao-vidro mt-6 hidden overflow-hidden sm:block">
         <div className="overflow-x-auto">
@@ -121,64 +168,84 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
               <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-neutral-500">
                 <th className="px-4 py-3 font-medium">Conta</th>
                 <th className="px-4 py-3 font-medium">Boost</th>
+                <th className="px-4 py-3 font-medium">Quanto gasta</th>
                 <th className="px-4 py-3 font-medium">Entrega</th>
-                <th className="px-4 py-3 font-medium">Orçamento/dia</th>
                 <th className="px-4 py-3 font-medium">Posts</th>
-                <th className="px-4 py-3 font-medium">Custo por boost</th>
-                <th className="px-4 py-3" />
+                {podeMudar && <th className="px-4 py-3" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {ordenadas.map((u) => {
-                const c = u.conta;
-                const tipo = (c.boost_tipo_entrega ?? "engajamento") as TipoEntregaBoost;
-                const orc = c.boost_automatico_orcamento_centavos;
-                const dur = c.boost_automatico_duracao_dias ?? 3;
-                const custo = orc ? custoPorBoostCentavos(orc, dur, tipo) : null;
-                const semPublico = c.boost_automatico_ativo && !c.boost_automatico_publico_id;
-                return (
-                  <tr key={c.id}>
-                    <td className="px-4 py-3">
-                      <Link href={`/unidade/${c.id}`} className="font-medium text-neutral-100 underline-offset-2 hover:underline">{u.clienteNome}</Link>
-                      <p className="text-[10.5px] text-neutral-600">{c.nome_exibicao || c.meta_ad_account_nome || c.meta_ad_account_id}</p>
+              {[...ligadas, ...desligadas].map((l) => (
+                <tr key={l.u.conta.id}>
+                  <td className="px-4 py-2.5">
+                    <NomeDaConta u={l.u} className="font-medium text-neutral-100 underline-offset-2 hover:underline" />
+                    <p className="text-[11px] text-neutral-500">{l.u.conta.nome_exibicao || l.u.conta.meta_ad_account_nome || l.u.conta.meta_ad_account_id}</p>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-3">
+                      {podeMudar && (chave(l) || <span className="w-14 shrink-0" />)}
+                      <div className="min-w-0">
+                        <span className={l.mostra ? `font-semibold ${l.cor}` : "text-neutral-500"}>{l.frase}</span>
+                        {l.aviso && (
+                          <p role="alert" className="text-xs text-warn">
+                            {l.aviso}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {l.mostra || l.config.orcamentoCentavos ? (
+                      <>
+                        <span className={l.mostra ? "font-semibold text-neutral-100" : "text-neutral-400"}>{l.gasto}</span>
+                        <p className="text-[11px] text-neutral-500">{l.conta}</p>
+                      </>
+                    ) : (
+                      <span className="text-neutral-500">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-neutral-300">{l.pronto || l.mostra ? ROTULO_ENTREGA[l.config.tipoEntrega] : "—"}</td>
+                  <td className="px-4 py-2.5 text-neutral-300">{l.pronto || l.mostra ? rotuloPosts(l.u.conta.boost_posts_por_dia ?? 1) : "—"}</td>
+                  {podeMudar && (
+                    <td className="px-4 py-2.5 text-right">
+                      {l.muda && (
+                        <button type="button" onClick={() => setEditando({ id: l.u.conta.id, ligar: false })} className={`px-4 py-2 text-xs ${EDITAR}`}>
+                          Editar
+                        </button>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={c.boost_automatico_ativo ? "font-semibold text-ok" : "text-neutral-500"}>
-                        {c.boost_automatico_ativo ? "Ligado" : "Desligado"}
-                      </span>
-                      {semPublico && <p className="text-[10.5px] text-warn">falta escolher o público</p>}
-                    </td>
-                    <td className="px-4 py-3 text-neutral-300">{ROTULO_ENTREGA[tipo]}</td>
-                    <td className="px-4 py-3 text-neutral-300">{orc ? reais(orc) : "—"}</td>
-                    <td className="px-4 py-3 text-neutral-300">{rotuloPosts(c.boost_posts_por_dia ?? 1)}</td>
-                    <td className="px-4 py-3 text-neutral-300">{custo ? `${reais(custo)} (${dur} dias)` : "—"}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => setEditando(u)}
-                        className="rounded-lg bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:bg-white/10"
-                      >
-                        Configurar
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                  )}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </section>
 
-      {editando && (
+      {aberta && (
         <ModalBoostAutomatico
-          clienteId={editando.clienteId}
-          conta={editando.conta}
+          clienteId={aberta.clienteId}
+          conta={aberta.conta}
+          ligar={editando.ligar}
           onFechar={() => setEditando(null)}
-          onSalvo={(alt: AlteracoesBoost) => {
-            setUnidades((atual) => atual.map((u) => (u.conta.id === editando.conta.id ? { ...u, conta: { ...u.conta, ...alt } } : u)));
+          onSalvo={(alteracoes) => {
             setEditando(null);
+            mudou(aberta.conta.id, alteracoes);
           }}
         />
       )}
     </>
   );
 }
+
+/** Na visão geral o endereço passa pela rota que abre a empresa: <Link> a chamaria antes do toque. */
+function NomeDaConta({ u, className }: { u: UnidadeBoost; className: string }) {
+  const Tag = u.href.startsWith("/api/") ? "a" : Link;
+  return (
+    <Tag href={u.href} className={className}>
+      {u.clienteNome}
+    </Tag>
+  );
+}
+
+const rotuloPosts = (n: number) => (n >= 10 ? "Todos do dia" : n === 1 ? "1 por dia" : `Até ${n} por dia`);

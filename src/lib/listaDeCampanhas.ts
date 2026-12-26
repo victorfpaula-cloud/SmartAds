@@ -1,6 +1,6 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { campanhaAtivaAgora, type CampanhaMeta, type ConjuntoResumoMeta, type CriativoCampanha } from "@/lib/meta/api";
-import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { mesAtualEmSaoPaulo, terminou } from "@/lib/tempoSaoPaulo";
 
 /** A lista de campanhas de uma conta existe em dois tempos: a última leitura guardada no banco, que a
  * tela mostra na hora, e a leitura ao vivo na Meta, que chega segundos depois por cima dela. Aqui
@@ -44,9 +44,6 @@ export interface LinhaGuardada {
 }
 
 type ContaComSigla = { id: string; sigla_campanha?: string | null };
-
-/** A cópia guarda quando cada campanha acaba: entre uma leitura e outra, a que passou do prazo já não roda. */
-export const terminou = (fimEm: string | null | undefined, agora = Date.now()): boolean => !!fimEm && Date.parse(fimEm) < agora;
 
 export function agruparPorCampanha(conjuntos: ConjuntoResumoMeta[] | null | undefined): Map<string, ConjuntoResumoMeta[]> {
   const mapa = new Map<string, ConjuntoResumoMeta[]>();

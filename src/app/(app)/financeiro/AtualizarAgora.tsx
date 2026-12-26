@@ -34,12 +34,12 @@ export default function AtualizarAgora({ contaId, rotulo = "Atualizar agora" }: 
       <button
         onClick={atualizar}
         disabled={atualizando}
-        className="botao-icone-vidro gap-1.5 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium disabled:cursor-not-allowed disabled:opacity-50"
+        className="botao-icone-vidro min-h-[44px] gap-1.5 rounded-lg px-3 text-sm font-medium sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-[11.5px] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <ArrowsClockwise size={13} className={atualizando ? "animate-spin" : ""} />
         {atualizando ? "Atualizando…" : rotulo}
       </button>
-      {erro && <span className="text-[11px] text-danger">{erro}</span>}
+      {erro && <span className="text-[13px] text-danger sm:text-[11px]">{erro}</span>}
     </span>
   );
 }
