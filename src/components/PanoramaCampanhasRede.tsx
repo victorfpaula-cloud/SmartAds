@@ -53,6 +53,10 @@ function Indicadores({ unidades, nomeMes }: { unidades: UnidadeRedeResumo[]; nom
  *  - Central da rede (`agruparPorEmpresa` desligado): um container só, "Campanhas ativas na rede";
  *  - menu Campanhas (`agruparPorEmpresa` ligado): visão geral de TODAS as contas, com um container
  *    por empresa (franquia ou individual) e o total geral no topo. */
+/** O boost entra na chave: se ele mudou por fora (outro aparelho, um agente), a linha recomeça com o valor de agora. */
+const chaveDaLinha = ({ contaId, boost }: UnidadeRedeResumo) =>
+  [contaId, boost.ativo, boost.publicoId, boost.orcamentoCentavos, boost.duracaoDias].join("|");
+
 export default function PanoramaCampanhasRede({
   unidades,
   atualizadoEm,
@@ -112,7 +116,7 @@ export default function PanoramaCampanhasRede({
         <CabecalhoColunasUnidades comBoost={comBoost} nomeMes={nomeMes} />
         <ul className="divide-y divide-white/5">
           {unidades.map((unidade) => (
-            <LinhaUnidadeRede key={unidade.contaId} unidade={unidade} nomeMes={nomeMes} comBoost={comBoost} />
+            <LinhaUnidadeRede key={chaveDaLinha(unidade)} unidade={unidade} nomeMes={nomeMes} comBoost={comBoost} />
           ))}
         </ul>
       </section>
@@ -158,7 +162,7 @@ export default function PanoramaCampanhasRede({
             <CabecalhoColunasUnidades comBoost={comBoost} nomeMes={nomeMes} />
             <ul className="divide-y divide-white/5">
               {lista.map((unidade) => (
-                <LinhaUnidadeRede key={unidade.contaId} unidade={unidade} nomeMes={nomeMes} comBoost={comBoost} />
+                <LinhaUnidadeRede key={chaveDaLinha(unidade)} unidade={unidade} nomeMes={nomeMes} comBoost={comBoost} />
               ))}
             </ul>
           </section>

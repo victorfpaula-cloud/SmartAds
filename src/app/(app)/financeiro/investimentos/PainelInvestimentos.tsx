@@ -233,8 +233,15 @@ function Detalhe({ u, mes, onMudou }: { u: InvestimentoUnidade; mes: string; onM
 /** Uma linha de aporte: o que foi pago e, se informado, o que realmente caiu de crédito (depois de impostos). */
 function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onMudou: () => void }) {
   const [editando, setEditando] = useState(false);
-  const [valor, setValor] = useState(a.valorCreditadoCentavos !== null ? (a.valorCreditadoCentavos / 100).toFixed(2).replace(".", ",") : "");
+  const [valor, setValor] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+
+  /** Abre sempre com o crédito de agora, e não com o de quando a tela abriu. */
+  function abrirOuFechar() {
+    setValor(a.valorCreditadoCentavos !== null ? (a.valorCreditadoCentavos / 100).toFixed(2).replace(".", ",") : "");
+    setErro(null);
+    setEditando(!editando);
+  }
 
   async function salvar(limpar = false) {
     const c = limpar ? null : paraCentavos(valor);
@@ -269,7 +276,7 @@ function Aporte({ a, onMudou }: { a: InvestimentoUnidade["aportes"][number]; onM
             a.observacao || "Lançado à mão"
           )}
         </span>
-        <button onClick={() => setEditando(!editando)} className="shrink-0 text-[11px] font-semibold text-accent-strong hover:underline">
+        <button onClick={abrirOuFechar} className="shrink-0 text-[11px] font-semibold text-accent-strong hover:underline">
           {a.valorCreditadoCentavos !== null ? "Editar crédito" : "Informar crédito"}
         </button>
         {a.origem === "manual" && (
