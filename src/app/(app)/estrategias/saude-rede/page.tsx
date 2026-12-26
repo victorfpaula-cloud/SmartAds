@@ -105,7 +105,8 @@ function BarrasSeguidores({ serie }: { serie: Array<{ dia: string; total: number
   );
 }
 
-export default async function SaudeDaRedePage({ searchParams }: { searchParams: { dias?: string } }) {
+export default async function SaudeDaRedePage(props: { searchParams: Promise<{ dias?: string }> }) {
+  const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   const dias = PERIODOS_SAUDE_REDE.find((p) => String(p.dias) === searchParams.dias)?.dias ?? 30;
   const [r, hist, ant] = await Promise.all([

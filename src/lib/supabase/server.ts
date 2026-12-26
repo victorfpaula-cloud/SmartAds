@@ -6,8 +6,8 @@ import { cookies } from "next/headers";
  * — representa quem está logado no navegador. Diferente de `criarClienteAdmin()` (service role,
  * sem sessão de usuário), esse cliente é o que o middleware e as páginas usam pra checar sessão.
  */
-export function criarClienteServidor() {
-  const cookieStore = cookies();
+export async function criarClienteServidor() {
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

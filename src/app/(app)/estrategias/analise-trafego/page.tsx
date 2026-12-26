@@ -30,7 +30,8 @@ function Texto({ t }: { t: string }) {
 
 /** Análise semanal comparando o tráfego das unidades: quem rende mais por real investido, o que
  * explica a diferença e o que fazer. Calculada toda segunda (ou no botão Atualizar agora). */
-export default async function AnaliseTrafegoPage({ searchParams }: { searchParams: { escopo?: string; dias?: string } }) {
+export default async function AnaliseTrafegoPage(props: { searchParams: Promise<{ escopo?: string; dias?: string }> }) {
+  const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   const escopo: Escopo = searchParams.escopo === "tudo" ? "tudo" : "boost";
   const dias = searchParams.dias === "30" ? 30 : searchParams.dias === "15" ? 15 : 7;

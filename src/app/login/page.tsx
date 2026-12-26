@@ -61,7 +61,8 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={entrar} className="mt-7 flex flex-col gap-4">
+          {/* method="post": se tocarem em Entrar antes de o app carregar, a senha não vai parar no endereço. */}
+          <form method="post" onSubmit={entrar} className="mt-7 flex flex-col gap-4">
             <div>
               <label htmlFor="email" className="text-xs font-semibold text-neutral-400">E-mail</label>
               <input

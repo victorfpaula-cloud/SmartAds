@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { aoTrocarDeConta } from "@/lib/barras";
 
@@ -21,6 +21,13 @@ export default function FeedbackDeNavegacao() {
     if (limite.current) clearTimeout(limite.current);
     limite.current = null;
   }
+
+  // Tela aberta por um toque começa no topo já na espera: o Next só rola quando a página chega. No "voltar"
+  // ninguém tocou em link, e a lista fica onde estava.
+  useLayoutEffect(() => {
+    const link = tocado.current as HTMLAnchorElement | null;
+    if (link && !window.location.hash && new URL(link.href).pathname === caminho) window.scrollTo(0, 0);
+  }, [caminho]);
 
   // O endereço mudou: a página nova chegou.
   useEffect(() => {

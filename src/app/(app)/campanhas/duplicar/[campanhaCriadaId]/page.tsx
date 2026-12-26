@@ -13,11 +13,12 @@ export const dynamic = "force-dynamic";
 /** Carrega a config salva da campanha original (smartads_campanhas_criadas.config_criacao) e abre
  * o mesmo formulário de criação já preenchido — passos 1 e 2 prontos, direto no passo 3 (criativo
  * sempre em branco, é sempre conteúdo novo). */
-export default async function DuplicarCampanhaPage({
-  params,
-}: {
-  params: { campanhaCriadaId: string };
-}) {
+export default async function DuplicarCampanhaPage(
+  props: {
+    params: Promise<{ campanhaCriadaId: string }>;
+  }
+) {
+  const params = await props.params;
   const supabase = criarClienteAdmin();
   const { data: campanhaCriada } = await supabase
     .from("smartads_campanhas_criadas")

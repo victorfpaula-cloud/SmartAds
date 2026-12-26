@@ -12,11 +12,11 @@ export { acessoDoUsuario, type Acesso };
  * (ver validacaoSessao.ts, que ninguém consegue forjar); em qualquer outro caso, inclusive todo
  * usuário restrito, o acesso vem do servidor de Auth. */
 export const lerAcesso = cache(async (): Promise<Acesso> => {
-  const supabase = criarClienteServidor();
+  const supabase = await criarClienteServidor();
   const { data: sessao } = await supabase.auth.getSession();
   const local = sessao.session?.user ?? null;
   if (!local) return acessoDoUsuario(null);
-  if (!acessoDoUsuario(local).restrito && (await validacaoVale(cookies().get(COOKIE_VALIDACAO)?.value, local.id))) {
+  if (!acessoDoUsuario(local).restrito && (await validacaoVale((await cookies()).get(COOKIE_VALIDACAO)?.value, local.id))) {
     return acessoDoUsuario(local);
   }
   const { data } = await supabase.auth.getUser();

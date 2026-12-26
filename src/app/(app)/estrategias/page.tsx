@@ -8,7 +8,8 @@ import PainelEstrategias from "./PainelEstrategias";
 
 export const dynamic = "force-dynamic";
 
-export default async function EstrategiasPage({ searchParams }: { searchParams: { dias?: string; cmp?: string } }) {
+export default async function EstrategiasPage(props: { searchParams: Promise<{ dias?: string; cmp?: string }> }) {
+  const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   return (
     <>

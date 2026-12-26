@@ -8,13 +8,14 @@ import FormularioCampanha from "./FormularioCampanha";
 
 export const dynamic = "force-dynamic";
 
-export default async function FormularioCampanhaPage({
-  params,
-  searchParams,
-}: {
-  params: { contaId: string; modelo: string };
-  searchParams: { canal?: string; post?: string };
-}) {
+export default async function FormularioCampanhaPage(
+  props: {
+    params: Promise<{ contaId: string; modelo: string }>;
+    searchParams: Promise<{ canal?: string; post?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const modelo = MODELOS_CAMPANHA[params.modelo as TipoModeloCampanha];
   if (!modelo) notFound();
 

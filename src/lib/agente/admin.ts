@@ -6,7 +6,7 @@ import { acessoDoUsuario } from "@/lib/acessoBase";
  * administrador (validada no servidor de Auth). Não dependem só do middleware: se ele abrisse por
  * falta de configuração, estas rotas continuariam fechadas. */
 export async function exigirAdministrador(): Promise<NextResponse | null> {
-  const { data } = await criarClienteServidor().auth.getUser();
+  const { data } = await (await criarClienteServidor()).auth.getUser();
   if (!data.user) return NextResponse.json({ erro: "Entre no app para gerenciar chaves." }, { status: 401 });
   if (acessoDoUsuario(data.user).restrito) return NextResponse.json({ erro: "Só o administrador gerencia chaves." }, { status: 403 });
   return null;

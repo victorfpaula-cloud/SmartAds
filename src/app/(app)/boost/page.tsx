@@ -61,7 +61,8 @@ async function lerUnidades(empresaId: string, naVisaoGeral: boolean): Promise<{ 
   };
 }
 
-export default async function BoostPage({ searchParams }: { searchParams: { empresa?: string } }) {
+export default async function BoostPage(props: { searchParams: Promise<{ empresa?: string }> }) {
+  const searchParams = await props.searchParams;
   const [{ data: empresas }, empresaAlvo, ambiente, acesso] = await Promise.all([
     criarClienteAdmin().from("smartads_empresas").select("id, nome, tipo").order("nome"),
     empresaDaPagina(searchParams.empresa),

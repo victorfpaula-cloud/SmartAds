@@ -56,7 +56,10 @@ function Kpi({ rotulo, valor, delta }: { rotulo: string; valor: string; delta?: 
 /** Tudo o que se olha para decidir, num lugar só e com o mesmo filtro: período, só boost ou a rede
  * toda, e comparar ou não com o período anterior. Os números vêm do cache da análise de tráfego (a
  * mesma fonte em todas as abas) e nunca chamam a Meta ao abrir a tela. */
-export default async function AnalisePage({ searchParams }: { searchParams: { dias?: string; escopo?: string; aba?: string; ordem?: string; cmp?: string } }) {
+export default async function AnalisePage(
+  props: { searchParams: Promise<{ dias?: string; escopo?: string; aba?: string; ordem?: string; cmp?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   const dias = (PERIODOS_ANALISE as readonly number[]).includes(Number(searchParams.dias)) ? Number(searchParams.dias) : 30;
   const escopo: Escopo = searchParams.escopo === "tudo" ? "tudo" : "boost";
