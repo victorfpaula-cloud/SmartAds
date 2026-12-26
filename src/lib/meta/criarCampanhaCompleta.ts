@@ -22,6 +22,7 @@ import {
   type PostInstagram,
 } from "@/lib/meta/api";
 import { ErroGraphAPIException } from "@/lib/meta/erros";
+import { guardarCampanhaNova } from "@/lib/listaDeCampanhas";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { ErroMetaNaoConectado } from "@/lib/meta/token";
 import type { TipoModeloCampanha, Publico } from "@/lib/meta/tipos";
@@ -410,7 +411,7 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       }
     }
 
-    const { data: campanhaSalva } = await supabase
+    const { data: campanhaSalva, error: erroAoGuardar } = await supabase
       .from("smartads_campanhas_criadas")
       .insert({
         conta_id: corpo.contaId,
@@ -423,14 +424,26 @@ async function criarCampanhaCompletaComConexao(corpo: ParametrosCriarCampanha): 
       })
       .select()
       .single();
+    // A campanha já está no ar: não desfaz por causa disso, mas sem este registro ela fica sem
+    // "Duplicar" e sem mudar o orçamento pelo app. Fica no log pra não passar em silêncio de novo.
+    if (erroAoGuardar) console.error("[campanhas] campanha criada na Meta sem registro no app:", campanha.id, erroAoGuardar.message);
 
-    await registrarAcao({
-      contaId: corpo.contaId,
-      acao: "criar_campanha",
-      payload: corpo as unknown as Record<string, unknown>,
-      sucesso: true,
-      resultado: { campanhaId: campanha.id, adsetId: adset.id, anuncioIds },
-    });
+    await Promise.all([
+      registrarAcao({
+        contaId: corpo.contaId,
+        acao: "criar_campanha",
+        payload: corpo as unknown as Record<string, unknown>,
+        sucesso: true,
+        resultado: { campanhaId: campanha.id, adsetId: adset.id, anuncioIds },
+      }),
+      guardarCampanhaNova({
+        contaId: corpo.contaId,
+        campanhaId: campanha.id,
+        nome: nomeCampanhaFinal,
+        objetivo: modelo.objective,
+        orcamento: corpo.orcamento,
+      }).catch(() => {}),
+    ]);
 
     return { ok: true, campanhaSalva };
   } catch (erro) {

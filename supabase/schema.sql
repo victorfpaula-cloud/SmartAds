@@ -117,7 +117,7 @@ create table if not exists smartads_campanhas_criadas (
   meta_ad_ids jsonb not null default '[]',
 
   tipo_modelo text not null check (
-    tipo_modelo in ('engajamento', 'alcance', 'formulario', 'visita_perfil', 'cliques_link')
+    tipo_modelo in ('engajamento', 'alcance', 'formulario', 'visita_perfil', 'cliques_link', 'mensagens_whatsapp')
   ),
   config_criacao jsonb not null, -- payload completo usado nas chamadas à Meta (pra duplicar depois)
 
@@ -703,11 +703,10 @@ create table if not exists smartads_semaforo_cache (
 alter table smartads_semaforo_cache enable row level security;
 
 -- ============================================================================
--- Cache das campanhas ativas da rede — snapshot recalculado 2x/dia pelo cron (ver
--- /api/cron/campanhas-rede e recalcularCampanhasRede em src/lib/campanhasRede.ts), nunca ao vivo:
--- alimenta o panorama geral em /campanhas (abaixo dos cards das unidades) sem bater na Meta a cada
--- visita. Cada rodada apaga o snapshot inteiro e insere de novo — uma campanha que deixou de estar
--- ativa some sozinha nessa troca, sem precisar de lógica de diff.
+-- Última lista de campanhas no ar de cada conta. O cron recalcula tudo 2x/dia (/api/cron/campanhas-rede,
+-- src/lib/campanhasRede.ts); entre uma rodada e outra, abrir a lista, criar, pausar ou mudar o valor de uma
+-- campanha acerta só as linhas que mudaram (src/lib/listaDeCampanhas.ts). Alimenta o panorama geral em
+-- /campanhas e o que a tela da conta mostra enquanto a Meta não responde.
 -- ============================================================================
 create table if not exists smartads_campanhas_rede_cache (
   id uuid primary key default gen_random_uuid(),
@@ -724,6 +723,17 @@ create table if not exists smartads_campanhas_rede_cache (
 create index if not exists smartads_campanhas_rede_cache_conta_idx on smartads_campanhas_rede_cache(conta_id);
 
 alter table smartads_campanhas_rede_cache enable row level security;
+
+-- Gasto do mês de cada conta (cron campanhas-rede) e a última vez que a lista de campanhas dela foi lida
+-- por completo na Meta. `atualizado_em` é a hora do gasto; `campanhas_lidas_em`, a da lista.
+create table if not exists smartads_gasto_mes_cache (
+  conta_id uuid primary key references smartads_contas_meta(id) on delete cascade,
+  mes text not null,
+  gasto_mes_centavos integer not null default 0,
+  atualizado_em timestamptz not null default now(),
+  campanhas_lidas_em timestamptz
+);
+alter table smartads_gasto_mes_cache enable row level security;
 
 
 -- ============================================================================

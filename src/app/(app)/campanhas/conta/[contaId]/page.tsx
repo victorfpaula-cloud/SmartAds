@@ -3,8 +3,8 @@ import { AbasCampanhas } from "@/components/AbasRede";
 import Link from "next/link";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
-import PainelCampanhasDaConta from "./PainelCampanhasDaConta";
-import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import ListaDeCampanhas from "@/components/campanhas/ListaDeCampanhas";
+import { lerUltimaLista } from "@/lib/listaDeCampanhas";
 import { lerAmbiente } from "@/lib/ambiente";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
 
@@ -14,16 +14,14 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
   const { contaId } = await params;
   const supabase = criarClienteAdmin();
 
-  // Gasto do mês corrente da conta (atualizado pelo cron das campanhas da rede); só vale se for do
-  // mês atual — um valor de mês anterior significaria que o cron ainda não rodou neste mês.
-  const [{ data: conta }, ambiente, { data: gastoMes }, { data: financeiro }] = await Promise.all([
+  const [{ data: conta }, ambiente, ultima, { data: financeiro }] = await Promise.all([
     supabase
       .from("smartads_contas_meta")
       .select("id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, smartads_clientes(nome, empresa_id)")
       .eq("id", contaId)
       .maybeSingle(),
     lerAmbiente(),
-    supabase.from("smartads_gasto_mes_cache").select("mes, gasto_mes_centavos").eq("conta_id", contaId).maybeSingle(),
+    lerUltimaLista(contaId),
     supabase.from("smartads_financeiro_cache").select("saldo_disponivel_centavos, conta_pre_paga").eq("conta_id", contaId).maybeSingle(),
   ]);
 
@@ -32,7 +30,6 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
   const rel = (conta as any).smartads_clientes;
   if (ambiente && (Array.isArray(rel) ? rel[0] : rel)?.empresa_id !== ambiente.id) notFound();
 
-  const mesAtual = mesAtualEmSaoPaulo();
   const semSaldo = contaSemSaldo(financeiro?.saldo_disponivel_centavos, financeiro?.conta_pre_paga);
 
   const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
@@ -51,7 +48,7 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">{nomeCliente}</h1>
-            <p className="mt-1 text-sm text-neutral-400">{nomeConta}</p>
+            {nomeConta.trim() !== nomeCliente.trim() && <p className="mt-1 text-sm text-neutral-400">{nomeConta}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <Link
@@ -64,11 +61,7 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
         </div>
 
         <div className="mt-6">
-          <PainelCampanhasDaConta
-            contaId={contaId}
-            semSaldo={semSaldo}
-            gastoMesCentavos={gastoMes && gastoMes.mes === mesAtual ? gastoMes.gasto_mes_centavos : null}
-          />
+          <ListaDeCampanhas key={contaId} contaId={contaId} ultima={ultima} semSaldo={semSaldo} />
         </div>
       </main>
     </>

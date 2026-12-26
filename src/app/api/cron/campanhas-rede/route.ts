@@ -8,7 +8,7 @@ export const maxDuration = 300;
 
 /** Roda 2x/dia (ver vercel.json) — mesma autenticação por CRON_SECRET do resto da automação. O
  * panorama de campanhas ativas em /campanhas só lê o cache que esse cron grava (ver
- * obterCampanhasAtivasRede em src/lib/campanhasRede.ts), nunca bate na Meta numa visita. */
+ * obterResumoPorUnidade em src/lib/campanhasRede.ts), nunca bate na Meta numa visita. */
 export const GET = comRegistroDeCron("campanhas-rede", async function (request: NextRequest) {
   const segredoEsperado = process.env.CRON_SECRET;
   const autorizacao = request.headers.get("authorization");

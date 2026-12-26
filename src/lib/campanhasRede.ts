@@ -1,9 +1,10 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
-import { listarCampanhas, campanhaAtivaAgora, listarConjuntosDaConta, obterInsightsConta } from "@/lib/meta/api";
+import { campanhaAtivaAgora, listarConjuntosDaConta, listarTodasCampanhas, obterInsightsConta } from "@/lib/meta/api";
 import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { obterResumoBoostPorConta, type ResumoBoostConta } from "@/lib/boostResumo";
 import { mapearEmLotes } from "@/lib/lotes";
+import { agruparPorCampanha, donaDaCampanha, linhaGuardada, type LinhaGuardada } from "@/lib/listaDeCampanhas";
 
 export const ROTULO_OBJETIVO: Record<string, string> = {
   OUTCOME_ENGAGEMENT: "Engajamento",
@@ -13,16 +14,6 @@ export const ROTULO_OBJETIVO: Record<string, string> = {
   OUTCOME_SALES: "Vendas",
   OUTCOME_APP_PROMOTION: "Promoção de app",
 };
-
-interface LinhaCache {
-  conta_id: string;
-  meta_campaign_id: string;
-  nome: string;
-  objetivo: string | null;
-  orcamento_diario_centavos: number | null;
-  vitalicio: boolean;
-  fim_em: string | null;
-}
 
 /** Por quanto tempo o snapshot de uma conta vale quando a Meta não responde (a rotina roda 2x/dia). */
 const HORAS_VALIDADE_SNAPSHOT = 48;
@@ -98,77 +89,26 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
     }
 
     const contagens = await mapearEmLotes([...gruposPorContaDeAnuncio.values()], async (contasDoGrupo): Promise<number> => {
-      const campanhasAtivasMeta: Array<{
-        id: string;
-        name: string;
-        objective?: string;
-        daily_budget?: string;
-        lifetime_budget?: string;
-        stop_time?: string;
-      }> = [];
-      let after: string | undefined;
+      const adAccountId = contasDoGrupo[0].meta_ad_account_id;
       // Falha da Meta não é "conta sem campanha": nesse caso o snapshot anterior fica (ver a troca abaixo).
       let leituraOk = true;
+      const falhou = () => {
+        leituraOk = false;
+        return [];
+      };
+      const campanhasAtivasMeta = (await listarTodasCampanhas(adAccountId).catch(falhou)).filter((c) => campanhaAtivaAgora(c));
 
-      // Pagina até 5 páginas (250 campanhas) por conta de anúncio como trava de segurança — mesmo
-      // limite já usado em obterResumoCampanhasAtivas, raríssima conta de agência chega perto disso.
-      for (let pagina = 0; pagina < 5; pagina++) {
-        const { campanhas, proximoCursor } = await listarCampanhas(contasDoGrupo[0].meta_ad_account_id, {
-          limit: 50,
-          after,
-        }).catch(() => {
-          leituraOk = false;
-          return { campanhas: [], proximoCursor: null };
-        });
+      // Orçamento e término de cada campanha: o SmartAds grava os dois no CONJUNTO, não na campanha.
+      // Sem ler os conjuntos, a troca apagaria o orçamento e o prazo que já estavam certos.
+      const conjuntos = campanhasAtivasMeta.length ? await listarConjuntosDaConta(adAccountId).catch(falhou) : [];
+      const conjuntosPorCampanha = agruparPorCampanha(conjuntos);
 
-        for (const campanha of campanhas) {
-          if (campanhaAtivaAgora(campanha)) campanhasAtivasMeta.push(campanha);
-        }
-
-        if (!proximoCursor) break;
-        after = proximoCursor;
-      }
-
-      // Uma conta local só (caso comum): tudo é dela. Mais de uma compartilhando a mesma conta de
-      // anúncio: separa por sigla (ver comentário da função).
-      const comSigla = contasDoGrupo.filter((c) => c.sigla_campanha);
-      const semSigla = contasDoGrupo.filter((c) => !c.sigla_campanha);
-
-      function contaDaCampanha(nomeCampanha: string): (typeof contasDoGrupo)[number] | undefined {
-        if (contasDoGrupo.length === 1) return contasDoGrupo[0];
-        const porSigla = comSigla.find((c) => nomeCampanha.includes(`(${c.sigla_campanha})`));
-        return porSigla ?? semSigla[0];
-      }
-
-      // Data de término de cada campanha: o SmartAds grava no CONJUNTO (end_time), não na campanha —
-      // sem isso o "campanha terminando" nunca disparava pras campanhas criadas pelo app. Vale o maior
-      // fim entre os conjuntos ativos; se algum conjunto ativo não tem fim, a campanha é contínua.
-      const conjuntos = campanhasAtivasMeta.length
-        ? await listarConjuntosDaConta(contasDoGrupo[0].meta_ad_account_id).catch(() => null)
-        : null;
-      const fimPorCampanha = new Map<string, string | null>();
-      for (const cj of conjuntos ?? []) {
-        if (cj.effective_status !== "ACTIVE") continue;
-        const atual = fimPorCampanha.get(cj.campaign_id);
-        if (atual === null) continue; // já tem conjunto sem fim: contínua
-        if (!cj.end_time) fimPorCampanha.set(cj.campaign_id, null);
-        else if (!atual || cj.end_time > atual) fimPorCampanha.set(cj.campaign_id, cj.end_time);
-      }
-
-      const linhasPorConta = new Map<string, LinhaCache[]>();
+      const linhasPorConta = new Map<string, LinhaGuardada[]>();
       for (const campanha of campanhasAtivasMeta) {
-        const conta = contaDaCampanha(campanha.name);
+        const conta = donaDaCampanha(contasDoGrupo, campanha.name);
         if (!conta) continue; // compartilhada, sem sigla batendo e sem conta "base" configurada — ignora
         const linhas = linhasPorConta.get(conta.id) ?? [];
-        linhas.push({
-          conta_id: conta.id,
-          meta_campaign_id: campanha.id,
-          nome: campanha.name,
-          objetivo: campanha.objective ?? null,
-          orcamento_diario_centavos: campanha.daily_budget ? Number(campanha.daily_budget) : null,
-          vitalicio: !campanha.daily_budget && !!campanha.lifetime_budget,
-          fim_em: campanha.stop_time ?? fimPorCampanha.get(campanha.id) ?? null,
-        });
+        linhas.push(linhaGuardada(conta.id, campanha, conjuntosPorCampanha.get(campanha.id) ?? []));
         linhasPorConta.set(conta.id, linhas);
       }
 
@@ -180,7 +120,7 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
       const gastoMesPorConta = new Map<string, number>(contasDoGrupo.map((c) => [c.id, 0]));
       let gastoMesOk = false;
       if (contasDoGrupo.length === 1) {
-        const linhas = await obterInsightsConta(contasDoGrupo[0].meta_ad_account_id, {
+        const linhas = await obterInsightsConta(adAccountId, {
           nivel: "account",
           datePreset: "this_month",
           porDia: false,
@@ -191,14 +131,14 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
           gastoMesOk = true;
         }
       } else {
-        const linhas = await obterInsightsConta(contasDoGrupo[0].meta_ad_account_id, {
+        const linhas = await obterInsightsConta(adAccountId, {
           nivel: "campaign",
           datePreset: "this_month",
           porDia: false,
         }).catch(() => null);
         if (linhas) {
           for (const linha of linhas) {
-            const conta = contaDaCampanha(linha.campaign_name ?? "");
+            const conta = donaDaCampanha(contasDoGrupo, linha.campaign_name ?? "");
             if (!conta) continue;
             gastoMesPorConta.set(
               conta.id,
@@ -250,6 +190,14 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
         }
         totalGrupo += linhas.length;
       }
+      // A hora da leitura da LISTA, separada da do gasto: quando a Meta recusa só a lista, a tela
+      // consegue dizer de quando ela é em vez de parecer recém-atualizada.
+      if (leituraOk) {
+        await supabase
+          .from("smartads_gasto_mes_cache")
+          .update({ campanhas_lidas_em: agora })
+          .in("conta_id", contasDoGrupo.map((c) => c.id));
+      }
 
       return totalGrupo;
     });
@@ -278,67 +226,18 @@ export async function recalcularCampanhasRede(): Promise<{ contasVerificadas: nu
   }
 }
 
-export interface CampanhaRedeResumo {
-  contaId: string;
-  clienteNome: string;
-  contaNome: string;
-  nome: string;
-  objetivo: string | null;
-  orcamentoDiarioCentavos: number | null;
-  vitalicio: boolean;
+/** A rotina lê as listas às 6h e às 18h: passou disto, a última tentativa falhou nesta conta. */
+const HORAS_LISTA_EM_DIA = 14;
+
+const listaAntiga = (lidaEm: string, agora: number) => agora - Date.parse(lidaEm) > HORAS_LISTA_EM_DIA * 3_600_000;
+
+/** De quando é o panorama: a leitura mais antiga entre as contas em dia. Abrir uma unidade atualiza só a
+ * lista dela, então a mais nova não vale pra rede inteira; e a conta que a última rodada não conseguiu
+ * ler não puxa a hora de todas pra trás (ela ganha o próprio aviso). */
+export function horaDoPanorama(lidasEm: string[], agora = Date.now()): string | null {
+  const ordenadas = [...lidasEm].sort((x, y) => Date.parse(x) - Date.parse(y));
+  return ordenadas.find((l) => !listaAntiga(l, agora)) ?? ordenadas[ordenadas.length - 1] ?? null;
 }
-
-/** Lê o panorama já calculado (ver recalcularCampanhasRede) — a tela nunca bate na Meta ao vivo. */
-export async function obterCampanhasAtivasRede(): Promise<{
-  campanhas: CampanhaRedeResumo[];
-  atualizadoEm: string | null;
-}> {
-  const supabase = criarClienteAdmin();
-  const [{ data: cache }, { data: clientes }] = await Promise.all([
-    supabase
-      .from("smartads_campanhas_rede_cache")
-      .select("conta_id, nome, objetivo, orcamento_diario_centavos, vitalicio, atualizado_em"),
-    supabase
-      .from("smartads_clientes")
-      .select("id, nome, smartads_empresas!inner(tipo), smartads_contas_meta(*)")
-      .eq("ativo", true)
-      .eq("smartads_empresas.tipo", "franquia"),
-  ]);
-
-  const nomesPorConta = new Map<string, { clienteNome: string; contaNome: string }>();
-  for (const cliente of (clientes ?? []) as any[]) {
-    for (const conta of cliente.smartads_contas_meta as any[]) {
-      nomesPorConta.set(conta.id, {
-        clienteNome: cliente.nome,
-        contaNome: conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id,
-      });
-    }
-  }
-
-  const campanhas = (cache ?? [])
-    .map((c): CampanhaRedeResumo | null => {
-      const nomes = nomesPorConta.get(c.conta_id);
-      if (!nomes) return null; // conta desativada depois do último cálculo do cache — ignora
-      return {
-        contaId: c.conta_id,
-        clienteNome: nomes.clienteNome,
-        contaNome: nomes.contaNome,
-        nome: c.nome,
-        objetivo: c.objetivo,
-        orcamentoDiarioCentavos: c.orcamento_diario_centavos,
-        vitalicio: c.vitalicio,
-      };
-    })
-    .filter((c): c is CampanhaRedeResumo => c !== null)
-    .sort((a, b) => a.clienteNome.localeCompare(b.clienteNome) || a.nome.localeCompare(b.nome));
-
-  // Todas as linhas nascem na mesma rodada do cron — o timestamp da primeira serve pro conjunto
-  // inteiro, não precisa guardar/calcular um "mais recente" separado.
-  const atualizadoEm = cache && cache.length > 0 ? cache[0].atualizado_em : null;
-
-  return { campanhas, atualizadoEm };
-}
-
 
 export interface BoostDaUnidade {
   clienteId: string;
@@ -367,6 +266,8 @@ export interface UnidadeRedeResumo {
   campanhasAtivas: number | null;
   /** Gasto do mês corrente, em centavos; null = ainda não calculado neste mês. */
   gastoMesCentavos: number | null;
+  /** A última rodada não conseguiu ler as campanhas desta conta: de quando é a lista que está valendo. */
+  listaAntigaDe: string | null;
   /** Conta pré-paga sem saldo: as campanhas "ativas" na Meta não estão entregando de verdade. */
   semSaldo: boolean;
   boost: BoostDaUnidade;
@@ -393,8 +294,8 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
   if (opcoes.empresaId) consultaClientes = consultaClientes.eq("empresa_id", opcoes.empresaId);
 
   const [{ data: cacheCampanhas }, { data: cacheGasto }, { data: clientes }, { data: financeiro }] = await Promise.all([
-    supabase.from("smartads_campanhas_rede_cache").select("conta_id, atualizado_em"),
-    supabase.from("smartads_gasto_mes_cache").select("conta_id, mes, gasto_mes_centavos, atualizado_em"),
+    supabase.from("smartads_campanhas_rede_cache").select("conta_id"),
+    supabase.from("smartads_gasto_mes_cache").select("conta_id, mes, gasto_mes_centavos, atualizado_em, campanhas_lidas_em"),
     consultaClientes,
     supabase.from("smartads_financeiro_cache").select("conta_id, saldo_disponivel_centavos, conta_pre_paga"),
   ]);
@@ -411,6 +312,9 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
     (cacheGasto ?? []).filter((g) => g.mes === mesAtual).map((g) => [g.conta_id, g.gasto_mes_centavos as number])
   );
 
+  const lidaEmPorConta = new Map((cacheGasto ?? []).map((g) => [g.conta_id, (g.campanhas_lidas_em ?? g.atualizado_em) as string]));
+  const agora = Date.now();
+
   const contasAtivas = ((clientes ?? []) as any[]).flatMap((cliente) =>
     (cliente.smartads_contas_meta as any[]).filter((c) => c.ativo)
   );
@@ -420,6 +324,7 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
   for (const cliente of (clientes ?? []) as any[]) {
     const empresa = cliente.smartads_empresas;
     for (const conta of (cliente.smartads_contas_meta as any[]).filter((c) => c.ativo)) {
+      const lidaEm = lidaEmPorConta.get(conta.id);
       unidades.push({
         contaId: conta.id,
         empresaId: empresa?.id ?? null,
@@ -430,6 +335,7 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
         campanhasAtivas:
           ativasPorConta.has(conta.id) || gastoPorConta.has(conta.id) ? ativasPorConta.get(conta.id) ?? 0 : null,
         gastoMesCentavos: gastoPorConta.has(conta.id) ? gastoPorConta.get(conta.id)! : null,
+        listaAntigaDe: lidaEm && listaAntiga(lidaEm, agora) ? lidaEm : null,
         semSaldo: semSaldoPorConta.get(conta.id) ?? false,
         boost: {
           clienteId: cliente.id,
@@ -451,11 +357,8 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
     (a, b) => (b.campanhasAtivas ?? 0) - (a.campanhasAtivas ?? 0) || a.clienteNome.localeCompare(b.clienteNome)
   );
 
-  // Todas as linhas de cada tabela nascem na mesma rodada do cron: o mais recente serve pro conjunto.
-  const datas = [...(cacheCampanhas ?? []).map((c) => c.atualizado_em), ...(cacheGasto ?? []).map((g) => g.atualizado_em)]
-    .filter(Boolean)
-    .sort();
-  return { unidades, atualizadoEm: datas.length > 0 ? datas[datas.length - 1] : null };
+  const lidasEm = contasAtivas.map((c) => lidaEmPorConta.get(c.id)).filter((l): l is string => Boolean(l));
+  return { unidades, atualizadoEm: horaDoPanorama(lidasEm, agora) };
 }
 
 /** Central da rede: só as unidades de franquia. */
