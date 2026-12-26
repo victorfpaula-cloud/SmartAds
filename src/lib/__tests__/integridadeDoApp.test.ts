@@ -109,3 +109,16 @@ describe("acesso restrito", () => {
     expect(fora).toEqual([]);
   });
 });
+
+describe("telas de espera", () => {
+  // No Next 14, um loading.tsx na raiz faz a tela inteira ser remontada na primeira atualização por trás
+  // (router.refresh): fecha a janela aberta e apaga o que estava sendo digitado. Ele mora no grupo (app),
+  // que não muda o endereço e guarda todas as telas menos o login.
+  it("a espera fica no grupo (app), nunca na raiz, e toda tela mora lá", () => {
+    const app = path.join(SRC, "app");
+    expect(fs.existsSync(path.join(app, "loading.tsx"))).toBe(false);
+    expect(fs.existsSync(path.join(app, "(app)", "loading.tsx"))).toBe(true);
+    const fora = todos.filter((f) => rotaDe(f, "page.tsx") && !f.startsWith(path.join(app, "(app)") + path.sep));
+    expect(fora.map((f) => path.relative(app, f))).toEqual([path.join("login", "page.tsx")]);
+  });
+});

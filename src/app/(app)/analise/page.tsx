@@ -2,7 +2,7 @@ import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
-import BotaoAtualizarAnalise from "@/app/estrategias/analise-trafego/BotaoAtualizarAnalise";
+import BotaoAtualizarAnalise from "@/app/(app)/estrategias/analise-trafego/BotaoAtualizarAnalise";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { lerAnaliseTrafego, PERIODOS_ANALISE, type Escopo } from "@/lib/analiseTrafego";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
