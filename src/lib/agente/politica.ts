@@ -41,6 +41,7 @@ const PERMITIDAS_TOTAL: Array<[RegExp, string[]]> = [
   [/^\/api\/mcp$/, ["POST"]],
   [/^\/api\/campanhas$/, ["POST"]],
   [/^\/api\/campanhas\/status$/, ["GET"]],
+  [/^\/api\/campanhas\/posts-usados$/, ["GET"]],
   [/^\/api\/campanhas\/acao$/, ["POST"]],
   [/^\/api\/resultado-24h$/, ["GET"]],
   [/^\/api\/publicos$/, ["GET", "POST"]],
@@ -67,6 +68,7 @@ export function caminhoBloqueadoParaAgente(metodo: string, caminho: string): boo
 
 const LEITURA_PERMITIDA = [
   /^\/api\/campanhas\/status$/,
+  /^\/api\/campanhas\/posts-usados$/,
   /^\/api\/resultado-24h$/,
   /^\/api\/publicos$/,
   /^\/api\/meta\/posts-instagram$/,

@@ -62,7 +62,7 @@ de escrita. Cada ferramenta de escrita chama a rota real do app por fetch intern
 
 Consulta: `listar_empresas`, `listar_unidades`, `ver_alertas`, `ver_financeiro`, `ver_radar_posts`,
 `ver_analise`, `listar_campanhas`, `ver_resultado_24h`, `ver_boost`, `listar_publicos`,
-`listar_posts_instagram`, `ver_historico`, `ver_seguidores`, `ver_rotinas`, `listar_notas_campanha`,
+`listar_posts_instagram`, `ver_posts_em_campanha`, `ver_historico`, `ver_seguidores`, `ver_rotinas`, `listar_notas_campanha`,
 `listar_eventos_unidade`.
 
 Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orcamento_campanha`,
@@ -71,7 +71,10 @@ Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orca
 `adicionar_evento_unidade`.
 
 Em `configurar_boost`, o que não for informado fica como está gravado: para só ligar ou desligar, mande só
-`ativo`.
+`ativo`. `ver_boost` mostra o que está gravado (ligado ou não, público, valor por dia, duração e o resto).
+
+Antes de `criar_campanha` com um post, `ver_posts_em_campanha` diz se ele já está anunciado: é o mesmo aviso
+que o app mostra.
 
 ## Lista de permissões (allowlist)
 

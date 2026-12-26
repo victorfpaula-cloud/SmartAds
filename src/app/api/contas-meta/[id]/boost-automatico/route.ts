@@ -7,16 +7,27 @@ export const dynamic = "force-dynamic";
 const DURACOES_VALIDAS = [3, 5, 7];
 const TIPOS = ["engajamento", "alcance", "ambos"];
 
-/** Configuração atual do boost da conta (tipo de entrega, posts por dia) — o modal carrega daqui. */
+/** Configuração do boost como está gravada. O modal carrega daqui, e os agentes (ver_boost) também. */
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { data, error } = await criarClienteAdmin()
     .from("smartads_contas_meta")
-    .select("boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, boost_todos_os_posts")
+    .select(
+      "boost_automatico_ativo, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, boost_posicionamento, boost_todos_os_posts"
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) return NextResponse.json({ erro: "Não consegui ler a configuração do boost." }, { status: 500 });
-  return NextResponse.json({ tipoEntrega: data?.boost_tipo_entrega ?? "engajamento", postsPorDia: data?.boost_posts_por_dia ?? 1, soFeed: data?.boost_posicionamento === "feed", todosOsPosts: data?.boost_todos_os_posts === true });
+  return NextResponse.json({
+    ativo: data?.boost_automatico_ativo ?? false,
+    publicoId: data?.boost_automatico_publico_id ?? null,
+    orcamentoCentavos: data?.boost_automatico_orcamento_centavos ?? null,
+    duracaoDias: data?.boost_automatico_duracao_dias ?? 3,
+    tipoEntrega: data?.boost_tipo_entrega ?? "engajamento",
+    postsPorDia: data?.boost_posts_por_dia ?? 1,
+    soFeed: data?.boost_posicionamento === "feed",
+    todosOsPosts: data?.boost_todos_os_posts === true,
+  });
 }
 
 /** Liga/desliga o boost automático de uma conta e grava público + orçamento diário + duração — ver

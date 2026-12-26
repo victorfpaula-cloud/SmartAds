@@ -50,6 +50,8 @@ describe("o que o agente pode fazer", () => {
     expect(decidirAcesso("leitura", "POST", "/api/mcp").ok).toBe(true);
     expect(decidirAcesso("leitura", "POST", "/api/campanhas").ok).toBe(false);
     expect(decidirAcesso("leitura", "GET", "/api/campanhas/status").ok).toBe(true);
+    expect(decidirAcesso("leitura", "GET", "/api/campanhas/posts-usados").ok).toBe(true);
+    expect(decidirAcesso("total", "POST", "/api/campanhas/posts-usados").ok).toBe(false);
     expect(decidirAcesso("leitura", "GET", "/api/contas-meta/0013a0e3-17a1-409e-81d5-c4aa368ae51b/boost-automatico").ok).toBe(true);
     expect(decidirAcesso("leitura", "PATCH", "/api/contas-meta/0013a0e3-17a1-409e-81d5-c4aa368ae51b/boost-automatico").ok).toBe(false);
     expect(decidirAcesso("leitura", "GET", "/api/campanhas").ok).toBe(false);
