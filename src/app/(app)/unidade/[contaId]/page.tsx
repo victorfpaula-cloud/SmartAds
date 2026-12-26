@@ -14,6 +14,8 @@ import { lerCiclosEmCache } from "@/lib/cicloSaldo";
 import MelhoresPosts from "./MelhoresPosts";
 import BoostDaUnidade from "./BoostDaUnidade";
 import EventosUnidade from "./EventosUnidade";
+import GraficoDaEvolucao from "./GraficoDaEvolucao";
+import { lerHistoricoDiario } from "@/lib/historicoDiario";
 import { CartaoDelivery } from "@/app/(app)/delivery/PainelDelivery";
 import SimuladorResultado, { type ItemSimulador } from "./SimuladorResultado";
 import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
@@ -46,6 +48,8 @@ const ABAS = [
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
 const PERIODOS = [7, 15, 30] as const;
+/** Treze semanas: o gráfico da evolução também agrupa por semana. */
+const DIAS_DO_GRAFICO = 91;
 
 type Busca = { aba?: string; dias?: string; cmp?: string };
 
@@ -299,10 +303,13 @@ async function Resumo(props: {
 }) {
   const { dias, comparar } = props;
   const { contaId } = props.saldo;
-  const [analise, alertas] = await Promise.all([
+  const [analise, alertas, historico] = await Promise.all([
     lerAnaliseTrafego(props.empresaId, dias).catch(() => null),
     gerarAlertas(props.empresaId).catch(() => []),
+    lerHistoricoDiario(props.empresaId, DIAS_DO_GRAFICO, contaId).catch(() => null),
   ]);
+  const porDia = historico?.unidades[0]?.porDia ?? [];
+  const evolucao = historico && porDia.length > 0 && <GraficoDaEvolucao porDia={porDia} ate={historico.ate} dias={dias} />;
   const minhas = alertas.filter((a) => a.contaId === contaId && a.severidade !== "info");
   const dinheiro = minhas.find(ehDeDinheiro);
   const outras = minhas.filter((a) => !ehDeDinheiro(a));
@@ -354,6 +361,7 @@ async function Resumo(props: {
             ? "A última leitura desta unidade na Meta falhou. Em Resultados → Análise, toque em “Atualizar agora” para tentar de novo."
             : "Ainda não há números guardados deste período para esta unidade. Em Resultados → Análise, toque em “Atualizar agora”."}
         </p>
+        {evolucao}
         {outras.length > 0 && <FilaDeAlertas alertas={outras} soMinha />}
       </div>
     );
@@ -428,6 +436,8 @@ async function Resumo(props: {
         {kpi("Compartilhamentos", inteiro(atual.compartilhamentos), atual.compartilhamentos, anterior?.compartilhamentos)}
         {kpi("Visitas ao perfil", inteiro(atual.visitasPerfil ?? 0), atual.visitasPerfil ?? 0, anterior?.visitasPerfil)}
       </div>
+
+      {evolucao}
 
       <dl className="cartao-vidro divide-y divide-white/5 px-5 py-1 text-sm">
         <Linha rotulo="Engajamento" valor={engajamento === null ? "—" : `${engajamento.toFixed(1).replace(".", ",")}%`} />

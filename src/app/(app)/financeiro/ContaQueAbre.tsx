@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { LINHA_DA_FICHA, LinhaDaFicha, type ResumoDaFicha } from "@/components/Ficha";
 
 /** No celular a conta é uma linha que abre ao tocar; no computador vem sempre aberta. */
@@ -23,6 +23,21 @@ export default function ContaQueAbre({ id, resumo, aberta, children }: { id: str
         <LinhaDaFicha {...resumo} seta={abriu ? "rotate-180" : ""} />
       </button>
       <div className={abriu ? "" : "hidden sm:block"}>{children}</div>
+    </div>
+  );
+}
+
+/** Mantém a ordem com que a tela abriu: corrigir ou conferir um saldo não faz a conta pular de lugar. */
+export function ListaDeContas({ contas }: { contas: Array<{ id: string; ficha: ReactNode }> }) {
+  const [ordem] = useState(() => contas.map((c) => c.id));
+  const posicao = (id: string) => (ordem.includes(id) ? ordem.indexOf(id) : ordem.length);
+  return (
+    <div className="mt-6 max-sm:cartao-vidro max-sm:overflow-hidden sm:flex sm:flex-col sm:gap-3">
+      {[...contas]
+        .sort((a, b) => posicao(a.id) - posicao(b.id))
+        .map((c) => (
+          <Fragment key={c.id}>{c.ficha}</Fragment>
+        ))}
     </div>
   );
 }

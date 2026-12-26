@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useRouter } from "next/navigation";
 import ConstrutorDePublico from "@/components/ConstrutorDePublico";
+import { pedir } from "@/lib/pedir";
+import { avisoDePostRepetido, usosDoPost, type UsoDoPost } from "@/lib/postRepetido";
 import type { ModeloCampanha } from "@/lib/meta/modelos";
 import type { Publico } from "@/lib/meta/tipos";
 
@@ -190,6 +192,7 @@ export default function FormularioCampanha({
   const [proximoPosts, setProximoPosts] = useState<string | null>(null);
   const [erroPosts, setErroPosts] = useState<string | null>(null);
   const [postsCarregados, setPostsCarregados] = useState(false);
+  const [usos, setUsos] = useState<UsoDoPost[]>([]);
   const opcoesMes = useMemo(() => {
     const hoje = new Date();
     return Array.from({ length: 12 }, (_, i) => {
@@ -227,9 +230,15 @@ export default function FormularioCampanha({
   }
 
   useEffect(() => {
-    if (etapa === 3 && usarPostExistente && instagramBusinessId && !postsCarregados) carregarPosts({});
+    if (etapa !== 3 || !usarPostExistente || !instagramBusinessId || postsCarregados) return;
+    carregarPosts({});
+    // Só um aviso: se a leitura falhar, a escolha do post segue normal.
+    pedir<{ usos: UsoDoPost[] }>(`/api/campanhas/posts-usados?contaId=${contaId}`).then(({ dados }) => dados && setUsos(dados.usos));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etapa, usarPostExistente, instagramBusinessId, postsCarregados]);
+
+  // O post pode ter vindo do atalho "Impulsionar", sem estar na lista carregada: aí vale o id dele.
+  const avisoDoPost = usarPostExistente && postSelecionadoId ? avisoDePostRepetido(usosDoPost(usos, posts.find((p) => p.id === postSelecionadoId) ?? { id: postSelecionadoId })) : null;
 
   const publicoEfetivo: Publico =
     modoPublico === "salvo"
@@ -672,7 +681,9 @@ export default function FormularioCampanha({
                 ) : (
                   <>
                     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {posts.map((post) => (
+                      {posts.map((post) => {
+                        const [uso] = usosDoPost(usos, post);
+                        return (
                         <button
                           key={post.id}
                           type="button"
@@ -687,9 +698,21 @@ export default function FormularioCampanha({
                               {new Date(post.timestamp).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}
                             </span>
                           )}
+                          {uso && (
+                            <span className="absolute left-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-on-accent">
+                              {uso.noAr ? "No ar" : "Já usado"}
+                            </span>
+                          )}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
+                    {avisoDoPost && (
+                      // Acompanha a rolagem: a lista de posts é comprida e o aviso precisa ser visto na hora da escolha.
+                      <p role="status" className="sticky bottom-24 z-10 rounded-lg border border-amber-500/40 bg-ink-900 px-3 py-2.5 text-[13px] text-warn shadow-lg sm:bottom-4">
+                        {avisoDoPost}
+                      </p>
+                    )}
                     {proximoPosts && (
                       <button
                         type="button"
@@ -867,6 +890,7 @@ export default function FormularioCampanha({
 
         {etapa === 4 && (
           <div className="flex flex-col gap-4">
+            {avisoDoPost && <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[13px] text-warn">{avisoDoPost}</p>}
             <div>
               <label className="text-xs font-semibold text-neutral-400">Nome da campanha</label>
               <input
