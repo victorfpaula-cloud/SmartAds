@@ -1,5 +1,5 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
-import { listarPostsInstagram, type PostInstagram } from "@/lib/meta/api";
+import { listarDatasDePostsInstagram } from "@/lib/meta/api";
 import { diaEmSaoPaulo, horaEmSaoPaulo, formatarDiaExibicao, adicionarDias, FUSO_HORARIO_SP } from "@/lib/tempoSaoPaulo";
 
 const DIAS_JANELA = 30;
@@ -35,6 +35,8 @@ export interface UnidadeRelatorioPostagens {
    * Instagram vinculado. Usado tanto pelo relatório quanto pela grade de cards em
    * /estrategias/postagens, que precisa da data/hora crua (não só "DD/MM" formatado). */
   ultimoPostEm: string | null;
+  /** Quando os posts desta unidade foram lidos no Instagram — null se nunca deu certo. */
+  lidoEm: string | null;
   dias: DiaRelatorioPostagem[];
 }
 
@@ -52,20 +54,41 @@ interface DiaBruto {
  * e /api/relatorios/postagens), a página de detalhe por unidade
  * (src/app/(app)/estrategias/postagens/[contaId]/page.tsx) e a grade de cards
  * (src/app/(app)/estrategias/postagens/page.tsx). A sequência de dias sem postar é calculada desde o
- * post mais antigo que `listarPostsInstagram` devolve (até 30 itens), não só desde o início da
+ * post mais antigo que `listarDatasDePostsInstagram` devolve (até 100 itens), não só desde o início da
  * janela de exibição — senão um hiato que já vinha de antes apareceria como se tivesse começado do
  * zero no primeiro dia do relatório, subestimando o atraso real.
  *
- * Sempre busca ao vivo na Meta — SEM cache — exceto uma otimização pontual: uma unidade que já
- * teve o post de hoje confirmado numa chamada anterior, hoje mesmo, não bate na Meta de novo (ver
- * smartads_relatorio_postagens_cache). É bem improvável postar duas vezes no mesmo dia, e mesmo
- * que aconteça, "0 dias sem postar" já está certo do mesmo jeito — só economiza chamada em quem já
- * sabidamente não precisa ser checado nesse dia. Unidade que ainda não postou hoje continua sendo
- * checada em TODA visita, porque aí sim a resposta pode mudar a qualquer momento. */
+ * A última leitura de cada unidade fica em smartads_relatorio_postagens_cache. Quem já teve o post de
+ * hoje confirmado não é lido de novo no dia (na leitura "normal"): é bem improvável postar duas vezes,
+ * e "0 dias sem postar" já está certo. As demais valem por meia hora. A rotina do Radar lê tudo de
+ * manhã cedo e junto com os stories, então as telas abrem prontas (ver LeituraDePosts). */
 /** Por quanto tempo o cálculo de quem ainda não postou hoje vale antes de consultar a Meta de novo. */
 const TTL_CACHE_MS = 30 * 60 * 1000;
 
-export async function obterRelatorioPostagens(empresaId?: string): Promise<UnidadeRelatorioPostagens[]> {
+/** De onde vêm os posts:
+ * - "normal": o que foi guardado vale por 30 minutos; depois lê o Instagram (relatórios, agentes e a rotina);
+ * - "guardado": abre com a última leitura, seja de quando for — é o que as telas usam, e quem atualiza
+ *   em seguida é LeituraDoRadar (só lê na hora a unidade que nunca foi lida);
+ * - "ao_vivo": lê todas as unidades de novo (botão "Atualizar agora" e a atualização das telas). */
+export type LeituraDePosts = "normal" | "guardado" | "ao_vivo";
+
+/** Última leitura com mais de um dia: a rotina roda várias vezes por dia, então a unidade está falhando. */
+const LEITURA_VELHA_MS = 24 * 60 * 60 * 1000;
+export const leituraVelha = (lidoEm: string | null, agora = Date.now()): boolean =>
+  lidoEm === null || agora - new Date(lidoEm).getTime() > LEITURA_VELHA_MS;
+
+/** De quando é o que a tela mostra: a leitura do meio. Uma unidade falhando (avisa no próprio cartão) ou
+ * recém-ligada não muda a hora da tela inteira. */
+export function horaDaLeitura(unidades: Pick<UnidadeRelatorioPostagens, "instagramVinculado" | "lidoEm">[]): string | null {
+  const lidas = unidades.filter((u) => u.instagramVinculado && u.lidoEm !== null).map((u) => new Date(u.lidoEm!).toISOString()).sort();
+  return lidas[Math.floor(lidas.length / 2)] ?? null;
+}
+
+/** Passou de meia hora: a tela busca de novo sozinha. */
+export const horaDeLerDeNovo = (lidoEm: string | null, agora = Date.now()): boolean =>
+  lidoEm === null || agora - new Date(lidoEm).getTime() > TTL_CACHE_MS;
+
+export async function obterRelatorioPostagens(empresaId?: string, leitura: LeituraDePosts = "normal"): Promise<UnidadeRelatorioPostagens[]> {
   const supabase = criarClienteAdmin();
   let consulta = supabase
     .from("smartads_clientes")
@@ -153,31 +176,44 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
         instagramUsername: (conta.instagram_username ?? null) as string | null,
       };
       if (!conta.instagram_business_id) {
-        return { ...base, instagramVinculado: false, totalPostagens: 0, ultimoPostEm: null, dias: [] };
+        return { ...base, instagramVinculado: false, totalPostagens: 0, ultimoPostEm: null, lidoEm: null, dias: [] };
       }
 
       const storiesPorDia = storiesPorConta.get(conta.id as string) ?? new Map<string, number>();
       const cache = cachePorConta.get(conta.id as string);
       // Reaproveita o cálculo do dia quando já tinha o post de hoje (não muda mais) OU quando foi feito
-      // há pouco (TTL): quem ainda não postou hoje deixa de bater na Meta a cada visita. O botão
-      // "Atualizar agora" apaga o cache e força a leitura nova.
-      const recente = cache?.atualizado_em ? Date.now() - new Date(cache.atualizado_em).getTime() < TTL_CACHE_MS : false;
-      const podeReaproveitar = cache && cache.dia_calculado === hojeSP && (cache.ultimo_post_dia === hojeSP || recente);
+      // há pouco (TTL): quem ainda não postou hoje deixa de bater na Meta a cada visita. A tela abre com
+      // o que estiver guardado e o "Atualizar agora" lê tudo de novo (ver LeituraDePosts).
+      const recente = !horaDeLerDeNovo((cache?.atualizado_em ?? null) as string | null);
+      const podeReaproveitar =
+        !!cache &&
+        (leitura === "guardado" ||
+          (leitura === "normal" && cache.dia_calculado === hojeSP && (cache.ultimo_post_dia === hojeSP || recente)));
 
       let diasBrutos: DiaBruto[];
       let ultimoPostEm: string | null;
       let totalPostagens: number;
+      let lidoEm: string | null;
 
       // Falha da Meta não pode virar "não postou nada": usa o último cálculo guardado (mesmo que de
       // outro dia) e não grava nada por cima dele.
-      let postsLidos: PostInstagram[] | null = null;
-      if (!podeReaproveitar) postsLidos = await listarPostsInstagram(conta.instagram_business_id).catch(() => null);
+      let postsLidos: Array<{ id: string; timestamp: string }> | null = null;
+      if (!podeReaproveitar) {
+        postsLidos = await listarDatasDePostsInstagram(conta.instagram_business_id).catch((erro) => {
+          console.error("[radar] falha ao ler os posts de", conta.instagram_username ?? conta.id, erro instanceof Error ? erro.message.slice(0, 200) : erro);
+          return null;
+        });
+      }
       const usarCacheAntigo = !podeReaproveitar && postsLidos === null && !!cache;
 
       if (podeReaproveitar || usarCacheAntigo) {
-        diasBrutos = cache!.dias as DiaBruto[];
+        // A leitura pode ser de outro dia: encaixa os dias dela na janela de hoje, senão a última linha
+        // (que as telas tratam como "hoje") seria a de um dia que já passou.
+        const guardados = new Map(((cache!.dias ?? []) as DiaBruto[]).map((d) => [d.dia, d]));
+        diasBrutos = diasJanela.map((dia) => guardados.get(dia) ?? { dia, horasPost: [], diasSemPostarDestaque: null });
         ultimoPostEm = cache!.ultimo_post_em;
-        totalPostagens = cache!.total_postagens;
+        totalPostagens = diasBrutos.reduce((soma, d) => soma + d.horasPost.length, 0);
+        lidoEm = cache!.atualizado_em ?? null;
       } else {
         const postsBrutos = postsLidos ?? [];
         // Deduplica por id — proteção contra a Meta devolver o mesmo post mais de uma vez (não
@@ -224,6 +260,8 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
         }));
         totalPostagens = diasBrutos.reduce((soma, d) => soma + d.horasPost.length, 0);
 
+        lidoEm = postsLidos !== null ? new Date().toISOString() : null;
+
         // Só grava quando a Meta respondeu (sem cache nem leitura, mostra vazio mas não guarda).
         if (postsLidos !== null) await supabase.from("smartads_relatorio_postagens_cache").upsert({
           conta_id: conta.id,
@@ -232,7 +270,7 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
           ultimo_post_dia: ultimoPostEm ? diaEmSaoPaulo(ultimoPostEm) : null,
           total_postagens: totalPostagens,
           dias: diasBrutos,
-          atualizado_em: new Date().toISOString(),
+          atualizado_em: lidoEm,
         });
       }
 
@@ -244,7 +282,7 @@ export async function obterRelatorioPostagens(empresaId?: string): Promise<Unida
         temRegistroStories: d.dia === hojeSP || (primeiroDiaComRegistro !== null && d.dia >= primeiroDiaComRegistro),
       }));
 
-      return { ...base, instagramVinculado: true, totalPostagens, ultimoPostEm, dias };
+      return { ...base, instagramVinculado: true, totalPostagens, ultimoPostEm, lidoEm, dias };
     })
   );
 }

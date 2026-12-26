@@ -107,6 +107,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           ultimoPostEm: u.ultimoPostEm,
           postsEm30Dias: u.totalPostagens,
           storiesHoje: u.dias[u.dias.length - 1]?.storiesPostados ?? 0,
+          lidoEm: u.lidoEm,
         })),
       });
     }

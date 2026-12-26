@@ -5,7 +5,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { coletarFinanceiro, unicasPorContaDeAnuncio, type ContaFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { descreverSituacaoConta } from "@/lib/financeiro/situacaoConta";
 import { calcularPrevisaoSaldo } from "@/lib/financeiro/previsaoSaldo";
-import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 export type SeveridadeAlerta = "critico" | "atencao" | "info";
 export type CategoriaAlerta = "saldo" | "conta" | "boost" | "dados" | "investimento" | "posts" | "campanhas" | "desempenho" | "conexao";
@@ -71,12 +71,13 @@ export async function gerarAlertas(empresaId: string, agora = new Date()): Promi
       .eq("sucesso", false)
       .gte("created_at", tresDiasAtras)
       .order("created_at", { ascending: false }),
-    // Último post do Radar, só com cache recente.
+    // Último post do Radar. Só leitura de hoje ou de ontem (a rotina lê várias vezes por dia): numa mais
+    // velha a unidade pode ter postado depois, e "sem postar há 5 dias" sairia errado.
     supabase
       .from("smartads_relatorio_postagens_cache")
       .select("conta_id, dia_calculado, ultimo_post_dia")
       .in("conta_id", ids)
-      .gte("dia_calculado", diaEmSaoPaulo(tresDiasAtras)),
+      .gte("dia_calculado", adicionarDias(hoje, -1)),
     // Campanhas ativas da última leitura (2x/dia).
     supabase.from("smartads_campanhas_rede_cache").select("conta_id, nome, fim_em").in("conta_id", ids),
     // Alcance do Instagram: última semana (7) e a semana anterior (1007), da Saúde da rede.

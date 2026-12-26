@@ -3,7 +3,7 @@ import { listarStoriesAtivosInstagram } from "@/lib/meta/api";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { mapearEmLotes } from "@/lib/lotes";
 
-/** Roda 6x/dia — de 3 em 3 horas, das 9h às 23h50 de SP (ver /api/cron/stories e vercel.json) — a
+/** Roda às 6h20 e depois de 3 em 3 horas, das 9h às 23h50 de SP (ver /api/cron/stories e vercel.json) — a
  * Meta só expõe stories ATIVOS (postados nas últimas 24h), sem histórico nenhum, então cada rodada
  * grava em smartads_stories_vistos os que ainda estão no ar. A rodada de perto da meia-noite pega
  * praticamente tudo que foi postado no dia (cada story dura exatamente 24h); a do meio-dia existe

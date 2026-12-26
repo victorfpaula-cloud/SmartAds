@@ -59,7 +59,7 @@ export const ROTINAS: Record<string, { rotulo: string; intervaloHoras: number | 
   financeiro: { rotulo: "Atualização do Financeiro", intervaloHoras: 24 },
   "ciclo-saldo": { rotulo: "Ritmo do saldo (ciclo de recarga)", intervaloHoras: 24 },
   "boost-automatico": { rotulo: "Boost automático", intervaloHoras: 24 },
-  stories: { rotulo: "Contagem de stories", intervaloHoras: 24 },
+  stories: { rotulo: "Radar (posts e stories)", intervaloHoras: 24 },
   "campanhas-rede": { rotulo: "Campanhas da rede", intervaloHoras: 24 },
   seguidores: { rotulo: "Histórico de seguidores", intervaloHoras: 24 },
   "historico-diario": { rotulo: "Histórico diário dos anúncios", intervaloHoras: 24 },

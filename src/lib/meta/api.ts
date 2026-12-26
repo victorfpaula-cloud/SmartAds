@@ -274,6 +274,16 @@ export async function listarPostsInstagram(instagramBusinessId: string): Promise
   return dados.data;
 }
 
+/** Só quando saíram as últimas 100 publicações — é o que o Radar usa pra contar os posts de 30 dias. Com
+ * as 30 de listarPostsInstagram, quem posta mais de uma vez por dia aparecia com menos posts do que fez;
+ * sem legenda nem mídia, esta leitura ainda é bem mais leve. */
+export async function listarDatasDePostsInstagram(instagramBusinessId: string): Promise<Pick<PostInstagram, "id" | "timestamp">[]> {
+  const dados = await chamar<{ data: Pick<PostInstagram, "id" | "timestamp">[] }>(`${instagramBusinessId}/media`, {
+    query: { fields: "id,timestamp", limit: 100 },
+  });
+  return dados.data;
+}
+
 const CAMPOS_POST = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count";
 
 /** Publicações do Instagram com filtro de período (timestamps Unix) e paginação — pra achar um post

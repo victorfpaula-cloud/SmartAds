@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowsClockwise } from "@phosphor-icons/react";
+import { atualizarRadar } from "./atualizarRadar";
 
-/** Atualiza posts e stories na hora, sem esperar a coleta automática. */
+/** Atualiza posts e stories na hora, sem esperar a rotina automática. */
 export default function BotaoAtualizarRadar() {
   const router = useRouter();
   const [atualizando, setAtualizando] = useState(false);
@@ -13,26 +14,23 @@ export default function BotaoAtualizarRadar() {
   async function atualizar() {
     setAtualizando(true);
     setMsg(null);
-    try {
-      const r = await fetch("/api/estrategias/postagens/atualizar", { method: "POST" });
-      const c = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error();
-      const erros: string[] = c.contasComErro ?? [];
-      setMsg(
-        erros.length > 0
-          ? { tipo: "erro", texto: `Atualizado, mas ${erros.length} unidade(s) deram erro nos stories: ${erros.slice(0, 2).join(" | ")}` }
-          : { tipo: "ok", texto: `Atualizado (${c.contasVerificadas ?? 0} unidades verificadas).` }
-      );
-      router.refresh();
-    } catch {
-      setMsg({ tipo: "erro", texto: "Não deu certo — tente de novo." });
-    } finally {
-      setAtualizando(false);
-    }
+    const r = await atualizarRadar();
+    setAtualizando(false);
+    if (!r.ok) return setMsg({ tipo: "erro", texto: "Não consegui ler o Instagram agora. Tente de novo daqui a pouco." });
+    const falhas = [
+      r.naoLidas.length > 0 ? `sem leitura de posts agora: ${lista(r.naoLidas)} (mostrando a última)` : "",
+      r.storiesComErro.length > 0 ? `erro nos stories: ${lista(r.storiesComErro)}` : "",
+    ].filter(Boolean);
+    setMsg(
+      falhas.length > 0
+        ? { tipo: "erro", texto: `Atualizado, mas ${falhas.join("; ")}.` }
+        : { tipo: "ok", texto: `Atualizado (${r.lidas} ${r.lidas === 1 ? "unidade verificada" : "unidades verificadas"}).` }
+    );
+    router.refresh();
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1 sm:items-end">
       <button
         onClick={atualizar}
         disabled={atualizando}
@@ -42,8 +40,16 @@ export default function BotaoAtualizarRadar() {
         {atualizando ? "Atualizando…" : "Atualizar agora"}
       </button>
       {msg && (
-        <p className={`max-w-xs text-right text-[11px] ${msg.tipo === "ok" ? "text-ok" : "text-warn"}`}>{msg.texto}</p>
+        <p role="status" className={`max-w-xs text-xs sm:text-right ${msg.tipo === "ok" ? "text-ok" : "text-warn"}`}>
+          {msg.texto}
+        </p>
       )}
     </div>
   );
+}
+
+/** "Matão e Bauru", "Matão, Bauru e mais 3". */
+function lista(nomes: string[]): string {
+  if (nomes.length <= 2) return nomes.join(" e ");
+  return `${nomes.slice(0, 2).join(", ")} e mais ${nomes.length - 2}`;
 }
