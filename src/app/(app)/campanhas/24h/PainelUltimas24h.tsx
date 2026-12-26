@@ -106,6 +106,7 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
       { gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0 }
     );
   const rede = unidades.length > 1;
+  const semNumeros = unidades.length - comNumeros.length;
   const paradas = rede ? lidas.filter((u) => u.r && !u.erro && parada(u.r)) : [];
 
   return (
@@ -114,6 +115,11 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
         <div className="cartao-vidro p-4">
           <p className="mb-2 text-[15px] font-bold text-neutral-100">Rede</p>
           <Quadro hoje={soma("hoje")} ontem={soma("ontem")} />
+          {faltam === 0 && semNumeros > 0 && (
+            <p className="mt-2 text-sm text-warn">
+              {semNumeros === 1 ? "Falta 1 unidade" : `Faltam ${semNumeros} unidades`} nesta soma: a leitura falhou.
+            </p>
+          )}
           <p className="mt-2 text-xs text-neutral-500">
             Alcance é a soma das campanhas: a mesma pessoa em duas campanhas conta duas vezes.
           </p>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import Janela from "@/components/Janela";
 import { pedir } from "@/lib/pedir";
 
@@ -83,14 +84,13 @@ function BotoesDeCampanha({ id, links }: { id: string; links: Links }) {
 
 /** Os links de uma conta, com os campos à vista: é o que aparece dentro da unidade. */
 export function CartaoDelivery({ conta }: { conta: ContaDelivery }) {
-  const [salvos, setSalvos] = useState<Links | null>(null);
-  const atual = { ...conta, ...salvos };
+  const { atual, mudar } = useMudancasLocais({ [conta.id]: conta });
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <p className="font-semibold">{conta.nome}</p>
       {conta.unidade !== conta.nome && <p className="text-xs text-neutral-500">{conta.unidade}</p>}
-      <CamposDosLinks conta={atual} aoSalvar={setSalvos} />
-      <BotoesDeCampanha id={conta.id} links={atual} />
+      <CamposDosLinks conta={atual(conta.id)} aoSalvar={(links) => mudar(conta.id, links)} />
+      <BotoesDeCampanha id={conta.id} links={atual(conta.id)} />
     </div>
   );
 }
@@ -99,12 +99,12 @@ const semProtocolo = (link: string) => link.replace(/^https?:\/\/(www\.)?/, "");
 
 /** Quem já tem link vem primeiro, com o botão da campanha. Quem não tem fica numa linha só. */
 export default function PainelDelivery({ contas }: { contas: ContaDelivery[] }) {
-  const [salvos, setSalvos] = useState<Record<string, Links>>({});
+  const { atual, mudar } = useMudancasLocais(Object.fromEntries(contas.map((c) => [c.id, c])));
   const [editando, setEditando] = useState<string | null>(null);
   if (!contas.length) return <p className="mt-6 text-sm text-neutral-400">Nenhuma conta ativa neste ambiente.</p>;
 
   const repetida = (c: ContaDelivery) => contas.filter((o) => o.unidade === c.unidade).length > 1;
-  const lista = contas.map((c) => ({ ...c, ...salvos[c.id], detalhe: repetida(c) ? c.nome : null }));
+  const lista = contas.map((c) => ({ ...atual(c.id), detalhe: repetida(c) ? c.nome : null }));
   const comLink = lista.filter((c) => c.linkIfood || c.linkWhatsapp);
   const semLink = lista.filter((c) => !comLink.includes(c));
   const aberta = lista.find((c) => c.id === editando);
@@ -158,7 +158,7 @@ export default function PainelDelivery({ contas }: { contas: ContaDelivery[] }) 
           <CamposDosLinks
             conta={aberta}
             aoSalvar={(links) => {
-              setSalvos((s) => ({ ...s, [aberta.id]: links }));
+              mudar(aberta.id, links);
               setEditando(null);
             }}
           />

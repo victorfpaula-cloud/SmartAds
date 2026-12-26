@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import CampoDeValor, { paraCampo } from "@/components/CampoDeValor";
 import Chave from "@/components/Chave";
 import DatasEspeciaisConta from "@/components/DatasEspeciaisConta";
@@ -12,15 +12,17 @@ import { ROTULO_ENTREGA, DESCRICAO_ENTREGA, custoPorBoostCentavos, gastoPostando
 
 const TIPOS: TipoEntregaBoost[] = ["engajamento", "alcance", "ambos"];
 const DURACOES = [3, 5, 7];
+const TODOS_DO_DIA = 10;
 const POSTS_POR_DIA = [
   { valor: 1, rotulo: "1 por dia" },
   { valor: 2, rotulo: "Até 2 por dia" },
   { valor: 3, rotulo: "Até 3 por dia" },
-  { valor: 10, rotulo: "Todos os posts do dia" },
+  { valor: TODOS_DO_DIA, rotulo: "Todos os posts do dia" },
 ];
 const VALORES_PRONTOS = [700, 1000, 1500, 2000, 3000];
 /** Acima disto por dia o botão pede um segundo toque: pega o "500" digitado no lugar de "50". */
 const PEDE_CONFIRMACAO = 10000;
+const TOQUE_DUPLO_MS = 600;
 
 const rotulo = "text-sm font-semibold text-neutral-200";
 const campo = "mt-1.5 h-11 w-full rounded-xl border border-white/14 bg-ink-850 px-3 text-base text-neutral-100 disabled:opacity-60";
@@ -84,6 +86,7 @@ export default function ModalBoostAutomatico({
   const [erro, setErro] = useState<string | null>(null);
   const [mexida, setMexida] = useState(false);
   const [conferindo, setConferindo] = useState<number | null>(null);
+  const primeiroToque = useRef(0);
   const [tipoEntrega, setTipoEntrega] = useState<TipoEntregaBoost>(conta.boost_tipo_entrega ?? "engajamento");
   // Começa pelo que já está salvo na conta: salvar rápido (antes da leitura extra voltar) não troca a config pelos padrões.
   const [postsPorDia, setPostsPorDia] = useState(conta.boost_posts_por_dia ?? 1);
@@ -115,7 +118,8 @@ export default function ModalBoostAutomatico({
 
   const centavos = orcamento.trim() ? reaisDigitadosParaCentavos(orcamento) : null;
   const valorBom = centavos !== null && centavos > 0;
-  const alto = ativo && valorBom && centavos > PEDE_CONFIRMACAO;
+  // Vale também com o boost desligado: depois ele liga na chave, sem passar por aqui.
+  const alto = valorBom && centavos > PEDE_CONFIRMACAO;
 
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -123,7 +127,11 @@ export default function ModalBoostAutomatico({
     if (ativo && !publicoId) return setErro("Escolha o público para ligar o boost.");
     if (ativo && !valorBom) return setErro("Diga quanto cada boost pode gastar por dia.");
     if (orcamento.trim() && !valorBom) return setErro("Confira o valor por dia: digite só o número, por exemplo 10 ou 12,50.");
-    if (alto && conferindo !== centavos) return setConferindo(centavos);
+    if (alto && conferindo !== centavos) {
+      primeiroToque.current = Date.now();
+      return setConferindo(centavos);
+    }
+    if (alto && Date.now() - primeiroToque.current < TOQUE_DUPLO_MS) return; // toque duplo não é resposta
 
     setSalvando(true);
     const falha = await salvarBoost(conta.id, {
@@ -145,7 +153,8 @@ export default function ModalBoostAutomatico({
     });
   }
 
-  const gasto = valorBom ? gastoPostandoTodoDia(centavos, duracaoDias, tipoEntrega, postsPorDia) : null;
+  // Só com a configuração lida: antes disso, entrega e posts por dia podem ser os padrões.
+  const gasto = valorBom && configCarregada ? gastoPostandoTodoDia(centavos, duracaoDias, tipoEntrega, postsPorDia) : null;
 
   return (
     <Janela
@@ -251,8 +260,10 @@ export default function ModalBoostAutomatico({
               Cada post custa até <strong className="text-neutral-100">{reais(custoPorBoostCentavos(centavos!, duracaoDias, tipoEntrega))}</strong>.
             </p>
             <p>
-              {gasto.postsPorDia === 1 ? "Postando todo dia" : `Com ${gasto.postsPorDia} posts por dia`}, {gasto.juntos} rodam juntos: até{" "}
+              {postsPorDia >= TODOS_DO_DIA ? "Com 1 post por dia" : gasto.postsPorDia === 1 ? "Postando todo dia" : `Com ${gasto.postsPorDia} posts por dia`},{" "}
+              {gasto.juntos} rodam juntos: {postsPorDia < TODOS_DO_DIA && "até "}
               <strong className="text-neutral-100">{reais(gasto.porDiaCentavos)} por dia</strong>, perto de {reais(gasto.porMesCentavos)} por mês.
+              {postsPorDia >= TODOS_DO_DIA && " Cada post a mais por dia soma outro tanto."}
             </p>
           </div>
         )}
@@ -310,14 +321,14 @@ export default function ModalBoostAutomatico({
             onMudar={setTodosOsPosts}
             travada={!configCarregada}
             titulo="Turbinar todos os posts da unidade"
-            detalhe="Sem isso, na franquia só entram os posts iguais aos da rede. Com isso, qualquer post da unidade entra, um por dia como sempre."
+            detalhe="Sem isso, na franquia só entram os posts iguais aos da rede. Com isso, qualquer post da unidade entra, até o limite escolhido em Posts turbinados."
           />
           <Opcao
             marcada={soFeed}
             onMudar={setSoFeed}
             travada={!configCarregada}
             titulo="Só no feed (sem Reels)"
-            detalhe="Os vídeos também rodam só no feed, onde as pessoas curtem mais. Os boosts no ar passam a rodar assim em até 1 hora. Se a Meta recusar o vídeo no feed, volta para a regra normal."
+            detalhe="Os vídeos também rodam só no feed, onde as pessoas curtem mais. Os boosts no ar passam a rodar assim na próxima rodada (das 10h às 20h). Se a Meta recusar o vídeo no feed, volta para a regra normal."
           />
         </div>
 

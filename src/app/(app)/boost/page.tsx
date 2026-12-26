@@ -31,7 +31,7 @@ async function lerUnidades(empresaId: string, naVisaoGeral: boolean): Promise<{ 
   );
   const ids = contas.map((c) => c.conta.id);
 
-  const [{ data: noAr }, { data: tentativas }, { data: financeiro }] = await Promise.all([
+  const lidos = await Promise.all([
     db.from("smartads_campanhas_rede_cache").select("conta_id, nome, orcamento_diario_centavos, fim_em").in("conta_id", ids),
     db
       .from("smartads_boost_automatico_log")
@@ -41,6 +41,9 @@ async function lerUnidades(empresaId: string, naVisaoGeral: boolean): Promise<{ 
       .order("created_at", { ascending: false }),
     db.from("smartads_financeiro_cache").select("conta_id, saldo_disponivel_centavos, saldo_calculado_em, conta_pre_paga").in("conta_id", ids),
   ]);
+  // Sem uma destas, a tela diria "esperando o próximo post" de quem está no ar, ou esconderia o "sem saldo".
+  for (const { error: falha } of lidos) if (falha) throw new Error(`Não consegui ler o boost: ${falha.message}`);
+  const [{ data: noAr }, { data: tentativas }, { data: financeiro }] = lidos;
   const resumos = resumirBoost({ contas: contas.map((c) => c.conta), linhas: noAr ?? [], tentativas: tentativas ?? [] });
   const semSaldo = new Set((financeiro ?? []).filter((f) => contaSemSaldo(f.saldo_disponivel_centavos, f.conta_pre_paga)).map((f) => f.conta_id));
 

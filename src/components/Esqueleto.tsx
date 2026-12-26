@@ -5,14 +5,16 @@ export default function Esqueleto({
   telaCheia = false,
 }: {
   alturas: number[];
-  /** Miolo da página: ocupa ao menos a altura da tela. Se fosse mais curto, o navegador guardava a rolagem
-   * da tela anterior e a nova abria no meio (o Next só volta ao topo quando o começo está fora da vista). */
+  /** Miolo da página: comprido como a lista mais longa. Se fosse mais curto, o navegador não tinha para onde
+   * rolar: ao voltar para uma lista ela abria mais em cima, e a tela nova abria no meio (o Next só volta ao
+   * topo quando o começo está fora da vista). */
   telaCheia?: boolean;
 }) {
+  const blocos = telaCheia ? [...alturas, ...alturas, ...alturas, ...alturas, ...alturas] : alturas;
   return (
-    <div className={`flex flex-col gap-3 ${telaCheia ? "min-h-[100dvh]" : ""}`}>
+    <div className={`flex flex-col gap-3 ${telaCheia ? "min-h-[500dvh]" : ""}`}>
       <span className="sr-only">Carregando…</span>
-      {alturas.map((altura, i) => (
+      {blocos.map((altura, i) => (
         <div key={i} aria-hidden="true" className="cartao-vidro animate-pulse motion-reduce:animate-none" style={{ height: altura }} />
       ))}
     </div>

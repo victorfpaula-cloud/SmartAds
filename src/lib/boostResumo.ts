@@ -1,5 +1,5 @@
 import type { BoostDaUnidade } from "@/lib/campanhasRede";
-import type { TipoEntregaBoost } from "@/lib/boostRede";
+import { porDiaEmCadaPost, type TipoEntregaBoost } from "@/lib/boostRede";
 import { reais } from "@/lib/campanhasExibicao";
 import { diasEntreEmSaoPaulo, terminou } from "@/lib/tempoSaoPaulo";
 import { reaisCurto } from "@/lib/valorEmReais";
@@ -105,7 +105,11 @@ export function gastoEConta(
 ): { gasto: string; conta: string } {
   if (r.noAr === 0) {
     if (!config.orcamentoCentavos) return { gasto: "Sem valor definido", conta: "Toque em Editar para escolher" };
-    return { gasto: `${reais(config.orcamentoCentavos)} por dia`, conta: `em cada post novo, por ${config.duracaoDias} dias` };
+    const duas = config.tipoEntrega === "ambos" ? ` (${reais(config.orcamentoCentavos)} em cada uma das 2 campanhas)` : "";
+    return {
+      gasto: `${reais(porDiaEmCadaPost(config.orcamentoCentavos, config.tipoEntrega))} por dia`,
+      conta: `em cada post novo${duas}, por ${config.duracaoDias} dias`,
+    };
   }
   // No "engajamento + alcance" um post vira duas campanhas: aí a conta é em boosts.
   const nome = config.tipoEntrega === "ambos" || r.cadaUmCentavos === null ? "boost" : "post";

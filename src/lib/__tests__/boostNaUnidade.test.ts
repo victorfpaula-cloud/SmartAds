@@ -56,6 +56,10 @@ describe("quanto gasta e de onde sai a conta", () => {
   });
   it("sem nada no ar, diz o que o próximo post vai gastar", () => {
     expect(semEspacoDuro(gastoEConta(nenhum, config))).toEqual(["R$ 10,00 por dia", "em cada post novo, por 7 dias"]);
+    expect(semEspacoDuro(gastoEConta(nenhum, { ...config, tipoEntrega: "ambos" }))).toEqual([
+      "R$ 20,00 por dia",
+      "em cada post novo (R$ 10,00 em cada uma das 2 campanhas), por 7 dias",
+    ]);
     expect(semEspacoDuro(gastoEConta(nenhum, { ...config, orcamentoCentavos: null }))).toEqual(["Sem valor definido", "Toque em Editar para escolher"]);
   });
 

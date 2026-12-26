@@ -67,6 +67,11 @@ export function custoPorBoostCentavos(orcamentoDiarioCentavos: number, duracaoDi
   return orcamentoDiarioCentavos * duracaoDias * modelosDaEntrega(tipo).length;
 }
 
+/** O que cada post turbinado gasta por dia: no "engajamento + alcance" são duas campanhas no mesmo post. */
+export function porDiaEmCadaPost(orcamentoDiarioCentavos: number, tipo: TipoEntregaBoost): number {
+  return orcamentoDiarioCentavos * modelosDaEntrega(tipo).length;
+}
+
 /** O que a conta gasta postando todo dia. Os boosts se somam: com 7 dias cada, 7 posts rodam juntos. Quem
  * turbina "todos do dia" não tem número certo: a conta é feita com um post por dia. */
 export function gastoPostandoTodoDia(orcamentoDiarioCentavos: number, duracaoDias: number, tipo: TipoEntregaBoost, postsPorDia: number) {

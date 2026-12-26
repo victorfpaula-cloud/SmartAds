@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import Chave from "@/components/Chave";
 import { COR_DO_TEXTO } from "@/components/EstadoDoBoost";
 import ModalBoostAutomatico, { type ContaBoost, type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
-import { ROTULO_ENTREGA } from "@/lib/boostRede";
+import { ROTULO_ENTREGA, porDiaEmCadaPost } from "@/lib/boostRede";
 import { estadoDoBoost, fraseDoBoost, gastoEConta, type ResumoBoostConta } from "@/lib/boostResumo";
 import { reais } from "@/lib/campanhasExibicao";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import { salvarBoost } from "@/lib/salvarBoost";
 
 export interface UnidadeBoost {
@@ -29,9 +30,8 @@ const EDITAR = "shrink-0 rounded-full border border-white/10 bg-white/[0.06] fon
  * fica na janela do "Editar". Quem tem acesso limitado vê, mas não muda. */
 export default function PainelBoost({ unidades: lidas, podeMudar }: { unidades: UnidadeBoost[]; podeMudar: boolean }) {
   const router = useRouter();
-  // O que a pessoa acabou de mudar vale na hora, por cima do que veio do servidor.
-  const [mudancas, setMudancas] = useState<Record<string, Partial<AlteracoesBoost>>>({});
-  const unidades = lidas.map((u) => ({ ...u, conta: { ...u.conta, ...mudancas[u.conta.id] } }));
+  const { atual, mudar } = useMudancasLocais(Object.fromEntries(lidas.map((u) => [u.conta.id, u.conta])));
+  const unidades = lidas.map((u) => ({ ...u, conta: atual(u.conta.id) }));
   // Quem estava ligado ao abrir a tela fica no lugar: a linha não foge do dedo ao tocar na chave.
   const [ligadasAoAbrir] = useState(() => new Set(lidas.filter((u) => u.conta.boost_automatico_ativo).map((u) => u.conta.id)));
   const [editando, setEditando] = useState<{ id: string; ligar: boolean } | null>(null);
@@ -40,7 +40,7 @@ export default function PainelBoost({ unidades: lidas, podeMudar }: { unidades: 
 
   function mudou(id: string, alteracoes: Partial<AlteracoesBoost>) {
     setAviso(null);
-    setMudancas((atual) => ({ ...atual, [id]: { ...atual[id], ...alteracoes } }));
+    mudar(id, alteracoes);
     router.refresh(); // as outras telas também mostram a chave
   }
 
@@ -129,7 +129,7 @@ export default function PainelBoost({ unidades: lidas, podeMudar }: { unidades: 
             <h2 className="mt-6 text-sm font-semibold text-neutral-400">Desligados ({desligadas.filter((l) => !l.ligada).length})</h2>
             <ul className="cartao-vidro mt-2 divide-y divide-white/10">
               {desligadas.map((l) => {
-                const detalhe = l.mostra || !l.u.temInstagram ? l.frase : l.pronto ? `${reais(l.config.orcamentoCentavos!)} por dia em cada post` : l.muda ? "Toque para configurar" : "Desligado";
+                const detalhe = l.mostra || !l.u.temInstagram ? l.frase : l.pronto ? `${reais(porDiaEmCadaPost(l.config.orcamentoCentavos!, l.config.tipoEntrega))} por dia em cada post` : l.muda ? "Toque para configurar" : "Desligado";
                 const texto = (
                   <>
                     <span className="block truncate text-[15px] font-semibold text-neutral-100">{l.u.clienteNome}</span>

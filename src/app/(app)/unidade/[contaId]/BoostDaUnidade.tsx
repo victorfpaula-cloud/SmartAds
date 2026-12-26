@@ -8,6 +8,7 @@ import ModalBoostAutomatico, { type AlteracoesBoost, type ContaBoost } from "@/c
 import { ROTULO_ENTREGA } from "@/lib/boostRede";
 import { estadoDoBoost, fraseDoBoost, type ResumoBoostConta } from "@/lib/boostResumo";
 import { reais } from "@/lib/campanhasExibicao";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import { salvarBoost } from "@/lib/salvarBoost";
 
 /** O boost da unidade num card só: como está agora, quanto gasta, a chave de ligar e a janela com tudo o que
@@ -30,9 +31,8 @@ export default function BoostDaUnidade({
   podeMudar: boolean;
 }) {
   const router = useRouter();
-  // O que a pessoa acabou de mudar vale na hora, por cima do que veio do servidor.
-  const [mudancas, setMudancas] = useState<Partial<AlteracoesBoost>>({});
-  const conta = { ...contaLida, ...mudancas };
+  const { atual, mudar } = useMudancasLocais({ [contaLida.id]: contaLida });
+  const conta = atual(contaLida.id);
   const [aberta, setAberta] = useState<"configurar" | "ligar" | null>(null);
   const [trocando, setTrocando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export default function BoostDaUnidade({
 
   function mudou(alteracoes: Partial<AlteracoesBoost>) {
     setAviso(null);
-    setMudancas({ ...mudancas, ...alteracoes });
+    mudar(conta.id, alteracoes);
     router.refresh();
   }
 

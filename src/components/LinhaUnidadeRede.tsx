@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lightning, WarningCircle } from "@phosphor-icons/react";
+import Chave from "@/components/Chave";
 import ModalBoostAutomatico, { type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { useMudancasLocais } from "@/components/useMudancasLocais";
 import { salvarBoost } from "@/lib/salvarBoost";
 import { quandoFoi } from "@/lib/campanhasExibicao";
 import type { UnidadeRedeResumo } from "@/lib/campanhasRede";
@@ -63,13 +65,14 @@ export default function LinhaUnidadeRede({
   temOutraConta: boolean;
 }) {
   const router = useRouter();
-  const [mudanca, setMudanca] = useState<AlteracoesBoost | null>(null);
-  const boostConfig: AlteracoesBoost = mudanca ?? {
+  const lido: AlteracoesBoost = {
     boost_automatico_ativo: unidade.boost.ativo,
     boost_automatico_publico_id: unidade.boost.publicoId,
     boost_automatico_orcamento_centavos: unidade.boost.orcamentoCentavos,
     boost_automatico_duracao_dias: unidade.boost.duracaoDias,
   };
+  const { atual, mudar } = useMudancasLocais({ [unidade.contaId]: lido });
+  const boostConfig = atual(unidade.contaId);
   const [alternando, setAlternando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [janela, setJanela] = useState<"configurar" | "ligar" | null>(null);
@@ -86,7 +89,7 @@ export default function LinhaUnidadeRede({
   const boostLigado = boostConfig.boost_automatico_ativo;
 
   function mudou(alteracoes: AlteracoesBoost) {
-    setMudanca(alteracoes);
+    mudar(unidade.contaId, alteracoes);
     router.refresh(); // as outras telas também mostram a chave
   }
 
@@ -186,21 +189,7 @@ export default function LinhaUnidadeRede({
                     </button>
                   )}
                 </span>
-                <button
-                  type="button"
-                  onClick={alternar}
-                  disabled={alternando}
-                  aria-label={boostLigado ? "Desligar boost automático" : "Ligar boost automático"}
-                  className={`relative h-5 w-9 shrink-0 rounded-full transition disabled:opacity-50 ${
-                    boostLigado ? "bg-ok/70" : "bg-white/10"
-                  }`}
-                >
-                  <span
-                    className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-on-accent transition-transform ${
-                      boostLigado ? "translate-x-4" : "translate-x-0"
-                    }`}
-                  />
-                </button>
+                <Chave ligada={boostLigado} onTrocar={alternar} ocupada={alternando} rotulo={`Boost automático de ${unidade.clienteNome}`} />
               </div>
             ) : (
               <span className="text-[10.5px] text-neutral-600" title="Sem Instagram vinculado a essa conta">
