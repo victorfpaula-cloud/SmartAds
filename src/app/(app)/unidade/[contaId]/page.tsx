@@ -18,10 +18,15 @@ import SimuladorResultado, { type ItemSimulador } from "./SimuladorResultado";
 import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
 import { ajustarPorInvestimento, custoPorMil, julgarPorInvestimento, variacao } from "@/lib/analiseResumo";
 import { gerarAlertas } from "@/lib/alertas";
+import { ehDeDinheiro } from "@/lib/avisos";
+import { resumirBoost } from "@/lib/boostResumo";
+import { linkAdicionarSaldo, linkPedirRecarga } from "@/lib/pedirRecarga";
+import AvisoDeSaldo, { type SaldoDaConta } from "@/components/AvisoDeSaldo";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
+import SaldoEmDia from "@/components/SaldoEmDia";
 import ListaDeCampanhas from "@/components/campanhas/ListaDeCampanhas";
 import { lerUltimaLista } from "@/lib/listaDeCampanhas";
-import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
+import { contaSemSaldo, textoDoSaldo } from "@/lib/financeiro/situacaoConta";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +63,7 @@ export default async function UnidadePage({
   const comparar = searchParams.cmp !== "0";
   const db = criarClienteAdmin();
   // Tudo de uma vez: antes cada leitura esperava a anterior.
-  const [ambiente, acesso, { data: conta }, { data: fin }, { data: boosts }, ultimaLista] = await Promise.all([
+  const [ambiente, acesso, { data: conta }, { data: fin }, { data: boosts }, ultimaLista, { data: noAr }] = await Promise.all([
     exigirAmbiente(),
     lerAcesso(),
     db
@@ -70,16 +75,17 @@ export default async function UnidadePage({
       .maybeSingle(),
     db
       .from("smartads_financeiro_cache")
-      .select("saldo_disponivel_centavos, media_diaria_centavos, gasto_mes_centavos, gasto_mes_ref, conta_pre_paga, calculado_em, erro")
+      .select("saldo_disponivel_centavos, saldo_calculado_em, media_diaria_centavos, gasto_mes_centavos, gasto_mes_ref, conta_pre_paga, erro")
       .eq("conta_id", contaId)
       .maybeSingle(),
     db
       .from("smartads_boost_automatico_log")
-      .select("sucesso, erro_mensagem, created_at")
+      .select("conta_id, sucesso, erro_mensagem, created_at")
       .eq("conta_id", contaId)
       .order("created_at", { ascending: false })
       .limit(1),
     aba === "campanhas" ? lerUltimaLista(contaId) : null,
+    db.from("smartads_campanhas_rede_cache").select("conta_id, nome, orcamento_diario_centavos, fim_em").eq("conta_id", contaId),
   ]);
   const cliente = (Array.isArray(conta?.smartads_clientes) ? conta?.smartads_clientes[0] : conta?.smartads_clientes) as
     | { id: string; nome: string; empresa_id: string | null; email_relatorio: string | null }
@@ -89,15 +95,23 @@ export default async function UnidadePage({
 
   const mesAtual = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
   const saldo = (fin?.saldo_disponivel_centavos as number | null) ?? null;
+  const prePaga = (fin?.conta_pre_paga as boolean | null) ?? null;
+  const semSaldo = contaSemSaldo(saldo, prePaga);
   const media = (fin?.media_diaria_centavos as number | null) ?? 0;
-  const prev = calcularPrevisaoSaldo(saldo, media, new Date(), (fin?.conta_pre_paga as boolean | null) ?? null);
+  const prev = calcularPrevisaoSaldo(saldo, media, new Date(), prePaga);
   const gastoMes = fin?.gasto_mes_ref === mesAtual ? ((fin?.gasto_mes_centavos as number | null) ?? null) : null;
-  const ultimoBoost = boosts?.[0];
   const boostLigado = Boolean(conta.boost_automatico_ativo);
   const orcBoost = (conta.boost_automatico_orcamento_centavos as number | null) ?? null;
-  const falhou = Boolean(ultimoBoost && !ultimoBoost.sucesso);
+  const boost = resumirBoost({ contas: [conta], linhas: noAr ?? [], tentativas: boosts ?? [] }).get(contaId)!;
+  const erroBoost = boost.falha ? (boost.falha.erroMensagem ?? "erro não informado").slice(0, 200) : null;
   const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
-  const linkSaldo = `https://www.facebook.com/ads/manager/account_settings/account_billing/?act=${String(conta.meta_ad_account_id).replace(/^act_/, "")}`;
+  const saldoDaConta: SaldoDaConta = {
+    contaId,
+    adAccountId: conta.meta_ad_account_id as string,
+    unidade: cliente.nome,
+    lidoEm: (fin?.saldo_calculado_em as string | null) ?? null,
+  };
+  const boostParado = boostLigado && semSaldo;
 
   const base = `/unidade/${contaId}`;
   const link = (a: Aba, extra = "") => `${base}?aba=${a}${extra}`;
@@ -111,10 +125,10 @@ export default async function UnidadePage({
             <h1 className="font-display text-3xl font-bold text-neutral-100">{cliente.nome}</h1>
             <span
               className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                falhou ? "bg-danger/15 text-danger" : boostLigado ? "bg-ok/15 text-ok" : "bg-white/10 text-neutral-400"
+                boostParado || erroBoost ? "bg-danger/15 text-danger" : boostLigado ? "bg-ok/15 text-ok" : "bg-white/10 text-neutral-400"
               }`}
             >
-              {falhou ? "Boost falhou" : boostLigado ? "Boost ligado" : "Boost desligado"}
+              {boostParado ? "Sem saldo" : erroBoost ? "Boost falhou" : boostLigado ? "Boost ligado" : "Boost desligado"}
             </span>
           </div>
           <p className="mt-1 text-xs text-neutral-500">
@@ -127,31 +141,44 @@ export default async function UnidadePage({
           <Suspense fallback={<Esqueleto alturas={[44, 200, 160, 96]} telaCheia />}>
             <Resumo
               empresaId={ambiente.id}
-              contaId={contaId}
-              unidade={cliente.nome}
               dias={dias}
               comparar={comparar}
               base={base}
               boostLigado={boostLigado}
-              falhou={falhou}
-              erroBoost={falhou ? String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200) : null}
-              saldoCentavos={saldo}
-              semSaldo={prev.dias !== null && prev.dias <= 0}
-              linkSaldo={linkSaldo}
+              erroBoost={erroBoost}
+              saldo={saldoDaConta}
             />
           </Suspense>
         )}
 
         {aba === "boost" && (
           <section className="flex flex-col gap-4">
+            {boostParado && (
+              <AvisoDeSaldo
+                saldo={saldoDaConta}
+                titulo={boost.noAr > 0 ? "Sem saldo, boosts parados" : "Sem saldo, boost parado"}
+                detalhe="O boost continua ligado e volta a rodar sozinho quando a recarga cair."
+              />
+            )}
             <div className="cartao-vidro p-5">
               <h2 className="font-display text-base font-bold">Boost automático</h2>
               <dl className="mt-3 divide-y divide-white/5 text-sm">
-                <Linha rotulo="Estado" valor={falhou ? "Falhou na última tentativa" : boostLigado ? "Ligado" : "Desligado"} tom={falhou ? "text-danger" : boostLigado ? "text-ok" : "text-neutral-400"} />
-                <Linha rotulo="Por dia" valor={boostLigado && orcBoost ? reais(orcBoost) : "—"} />
-                <Linha rotulo="Duração" valor={`${conta.boost_automatico_duracao_dias ?? 3} dias`} />
+                <Linha
+                  rotulo="Estado"
+                  valor={boostParado ? "Ligado, mas sem saldo" : erroBoost ? "Falhou na última tentativa" : boostLigado ? "Ligado" : "Desligado"}
+                  tom={boostParado || erroBoost ? "text-danger" : boostLigado ? "text-ok" : "text-neutral-400"}
+                />
+                <Linha
+                  rotulo={semSaldo && boost.noAr > 0 ? "Parados agora" : "No ar agora"}
+                  valor={boost.noAr === 0 ? "nenhum" : `${boost.noAr} boost${boost.noAr !== 1 ? "s" : ""}`}
+                />
+                <Linha rotulo="Gasto por dia, somando todos" valor={boost.porDiaCentavos > 0 ? `até ${reais(boost.porDiaCentavos)}` : "—"} />
+                <Linha
+                  rotulo="Cada boost"
+                  valor={orcBoost ? `${reais(orcBoost)} por dia, ${conta.boost_automatico_duracao_dias ?? 3} dias` : "—"}
+                />
               </dl>
-              {falhou && <p className="mt-3 text-xs text-warn">Último boost falhou: {String(ultimoBoost?.erro_mensagem ?? "erro não informado").slice(0, 200)}</p>}
+              {erroBoost && <p className="mt-3 text-xs text-warn">Último boost falhou: {erroBoost}</p>}
               <Link href="/boost" className="mt-4 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-strong">
                 Configurar boost
               </Link>
@@ -166,12 +193,7 @@ export default async function UnidadePage({
             <Link href={`/campanhas/nova/${contaId}`} className="rounded-xl bg-accent px-4 py-3 text-center text-sm font-semibold text-on-accent hover:bg-accent-strong">
               + Nova campanha em {cliente.nome}
             </Link>
-            <ListaDeCampanhas
-              key={contaId}
-              contaId={contaId}
-              ultima={ultimaLista}
-              semSaldo={contaSemSaldo(saldo, fin?.conta_pre_paga as boolean | null)}
-            />
+            <ListaDeCampanhas key={contaId} contaId={contaId} ultima={ultimaLista} semSaldo={semSaldo ? saldoDaConta : null} />
             <div className="cartao-vidro divide-y divide-white/5 overflow-hidden">
               <Atalho href="/campanhas/24h" titulo="Últimas 24h" detalhe="O que o tráfego pago entregou hoje e ontem" />
               <Atalho href="/delivery" titulo="Delivery" detalhe="Links do iFood e do WhatsApp" />
@@ -198,16 +220,16 @@ export default async function UnidadePage({
         {aba === "financeiro" && (
           <Suspense fallback={<Esqueleto alturas={[52, 96, 96, 160]} telaCheia />}>
             <Financeiro
-              contaId={contaId}
-              saldo={saldo}
+              saldo={saldoDaConta}
+              textoSaldo={textoDoSaldo(saldo, prePaga)}
+              noCartao={prePaga === false}
+              semSaldo={semSaldo}
               media={media}
               gastoMes={gastoMes}
               diasRestantes={prev.dias}
-              detalhePrevisao={prev.dias === null ? (prev.detalhe ?? "") : prev.dias <= 0 ? "sem saldo: adicione crédito" : prev.dias < 1 ? "acaba hoje" : `dura ~${prev.texto}`}
+              detalhePrevisao={prev.detalhe ?? ""}
               erro={fin?.erro ? String(fin.erro).slice(0, 160) : null}
-              linkSaldo={linkSaldo}
               tetoInicial={(conta.teto_mensal_centavos as number | null) ?? null}
-              cartaoPrePago={fin?.conta_pre_paga === false}
             />
           </Suspense>
         )}
@@ -267,28 +289,29 @@ function Atalho({ href, titulo, detalhe }: { href: string; titulo: string; detal
 
 async function Resumo(props: {
   empresaId: string;
-  contaId: string;
-  unidade: string;
   dias: number;
   comparar: boolean;
   base: string;
   boostLigado: boolean;
-  falhou: boolean;
   erroBoost: string | null;
-  saldoCentavos: number | null;
-  semSaldo: boolean;
-  linkSaldo: string;
+  saldo: SaldoDaConta;
 }) {
   const { dias, comparar } = props;
+  const { contaId } = props.saldo;
   const [analise, alertas] = await Promise.all([
     lerAnaliseTrafego(props.empresaId, dias).catch(() => null),
     gerarAlertas(props.empresaId).catch(() => []),
   ]);
-  const minhas = alertas.filter((a) => a.unidade === props.unidade);
-  const linha = analise?.unidades.find((u) => u.contaId === props.contaId) ?? null;
+  const minhas = alertas.filter((a) => a.contaId === contaId && a.severidade !== "info");
+  const dinheiro = minhas.find(ehDeDinheiro);
+  const outras = minhas.filter((a) => !ehDeDinheiro(a));
+  const linha = analise?.unidades.find((u) => u.contaId === contaId) ?? null;
   const atual: Metricas | null = linha && !linha.erro ? linha.atual?.tudo ?? null : null;
   const anterior: Metricas | null = linha && !linha.erro ? linha.anterior?.tudo ?? null : null;
 
+  const avisoDoSaldo = dinheiro && (
+    <AvisoDeSaldo saldo={props.saldo} titulo={dinheiro.titulo} detalhe={dinheiro.detalhe} jaAcabou={dinheiro.assunto === "sem_saldo"} />
+  );
   const periodos = (
     <nav aria-label="Período" className="flex gap-2">
       {PERIODOS.map((d) => (
@@ -323,13 +346,14 @@ async function Resumo(props: {
   if (!atual || !analise) {
     return (
       <div className="flex flex-col gap-4">
+        {avisoDoSaldo}
         {periodos}
         <p className="cartao-vidro px-5 py-6 text-sm text-neutral-400">
           {linha?.erro
             ? "A última leitura desta unidade na Meta falhou. Em Resultados → Análise, toque em “Atualizar agora” para tentar de novo."
             : "Ainda não há números guardados deste período para esta unidade. Em Resultados → Análise, toque em “Atualizar agora”."}
         </p>
-        <FilaDeAlertas alertas={minhas} />
+        {outras.length > 0 && <FilaDeAlertas alertas={outras} soMinha />}
       </div>
     );
   }
@@ -391,14 +415,7 @@ async function Resumo(props: {
 
   return (
     <div className="flex flex-col gap-4">
-      {props.semSaldo && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
-          <p className="text-sm font-semibold text-danger">Sem saldo na conta de anúncios.</p>
-          <a href={props.linkSaldo} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent">
-            + Adicionar saldo
-          </a>
-        </div>
-      )}
+      {avisoDoSaldo}
       {periodos}
       <div className="flex items-center justify-between gap-3">{chave}</div>
 
@@ -439,58 +456,79 @@ async function Resumo(props: {
 
       <SimuladorResultado itens={itensSim} expoente={ajuste?.b ?? 0.85} />
 
-      {minhas.length > 0 && <FilaDeAlertas alertas={minhas} />}
-      {props.falhou && props.erroBoost && <p className="text-xs text-warn">Último boost falhou: {props.erroBoost}</p>}
+      {outras.length > 0 && <FilaDeAlertas alertas={outras} soMinha />}
+      {props.erroBoost && <p className="text-xs text-warn">Último boost falhou: {props.erroBoost}</p>}
     </div>
   );
 }
 
 async function Financeiro(props: {
-  contaId: string;
-  saldo: number | null;
+  saldo: SaldoDaConta;
+  textoSaldo: string;
+  noCartao: boolean;
+  semSaldo: boolean;
   media: number;
   gastoMes: number | null;
   diasRestantes: number | null;
   detalhePrevisao: string;
   erro: string | null;
-  linkSaldo: string;
   tetoInicial: number | null;
-  cartaoPrePago: boolean;
 }) {
+  const { contaId, unidade, adAccountId, lidoEm } = props.saldo;
+  const { diasRestantes: dias } = props;
   // Só lê o que o cron do ritmo do saldo já guardou: abrir a aba nunca chama a Meta.
-  const ciclo = (await lerCiclosEmCache([props.contaId]).catch(() => new Map())).get(props.contaId);
-  const tomDias = props.diasRestantes === null ? "text-neutral-100" : props.diasRestantes <= 3 ? "text-danger" : props.diasRestantes <= 7 ? "text-warn" : "text-ok";
+  const ciclo = (await lerCiclosEmCache([contaId]).catch(() => new Map())).get(contaId);
+  const tomDias = dias === null ? "text-neutral-100" : dias <= 3 ? "text-danger" : dias <= 7 ? "text-warn" : "text-ok";
   return (
     <section className="flex flex-col gap-4">
-      <a
-        href={props.linkSaldo}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="rounded-xl bg-accent px-4 py-3.5 text-center text-[15px] font-semibold text-on-accent hover:bg-accent-strong"
-      >
-        + Adicionar saldo
-      </a>
-      <p className="-mt-2 text-center text-xs text-neutral-500">Abre a cobrança desta conta na Meta (Pix, cartão ou boleto). O saldo novo aparece aqui em poucos minutos.</p>
+      <div className="flex gap-3">
+        <a
+          href={linkAdicionarSaldo(adAccountId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 rounded-xl bg-accent px-4 py-3.5 text-center text-[15px] font-semibold text-on-accent hover:bg-accent-strong"
+        >
+          + Adicionar saldo
+        </a>
+        {!props.noCartao && (
+          <a
+            href={linkPedirRecarga(unidade, props.semSaldo)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3.5 text-center text-[15px] font-semibold text-neutral-100 hover:bg-white/10"
+          >
+            Pedir recarga
+          </a>
+        )}
+      </div>
+      <p className="-mt-2 text-center text-xs text-neutral-500">
+        {props.noCartao
+          ? "Abre a cobrança desta conta na Meta. Conta no cartão não tem saldo que acaba."
+          : "Abre a cobrança desta conta na Meta (Pix, cartão ou boleto). Pagou? Volte aqui: o saldo é conferido na hora."}
+      </p>
       <div className="grid grid-cols-2 gap-3">
         <div className="cartao-vidro px-4 py-3.5">
           <p className="text-xs font-semibold text-neutral-400">Saldo agora</p>
-          <p className="mt-1 font-display text-2xl font-bold text-neutral-100">
-            {props.saldo === null ? (props.cartaoPrePago ? "Cartão" : "—") : reais(Math.max(props.saldo, 0))}
-          </p>
+          <p className={`mt-1 font-display text-2xl font-bold ${props.semSaldo ? "text-danger" : "text-neutral-100"}`}>{props.textoSaldo}</p>
         </div>
         <div className="cartao-vidro px-4 py-3.5">
           <p className="text-xs font-semibold text-neutral-400">Dura cerca de</p>
-          <p className={`mt-1 font-display text-2xl font-bold ${tomDias}`}>{props.diasRestantes === null ? "—" : `${Math.max(props.diasRestantes, 0)} dias`}</p>
+          <p className={`mt-1 font-display text-2xl font-bold ${tomDias}`}>{dias === null ? "—" : dias === 0 && !props.semSaldo ? "só hoje" : dias === 1 ? "1 dia" : dias > 90 ? "+90 dias" : `${dias} dias`}</p>
           <p className="mt-0.5 text-[11px] text-neutral-500">{props.detalhePrevisao}</p>
         </div>
       </div>
+      {!props.noCartao && (
+        <p className="-mt-2 text-xs text-neutral-500">
+          <SaldoEmDia contaId={contaId} lidoEm={lidoEm} />
+        </p>
+      )}
       <dl className="cartao-vidro divide-y divide-white/5 px-5 py-1 text-sm">
         <Linha rotulo="Ritmo (7 dias)" valor={props.media > 0 ? `${reais(props.media)}/dia` : "sem gasto"} />
         <Linha rotulo="Gasto no mês" valor={props.gastoMes === null ? "—" : reais(props.gastoMes)} />
       </dl>
       {props.erro && <p className="text-xs text-warn">Última leitura financeira falhou: {props.erro}</p>}
       {ciclo && <CartaoCiclo c={ciclo} comLink={false} />}
-      <PlanoTeto contaId={props.contaId} tetoInicial={props.tetoInicial} />
+      <PlanoTeto contaId={contaId} tetoInicial={props.tetoInicial} />
     </section>
   );
 }

@@ -9,6 +9,8 @@ import {
 } from "@/lib/meta/api";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
+/** Código do Postgres para linha que já existe (índice único por conta e evento da Meta). */
+const RECARGA_REPETIDA = "23505";
 const HORA_SP = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** Dias que ainda faltam no mês, contando a parte de hoje que ainda não passou (o gasto do mês já inclui
@@ -93,18 +95,19 @@ export async function atualizarCacheFinanceiroDaConta(
     const inicioDoMes = new Date(`${mesAtual}-01T00:00:00-03:00`);
     const mesmoMes = cacheAnterior?.recarga_mes_ref === mesAtual && cacheAnterior.recarga_calculada_em;
 
-    // Recargas do mês: a Meta só guarda ~6 dias de atividades, então o total do mês é um ledger
-    // próprio — soma só o que entrou desde a última leitura e vira o mês zerando.
-    const janelaRecarga = mesmoMes ? new Date(cacheAnterior!.recarga_calculada_em as string) : inicioDoMes;
-    let movRecarga: { totalFundingCentavos: number; erro: string | null };
+    // Recargas do mês: a Meta só guarda ~6 dias de atividades, então cada recarga vira uma linha no
+    // histórico (única por evento) e o total do mês é a soma dele. Relê os dois dias antes da última
+    // leitura: o pagamento que a Meta demorou a listar também entra.
+    const janelaRecarga = mesmoMes
+      ? new Date(Math.max(inicioDoMes.getTime(), Date.parse(cacheAnterior!.recarga_calculada_em as string) - 2 * 86_400_000))
+      : inicioDoMes;
+    let recargaMesCentavos: number | null;
+    let recargaErro: string | null = null;
     try {
       // Só o que aconteceu até `agora`: o resto entra na próxima rodada (nunca nas duas).
       const recargas = (await listarRecargasDesde(metaAdAccountId, janelaRecarga)).filter(
         (r) => new Date(r.quando).getTime() <= agora.getTime()
       );
-      movRecarga = { totalFundingCentavos: 0, erro: null };
-      // Histórico permanente de aportes: cada recarga vira uma linha (única por evento) e o total do
-      // mês só soma o que foi realmente gravado agora — rodar duas vezes nunca conta a mesma recarga em dobro.
       if (recargas.length > 0) {
         const { data: existentes } = await supabase
           .from("smartads_investimentos")
@@ -124,12 +127,21 @@ export async function atualizarCacheFinanceiroDaConta(
               meta_dados: r.extra,
             }))
           );
-          if (erroInsert) throw new Error(`Não gravei as recargas: ${erroInsert.message}`);
-          movRecarga.totalFundingCentavos = novas.reduce((t, r) => t + r.valorCentavos, 0);
+          // Repetida: outra leitura, ao mesmo tempo, gravou antes. Está no histórico, e é ele que conta.
+          if (erroInsert && erroInsert.code !== RECARGA_REPETIDA) throw new Error(`Não gravei as recargas: ${erroInsert.message}`);
         }
       }
+      const { data: doMes, error: erroMes } = await supabase
+        .from("smartads_investimentos")
+        .select("valor_centavos")
+        .eq("conta_id", contaId)
+        .eq("origem", "meta")
+        .gte("data", `${mesAtual}-01`);
+      if (erroMes) throw new Error(erroMes.message);
+      recargaMesCentavos = (doMes ?? []).reduce((t, l) => t + l.valor_centavos, 0);
     } catch (e) {
-      movRecarga = { totalFundingCentavos: 0, erro: e instanceof Error ? e.message : String(e) };
+      recargaErro = e instanceof Error ? e.message : String(e);
+      recargaMesCentavos = mesmoMes ? cacheAnterior!.recarga_mes_centavos ?? null : null;
     }
     // Guarda o que a Meta mandou em cada recarga recente (ex.: se informa o valor creditado depois de
     // impostos). Só preenche linhas que ainda não têm esses dados; não mexe em totais.
@@ -146,11 +158,6 @@ export async function atualizarCacheFinanceiroDaConta(
     } catch {
       /* captura é só um extra */
     }
-    const recargaMesCentavos = movRecarga.erro
-      ? mesmoMes
-        ? cacheAnterior!.recarga_mes_centavos ?? null
-        : null
-      : (mesmoMes ? cacheAnterior!.recarga_mes_centavos ?? 0 : 0) + movRecarga.totalFundingCentavos;
     const recargaContadaDesde = mesmoMes
       ? cacheAnterior!.recarga_contada_desde ?? null
       : diaEmSaoPaulo(new Date(Math.max(inicioDoMes.getTime(), agora.getTime() - 6 * 86_400_000)).toISOString());
@@ -237,7 +244,7 @@ export async function atualizarCacheFinanceiroDaConta(
       gastoMesCentavos,
       recargaMesCentavos,
       recargaContadaDesde,
-      recargaErro: movRecarga.erro,
+      recargaErro,
       erro: null,
       calculadoEm: agora.toISOString(),
     };

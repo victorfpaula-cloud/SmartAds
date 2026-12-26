@@ -47,7 +47,7 @@ export default async function InvestimentosPage({ searchParams }: { searchParams
             <Link href={`/financeiro/investimentos${qs(deslocarMes(mes, -1))}`} className="botao-icone-vidro h-8 w-8" aria-label="Mês anterior">
               ‹
             </Link>
-            <span className="min-w-36 text-center text-sm font-semibold capitalize text-neutral-100">{nomeDoMes(mes)}</span>
+            <span className="min-w-36 text-center text-sm font-semibold text-neutral-100 first-letter:uppercase">{nomeDoMes(mes)}</span>
             {mes !== mesAtual ? (
               <Link href={`/financeiro/investimentos${qs(deslocarMes(mes, 1))}`} className="botao-icone-vidro h-8 w-8" aria-label="Próximo mês">
                 ›

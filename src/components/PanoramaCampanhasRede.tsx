@@ -1,4 +1,5 @@
 import { Buildings, Storefront } from "@phosphor-icons/react/dist/ssr";
+import { lerAcesso } from "@/lib/acesso";
 import type { UnidadeRedeResumo } from "@/lib/campanhasRede";
 import BotaoAtualizarRede from "@/components/BotaoAtualizarRede";
 import LinhaUnidadeRede, { CabecalhoColunasUnidades } from "@/components/LinhaUnidadeRede";
@@ -48,21 +49,21 @@ function Indicadores({ unidades, nomeMes }: { unidades: UnidadeRedeResumo[]; nom
   );
 }
 
+/** O boost entra na chave: se ele mudou por fora (outro aparelho, um agente), a linha recomeça com o valor de agora. */
+const chaveDaLinha = ({ contaId, boost }: UnidadeRedeResumo) =>
+  [contaId, boost.ativo, boost.publicoId, boost.orcamentoCentavos, boost.duracaoDias].join("|");
+
 /** Panorama de campanhas por unidade: quantas estão no ar e quanto já foi gasto no mês. Cada linha
  * abre a página da unidade (detalhe campanha por campanha). Dois usos:
  *  - Central da rede (`agruparPorEmpresa` desligado): um container só, "Campanhas ativas na rede";
  *  - menu Campanhas (`agruparPorEmpresa` ligado): visão geral de TODAS as contas, com um container
  *    por empresa (franquia ou individual) e o total geral no topo. */
-/** O boost entra na chave: se ele mudou por fora (outro aparelho, um agente), a linha recomeça com o valor de agora. */
-const chaveDaLinha = ({ contaId, boost }: UnidadeRedeResumo) =>
-  [contaId, boost.ativo, boost.publicoId, boost.orcamentoCentavos, boost.duracaoDias].join("|");
-
-export default function PanoramaCampanhasRede({
+export default async function PanoramaCampanhasRede({
   unidades,
   atualizadoEm,
   agruparPorEmpresa = false,
   titulo = "Campanhas ativas na rede",
-  comBoost = false,
+  comBoost: pediuBoost = false,
 }: {
   unidades: UnidadeRedeResumo[];
   atualizadoEm: string | null;
@@ -71,6 +72,8 @@ export default function PanoramaCampanhasRede({
   /** Na Central: coluna com o controle do boost automático de cada unidade. */
   comBoost?: boolean;
 }) {
+  // Usuário com acesso restrito não configura o boost: sem a coluna, em vez de uma chave que não funciona.
+  const comBoost = pediuBoost && !(await lerAcesso()).restrito;
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
   const t = totais(unidades);
 

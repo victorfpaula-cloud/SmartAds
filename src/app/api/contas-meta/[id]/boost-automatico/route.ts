@@ -21,16 +21,31 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
 /** Liga/desliga o boost automático de uma conta e grava público + orçamento diário + duração — ver
  * src/lib/automacao/boostAutomatico.ts pra lógica de disparo (cron diário). Vale igual pra conta de
- * franquia e de empresa individual — não tem distinção de tipo aqui. */
+ * franquia e de empresa individual — não tem distinção de tipo aqui. O que não vier no pedido fica como
+ * está gravado: a chave rápida das telas manda só o ligado/desligado e não pode apagar o resto. */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const corpo = await request.json().catch(() => null);
-  const ativo = Boolean(corpo?.ativo);
-  const publicoId = corpo?.publicoId ?? null;
-  const orcamentoCentavos = corpo?.orcamentoCentavos != null ? Number(corpo.orcamentoCentavos) : null;
-  const tipoEntrega = TIPOS.includes(corpo?.tipoEntrega) ? corpo.tipoEntrega : "engajamento";
-  const postsPorDia = Number.isInteger(Number(corpo?.postsPorDia)) && Number(corpo.postsPorDia) >= 1 && Number(corpo.postsPorDia) <= 10 ? Number(corpo.postsPorDia) : 1;
-  const duracaoDias = DURACOES_VALIDAS.includes(Number(corpo?.duracaoDias)) ? Number(corpo.duracaoDias) : 3;
+  if (typeof corpo?.ativo !== "boolean") {
+    return NextResponse.json({ erro: "Diga se o boost fica ligado ou desligado (ativo: true ou false)." }, { status: 400 });
+  }
+  const supabase = criarClienteAdmin();
+  const { data: atual, error: erroLeitura } = await supabase
+    .from("smartads_contas_meta")
+    .select("boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia")
+    .eq("id", id)
+    .maybeSingle();
+  if (erroLeitura) return NextResponse.json({ erro: erroLeitura.message }, { status: 500 });
+  if (!atual) return NextResponse.json({ erro: "Conta não encontrada." }, { status: 404 });
+
+  const ativo: boolean = corpo.ativo;
+  const publicoId = corpo.publicoId === undefined ? atual.boost_automatico_publico_id : corpo.publicoId || null;
+  const orcamentoCentavos: number | null =
+    corpo.orcamentoCentavos === undefined ? atual.boost_automatico_orcamento_centavos : corpo.orcamentoCentavos === null ? null : Number(corpo.orcamentoCentavos);
+  const tipoEntrega = TIPOS.includes(corpo.tipoEntrega) ? corpo.tipoEntrega : atual.boost_tipo_entrega ?? "engajamento";
+  const posts = Number(corpo.postsPorDia);
+  const postsPorDia = Number.isInteger(posts) && posts >= 1 && posts <= 10 ? posts : atual.boost_posts_por_dia ?? 1;
+  const duracaoDias = DURACOES_VALIDAS.includes(Number(corpo.duracaoDias)) ? Number(corpo.duracaoDias) : atual.boost_automatico_duracao_dias ?? 3;
 
   if (ativo && (!publicoId || !Number.isFinite(orcamentoCentavos) || (orcamentoCentavos ?? 0) <= 0)) {
     return NextResponse.json(
@@ -40,15 +55,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   // Agente de IA: o teto conta o gasto real do boost (2 campanhas no tipo "ambos", vários posts por
-  // dia e a duração, que se sobrepõem). Desligar o boost não tem teto.
-  // Vale também com ativo=false: um valor gravado "desligado" poderia ser religado depois no toggle rápido.
-  if (ativo || corpo?.orcamentoCentavos != null) {
+  // dia e a duração, que se sobrepõem). Só desligar não tem teto. Desligar mudando o valor (ou o que o
+  // multiplica) tem: o que fica gravado "desligado" poderia ser religado depois na chave rápida.
+  const mudaGasto = [corpo.orcamentoCentavos, corpo.tipoEntrega, corpo.postsPorDia, corpo.duracaoDias].some((v) => v != null);
+  if (ativo || (mudaGasto && orcamentoCentavos !== null)) {
     const multiplicador = (tipoEntrega === "ambos" ? 2 : 1) * postsPorDia * duracaoDias;
-    const barrado = barrarGastoDeAgente(request, corpo?.orcamentoCentavos, "diario", multiplicador);
+    const barrado = barrarGastoDeAgente(request, corpo.orcamentoCentavos ?? orcamentoCentavos, "diario", multiplicador);
     if (barrado) return barrado;
   }
 
-  const supabase = criarClienteAdmin();
   const { error } = await supabase
     .from("smartads_contas_meta")
     .update({
@@ -58,9 +73,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       boost_automatico_duracao_dias: duracaoDias,
       boost_tipo_entrega: tipoEntrega,
       boost_posts_por_dia: postsPorDia,
-      // Só muda quando a tela manda (o toggle rápido da lista de unidades não manda e não pode apagar).
-      ...(typeof corpo?.soFeed === "boolean" ? { boost_posicionamento: corpo.soFeed ? "feed" : null } : {}),
-      ...(typeof corpo?.todosOsPosts === "boolean" ? { boost_todos_os_posts: corpo.todosOsPosts } : {}),
+      ...(typeof corpo.soFeed === "boolean" ? { boost_posicionamento: corpo.soFeed ? "feed" : null } : {}),
+      ...(typeof corpo.todosOsPosts === "boolean" ? { boost_todos_os_posts: corpo.todosOsPosts } : {}),
     })
     .eq("id", id);
 

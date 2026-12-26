@@ -7,7 +7,9 @@ import { calcularPrevisaoSaldo, type NivelPrevisao } from "@/lib/financeiro/prev
 import EditarSaldo from "./EditarSaldo";
 import AtualizarAgora from "./AtualizarAgora";
 import AbasFinanceiro from "@/components/AbasFinanceiro";
-import { descreverSituacaoConta, type TomSituacao } from "@/lib/financeiro/situacaoConta";
+import SaldoEmDia from "@/components/SaldoEmDia";
+import { cobradaDepois, contaSemSaldo, descreverSituacaoConta, textoDoSaldo, type TomSituacao } from "@/lib/financeiro/situacaoConta";
+import { maisAntigo } from "@/lib/tempoSaoPaulo";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +42,11 @@ export default async function FinanceiroPage({
 
   // Totais contam cada conta de anúncio da Meta uma vez só (duas contas locais podem apontar pra mesma).
   const contasUnicas = unicasPorContaDeAnuncio(contas);
-  const contasComSaldo = contasUnicas.filter((c) => c.saldoDisponivelCentavos !== null);
-  const totalSaldoDisponivel = contasComSaldo.reduce((s, c) => s + (c.saldoDisponivelCentavos ?? 0), 0);
-  const contasSemSaldoConhecido = contasUnicas.length - contasComSaldo.length;
+  const noCartao = contasUnicas.filter((c) => cobradaDepois(c.saldoDisponivelCentavos, c.contaPrePaga)).length;
+  const contasComSaldo = contasUnicas.filter((c) => c.saldoDisponivelCentavos !== null && !cobradaDepois(c.saldoDisponivelCentavos, c.contaPrePaga));
+  const totalSaldoDisponivel = contasComSaldo.reduce((s, c) => s + Math.max(c.saldoDisponivelCentavos ?? 0, 0), 0);
+  const naoLidas = contasUnicas.length - contasComSaldo.length - noCartao;
+  const saldoLidoEm = maisAntigo(contasUnicas.map((c) => (c.contaPrePaga !== false ? c.saldoLidoEm : null)));
   const totalGasto7d = contasUnicas.reduce((s, c) => s + c.gasto7diasCentavos, 0);
   const contasComGastoMes = contasUnicas.filter((c) => c.gastoMesCentavos !== null);
   const totalGastoMes = contasComGastoMes.reduce((s, c) => s + (c.gastoMesCentavos ?? 0), 0);
@@ -50,11 +54,12 @@ export default async function FinanceiroPage({
     const status = descreverSituacaoConta(c.statusConta, c.motivoDesativacao);
     return status.tom === "critico" || status.tom === "atencao";
   });
-  // Contas cujo saldo acaba em até 7 dias (ou já zerou) no ritmo atual de gasto.
-  const contasSaldoAcabando = contasUnicas.filter((c) => {
+  // Contas cujo saldo acaba em até 7 dias no ritmo atual de gasto, e as que gastavam e já zeraram.
+  const acabam = contasUnicas.filter((c) => {
     const previsao = calcularPrevisaoSaldo(c.saldoDisponivelCentavos, c.mediaDiariaCentavos, new Date(), c.contaPrePaga);
     return previsao.dias !== null && previsao.dias <= 7;
-  }).length;
+  });
+  const jaAcabou = acabam.filter((c) => contaSemSaldo(c.saldoDisponivelCentavos, c.contaPrePaga)).length;
   // Conta pré-paga cujo saldo a Meta não mostrou: aí vale digitar (conta com cartão não tem saldo).
   const semSaldoConfigurado = contasUnicas.filter((c) => c.contaPrePaga !== false && c.saldoDisponivelCentavos === null && !c.erro).length;
   const contasComErro = contasUnicas.filter((c) => c.erro).length;
@@ -82,6 +87,11 @@ export default async function FinanceiroPage({
             <p className="mt-1 text-sm text-neutral-400">
               Saldo e situação da conta de cada unidade, ritmo de gasto e previsão de quando o saldo acaba.
             </p>
+            {saldoLidoEm && (
+              <p className="mt-1 text-xs text-neutral-500">
+                <SaldoEmDia empresaId={empresaId} lidoEm={saldoLidoEm} />
+              </p>
+            )}
           </div>
           <AtualizarAgora rotulo="Atualizar agora" />
         </div>
@@ -113,15 +123,16 @@ export default async function FinanceiroPage({
           <Info size={15} className="mt-0.5 shrink-0 text-neutral-500" />
           <p>
             Contas pré-pagas: o saldo vem da forma de pagamento na Meta (o mesmo texto do Gerenciador, ex.:
-            "Saldo disponível (R$ 115,81)"), atualizado 1x por dia. Contas com cartão não têm saldo — a Meta cobra
-            depois. A projeção do mês é o gasto até hoje mais o ritmo dos últimos dias vezes os dias que faltam.
+            "Saldo disponível (R$ 115,81)") e é conferido de novo quando você abre esta tela. Contas com cartão não têm
+            saldo: a Meta cobra depois. A projeção do mês é o gasto até hoje mais o ritmo dos últimos dias vezes os
+            dias que faltam, e se refaz uma vez por dia.
           </p>
         </div>
 
         {semSaldoConfigurado > 0 && (
           <div className="cartao-vidro mt-3 border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-warn">
-            {semSaldoConfigurado} conta{semSaldoConfigurado !== 1 ? "s" : ""} pré-paga{semSaldoConfigurado !== 1 ? "s" : ""} sem saldo
-            lido — abra o Gerenciador de Anúncios, veja o valor em "Fundos" e digite abaixo, em cada conta.
+            {semSaldoConfigurado} conta{semSaldoConfigurado !== 1 ? "s" : ""} pré-paga{semSaldoConfigurado !== 1 ? "s" : ""} com o saldo
+            não lido: abra o Gerenciador de Anúncios, veja o valor em "Fundos" e digite abaixo, em cada conta.
           </div>
         )}
 
@@ -129,9 +140,11 @@ export default async function FinanceiroPage({
           <div className="cartao-vidro px-4 py-3.5">
             <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Saldo disponível (total)</p>
             <p className="mt-1 text-lg font-bold text-neutral-100">{reais(totalSaldoDisponivel)}</p>
-            {contasSemSaldoConhecido > 0 && (
+            {(noCartao > 0 || naoLidas > 0) && (
               <p className="mt-0.5 text-[10.5px] text-neutral-500">
-                só das {contasComSaldo.length} contas com saldo ({contasSemSaldoConhecido} sem saldo — cartão ou não lido)
+                {[`soma de ${contasComSaldo.length}`, noCartao > 0 && `${noCartao} no cartão`, naoLidas > 0 && `${naoLidas} não lida${naoLidas !== 1 ? "s" : ""}`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             )}
           </div>
@@ -150,9 +163,10 @@ export default async function FinanceiroPage({
           </div>
           <div className="cartao-vidro px-4 py-3.5">
             <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">Saldo acabando (até 7 dias)</p>
-            <p className={`mt-1 text-lg font-bold ${contasSaldoAcabando > 0 ? "text-danger" : "text-ok"}`}>
-              {contasSaldoAcabando} {contasSaldoAcabando === 1 ? "conta" : "contas"}
+            <p className={`mt-1 text-lg font-bold ${acabam.length > 0 ? "text-danger" : "text-ok"}`}>
+              {acabam.length} {acabam.length === 1 ? "conta" : "contas"}
             </p>
+            {jaAcabou > 0 && <p className="mt-0.5 text-[10.5px] text-danger">{jaAcabou} já sem saldo</p>}
             {contasComErro > 0 && <p className="mt-0.5 text-[10.5px] text-warn">{contasComErro} com erro de leitura</p>}
           </div>
         </div>
@@ -278,8 +292,8 @@ export default async function FinanceiroPage({
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                       <div>
                         <p className="text-[10.5px] font-medium uppercase tracking-wide text-neutral-500">Saldo disponível</p>
-                        <p className="mt-0.5 text-sm font-semibold text-accent-strong">
-                          {conta.saldoDisponivelCentavos !== null ? reais(conta.saldoDisponivelCentavos) : "—"}
+                        <p className={`mt-0.5 text-sm font-semibold ${contaSemSaldo(conta.saldoDisponivelCentavos, conta.contaPrePaga) ? "text-danger" : "text-accent-strong"}`}>
+                          {textoDoSaldo(conta.saldoDisponivelCentavos, conta.contaPrePaga)}
                         </p>
                         {conta.fontePagamentoTexto && (
                           <p className="mt-0.5 text-[10px] text-neutral-500">Meta: {conta.fontePagamentoTexto}</p>

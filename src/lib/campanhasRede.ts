@@ -2,9 +2,9 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
 import { campanhaAtivaAgora, listarConjuntosDaConta, listarTodasCampanhas, obterInsightsConta } from "@/lib/meta/api";
 import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
-import { obterResumoBoostPorConta, type ResumoBoostConta } from "@/lib/boostResumo";
+import { resumirBoost, SEM_BOOST, type ResumoBoostConta } from "@/lib/boostResumo";
 import { mapearEmLotes } from "@/lib/lotes";
-import { agruparPorCampanha, donaDaCampanha, linhaGuardada, type LinhaGuardada } from "@/lib/listaDeCampanhas";
+import { agruparPorCampanha, donaDaCampanha, linhaGuardada, terminou, type LinhaGuardada } from "@/lib/listaDeCampanhas";
 
 export const ROTULO_OBJETIVO: Record<string, string> = {
   OUTCOME_ENGAGEMENT: "Engajamento",
@@ -239,16 +239,15 @@ export function horaDoPanorama(lidasEm: string[], agora = Date.now()): string | 
   return ordenadas.find((l) => !listaAntiga(l, agora)) ?? ordenadas[ordenadas.length - 1] ?? null;
 }
 
-export interface BoostDaUnidade {
+export interface BoostDaUnidade extends ResumoBoostConta {
   clienteId: string;
   /** Sem Instagram vinculado não há de onde tirar o post — o boost nem se aplica. */
   temInstagram: boolean;
   ativo: boolean;
   publicoId: string | null;
+  /** O valor configurado para cada boost novo, por dia. */
   orcamentoCentavos: number | null;
   duracaoDias: number;
-  noAr: number;
-  falha: ResumoBoostConta["falha"];
   nomeExibicao: string | null;
   metaAdAccountNome: string | null;
   metaAdAccountId: string;
@@ -293,19 +292,25 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
   if (opcoes.apenasFranquia) consultaClientes = consultaClientes.eq("smartads_empresas.tipo", "franquia");
   if (opcoes.empresaId) consultaClientes = consultaClientes.eq("empresa_id", opcoes.empresaId);
 
-  const [{ data: cacheCampanhas }, { data: cacheGasto }, { data: clientes }, { data: financeiro }] = await Promise.all([
-    supabase.from("smartads_campanhas_rede_cache").select("conta_id"),
+  const [{ data: cacheCampanhas }, { data: cacheGasto }, { data: clientes }, { data: financeiro }, { data: tentativas }] = await Promise.all([
+    supabase.from("smartads_campanhas_rede_cache").select("conta_id, nome, orcamento_diario_centavos, fim_em"),
     supabase.from("smartads_gasto_mes_cache").select("conta_id, mes, gasto_mes_centavos, atualizado_em, campanhas_lidas_em"),
     consultaClientes,
     supabase.from("smartads_financeiro_cache").select("conta_id, saldo_disponivel_centavos, conta_pre_paga"),
+    supabase
+      .from("smartads_boost_automatico_log")
+      .select("conta_id, sucesso, erro_mensagem, created_at")
+      .gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString())
+      .order("created_at", { ascending: false }),
   ]);
+  const agora = Date.now();
   const semSaldoPorConta = new Map(
     (financeiro ?? []).map((f) => [f.conta_id, contaSemSaldo(f.saldo_disponivel_centavos, f.conta_pre_paga)])
   );
 
   const ativasPorConta = new Map<string, number>();
   for (const linha of cacheCampanhas ?? []) {
-    ativasPorConta.set(linha.conta_id, (ativasPorConta.get(linha.conta_id) ?? 0) + 1);
+    ativasPorConta.set(linha.conta_id, (ativasPorConta.get(linha.conta_id) ?? 0) + (terminou(linha.fim_em, agora) ? 0 : 1));
   }
   const mesAtual = mesAtualEmSaoPaulo();
   const gastoPorConta = new Map(
@@ -313,12 +318,11 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
   );
 
   const lidaEmPorConta = new Map((cacheGasto ?? []).map((g) => [g.conta_id, (g.campanhas_lidas_em ?? g.atualizado_em) as string]));
-  const agora = Date.now();
 
   const contasAtivas = ((clientes ?? []) as any[]).flatMap((cliente) =>
     (cliente.smartads_contas_meta as any[]).filter((c) => c.ativo)
   );
-  const resumoBoost = await obterResumoBoostPorConta(contasAtivas);
+  const resumoBoost = resumirBoost({ contas: contasAtivas, linhas: cacheCampanhas ?? [], tentativas: tentativas ?? [] }, agora);
 
   const unidades: UnidadeRedeResumo[] = [];
   for (const cliente of (clientes ?? []) as any[]) {
@@ -344,8 +348,7 @@ export async function obterResumoPorUnidade(opcoes: { apenasFranquia: boolean; e
           publicoId: conta.boost_automatico_publico_id ?? null,
           orcamentoCentavos: conta.boost_automatico_orcamento_centavos ?? null,
           duracaoDias: conta.boost_automatico_duracao_dias ?? 3,
-          noAr: resumoBoost.get(conta.id)?.noAr ?? 0,
-          falha: resumoBoost.get(conta.id)?.falha ?? null,
+          ...(resumoBoost.get(conta.id) ?? SEM_BOOST),
           nomeExibicao: conta.nome_exibicao ?? null,
           metaAdAccountNome: conta.meta_ad_account_nome ?? null,
           metaAdAccountId: conta.meta_ad_account_id,

@@ -45,6 +45,9 @@ export interface LinhaGuardada {
 
 type ContaComSigla = { id: string; sigla_campanha?: string | null };
 
+/** A cópia guarda quando cada campanha acaba: entre uma leitura e outra, a que passou do prazo já não roda. */
+export const terminou = (fimEm: string | null | undefined, agora = Date.now()): boolean => !!fimEm && Date.parse(fimEm) < agora;
+
 export function agruparPorCampanha(conjuntos: ConjuntoResumoMeta[] | null | undefined): Map<string, ConjuntoResumoMeta[]> {
   const mapa = new Map<string, ConjuntoResumoMeta[]>();
   for (const c of conjuntos ?? []) {
@@ -322,7 +325,7 @@ export function montarUltimaLista(p: {
 
   const campanhas = new Map<string, CampanhaDaLista>();
   for (const l of p.linhas.filter(daConta)) {
-    if (l.fim_em && Date.parse(l.fim_em) < agora.getTime()) continue; // terminou desde a última leitura
+    if (terminou(l.fim_em, agora.getTime())) continue;
     const local = locais.get(l.meta_campaign_id);
     campanhas.set(l.meta_campaign_id, {
       id: l.meta_campaign_id,

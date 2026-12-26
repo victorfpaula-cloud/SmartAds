@@ -73,21 +73,21 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "listar_unidades",
-    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, saldo e estado do boost. listaAntigaDe preenchido = a última leitura das campanhas falhou nessa conta; o número é dessa data (listar_campanhas lê agora).",
+    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, se está sem saldo e estado do boost. boost.noAr = quantos boosts estão no ar e boost.porDiaCentavos = quanto eles gastam por dia somados (boost.orcamentoCentavos é o valor de cada um). Com semSaldo = true nada roda, mesmo aparecendo como ativo. listaAntigaDe preenchido = a última leitura das campanhas falhou nessa conta; o número é dessa data (listar_campanhas lê agora).",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/unidades${qs({ empresa: uuid(a, "empresa_id") })}` }),
   },
   {
     nome: "ver_alertas",
-    descricao: "O que precisa de atenção numa empresa (saldo, conta, boost, postagens, conexão), com a tela onde resolver.",
+    descricao: "O que precisa de atenção numa empresa (saldo, conta, boost, postagens, conexão), um alerta por unidade, com a tela onde resolver. 'assunto' diz o tipo (sem_saldo, saldo_baixo, sem_investir, boost_falhou, sem_postar...): use para juntar o mesmo assunto de várias unidades.",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/alertas${qs({ empresa: uuid(a, "empresa_id") })}` }),
   },
   {
     nome: "ver_financeiro",
-    descricao: "Saldo, ritmo de gasto, gasto do mês e projeção de cada conta de uma empresa.",
+    descricao: "Saldo, ritmo de gasto, gasto do mês e projeção de cada conta de uma empresa. saldoLidoEm = quando o saldo foi lido na Meta (atualizar_financeiro lê agora). noCartao = true: a conta é cobrada depois e não tem saldo que acaba. semSaldo = true: nada roda até a recarga.",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/financeiro${qs({ empresa: uuid(a, "empresa_id") })}` }),
@@ -180,7 +180,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   // ------------------------------------------------------------------ escrita
   {
     nome: "configurar_boost",
-    descricao: "Liga/desliga e configura o boost automático de uma conta. Para ligar é preciso público salvo e valor por dia. Há teto de gasto para agentes.",
+    descricao: "Liga/desliga e configura o boost automático de uma conta. O que não for informado fica como está (para só ligar ou desligar, mande só 'ativo'). Para ligar é preciso ter público salvo e valor por dia, no pedido ou já gravados. Há teto de gasto para agentes.",
     somenteLeitura: false,
     entrada: obj(
       {
@@ -202,9 +202,9 @@ export const FERRAMENTAS: Ferramenta[] = [
       caminho: `/api/contas-meta/${uuid(a, "conta_id")}/boost-automatico`,
       empresaId: uuid(a, "empresa_id"),
       corpo: {
-        ativo: a.ativo === true,
-        publicoId: uuid(a, "publico_id", false) ?? null,
-        orcamentoCentavos: inteiro(a, "orcamento_centavos", false) ?? null,
+        ativo: a.ativo, // sem converter: um "true" em texto é recusado pela rota, e não vira desligado
+        publicoId: uuid(a, "publico_id", false),
+        orcamentoCentavos: inteiro(a, "orcamento_centavos", false),
         duracaoDias: inteiro(a, "duracao_dias", false),
         tipoEntrega: texto(a, "tipo_entrega", false),
         postsPorDia: inteiro(a, "posts_por_dia", false),

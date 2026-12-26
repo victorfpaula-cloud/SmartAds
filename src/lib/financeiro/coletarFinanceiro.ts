@@ -1,6 +1,7 @@
 import * as React from "react";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { atualizarCacheFinanceiroDaConta, diasRestantesNoMes } from "@/lib/financeiro/atualizarCacheFinanceiro";
+import { linkAdicionarSaldo } from "@/lib/pedirRecarga";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 export interface ContaFinanceiro {
@@ -20,6 +21,8 @@ export interface ContaFinanceiro {
   projecaoMensalCentavos: number;
   linkAdicionarCredito: string;
   atualizadoEm: string | null;
+  /** O saldo é conferido mais vezes que o resto (ver conferirSaldo.ts). */
+  saldoLidoEm: string | null;
   erro: string | null;
   statusConta: number | null;
   motivoDesativacao: number | null;
@@ -42,9 +45,9 @@ export interface ContaFinanceiro {
  * cadastrada em dois clientes) — nos totais ela só pode contar uma vez. */
 export function unicasPorContaDeAnuncio(contas: ContaFinanceiro[]): ContaFinanceiro[] {
   // Entre duas contas locais da mesma conta de anúncio, fica a que tem mais informação (saldo conhecido,
-  // sem erro, leitura mais recente) — não simplesmente a primeira da lista.
+  // sem erro, leitura mais recente) e, no empate, a que tem o boost ligado: é dela o aviso de "sem saldo".
   const nota = (c: ContaFinanceiro) =>
-    (c.saldoDisponivelCentavos !== null ? 4 : 0) + (c.erro ? 0 : 2) + (c.atualizadoEm ? 1 : 0);
+    (c.saldoDisponivelCentavos !== null ? 4 : 0) + (c.erro ? 0 : 2) + (c.atualizadoEm ? 1 : 0) + (c.boostAutomaticoAtivo ? 0.5 : 0);
   const melhor = new Map<string, ContaFinanceiro>();
   for (const c of contas) {
     const atual = melhor.get(c.metaAdAccountId);
@@ -99,7 +102,7 @@ async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinan
     supabase
       .from("smartads_financeiro_cache")
       .select(
-        "conta_id, saldo_disponivel_centavos, fatura_em_aberto_centavos, fonte_pagamento_texto, gasto_7d_centavos, media_diaria_centavos, projecao_mensal_centavos, erro, calculado_em, status_conta, motivo_desativacao, conta_pre_paga, gasto_mes_centavos, gasto_mes_ref, recarga_mes_centavos, recarga_mes_ref, recarga_contada_desde, recarga_erro"
+        "conta_id, saldo_disponivel_centavos, fatura_em_aberto_centavos, fonte_pagamento_texto, gasto_7d_centavos, media_diaria_centavos, projecao_mensal_centavos, erro, calculado_em, saldo_calculado_em, status_conta, motivo_desativacao, conta_pre_paga, gasto_mes_centavos, gasto_mes_ref, recarga_mes_centavos, recarga_mes_ref, recarga_contada_desde, recarga_erro"
       ),
   ]);
 
@@ -114,7 +117,6 @@ async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinan
 
   return Promise.all(
     contas.map(async ({ cliente, conta }): Promise<ContaFinanceiro> => {
-      const idNumerico = conta.meta_ad_account_id.replace(/^act_/, "");
       let linhaCache = cachePorConta.get(conta.id);
 
       // Só bate na Meta aqui se essa conta NUNCA foi cacheada — depois disso é sempre o cron que
@@ -131,6 +133,7 @@ async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinan
           projecao_mensal_centavos: resultado.projecaoMensalCentavos,
           erro: resultado.erro,
           calculado_em: resultado.calculadoEm,
+          saldo_calculado_em: resultado.saldoDisponivelCentavos === null ? null : resultado.calculadoEm,
           status_conta: resultado.statusConta,
           motivo_desativacao: resultado.motivoDesativacao,
           conta_pre_paga: resultado.contaPrePaga,
@@ -162,8 +165,9 @@ async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinan
         // o próprio Gerenciador de Anúncios. Esse link já abre direto na tela de faturamento da
         // conta certa (onde "Fundos" também aparece), poupando o trabalho de achar a conta certa
         // entre várias.
-        linkAdicionarCredito: `https://www.facebook.com/ads/manager/account_settings/account_billing/?act=${idNumerico}`,
+        linkAdicionarCredito: linkAdicionarSaldo(conta.meta_ad_account_id),
         atualizadoEm: linhaCache.calculado_em ?? null,
+        saldoLidoEm: linhaCache.saldo_calculado_em ?? null,
         erro: linhaCache.erro ?? null,
         statusConta: linhaCache.status_conta ?? null,
         motivoDesativacao: linhaCache.motivo_desativacao ?? null,

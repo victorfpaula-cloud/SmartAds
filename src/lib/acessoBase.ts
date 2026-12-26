@@ -17,7 +17,8 @@ const API_SEM_AMBIENTE = ["/api/ambiente", "/api/auth/logout"];
  * restrito o cookie tem de existir e ser de uma empresa liberada. */
 export function apiComAmbienteLiberado(caminho: string, ambiente: string | undefined, empresas: string[]): boolean {
   if (API_SEM_AMBIENTE.includes(caminho)) return true;
-  return !!ambiente && empresas.includes(ambiente.toLowerCase());
+  if (!ambiente) return caminho === "/api/financeiro/atualizar"; // a própria rota limita às empresas da pessoa
+  return empresas.includes(ambiente.toLowerCase());
 }
 
 /** Todo id (de empresa, conta, cliente...) dentro de um texto, em qualquer forma que o banco aceita: com

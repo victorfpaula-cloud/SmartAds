@@ -48,9 +48,45 @@ export function descreverSituacaoConta(status: number | null, motivo: number | n
   }
 }
 
-/** Conta pré-paga (Pix/boleto, "Fundos") com saldo zerado: a Meta continua devolvendo as campanhas
- * como ACTIVE, mas nenhuma entrega acontece sem fundos — então elas NÃO estão realmente no ar. Só
- * vale com saldo conhecido (cache do Financeiro) e conta que não é de cartão. */
+/** Com menos de R$ 1 a Meta para de entregar, mesmo sobrando centavos. */
+export const SALDO_MINIMO_CENTAVOS = 100;
+/** Saldo no fim: R$ 20 ou menos. */
+export const SALDO_BAIXO_CENTAVOS = 2000;
+/** Média de centavos por dia é conta praticamente parada, não "estava gastando". */
+export const GASTANDO_CENTAVOS = 100;
+
+/** Conta pré-paga (Pix/boleto, "Fundos") sem dinheiro: a Meta continua devolvendo as campanhas como
+ * ACTIVE, mas nenhuma entrega acontece, então elas NÃO estão no ar. Regra única: Início, unidade,
+ * campanhas, boost, alertas e agentes perguntam aqui. Só vale com saldo conhecido (cache do Financeiro)
+ * e conta que não é de cartão. */
 export function contaSemSaldo(saldoCentavos: number | null | undefined, prePaga: boolean | null | undefined): boolean {
-  return typeof saldoCentavos === "number" && saldoCentavos <= 0 && prePaga !== false;
+  return typeof saldoCentavos === "number" && saldoCentavos < SALDO_MINIMO_CENTAVOS && prePaga !== false;
+}
+
+/** Ainda roda, mas já está no fim (e a conta está gastando). */
+export function saldoNoFim(
+  saldoCentavos: number | null | undefined,
+  prePaga: boolean | null | undefined,
+  mediaDiariaCentavos: number | null | undefined
+): boolean {
+  return (
+    typeof saldoCentavos === "number" &&
+    prePaga !== false &&
+    saldoCentavos >= SALDO_MINIMO_CENTAVOS &&
+    saldoCentavos <= SALDO_BAIXO_CENTAVOS &&
+    (mediaDiariaCentavos ?? 0) >= GASTANDO_CENTAVOS
+  );
+}
+
+/** Conta no cartão não tem saldo que acaba: a Meta cobra depois (a não ser que haja crédito guardado nela). */
+export function cobradaDepois(saldoCentavos: number | null | undefined, prePaga: boolean | null | undefined): boolean {
+  return prePaga === false && (saldoCentavos ?? 0) < SALDO_MINIMO_CENTAVOS;
+}
+
+const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+/** O saldo como aparece nas telas. */
+export function textoDoSaldo(saldoCentavos: number | null | undefined, prePaga: boolean | null | undefined): string {
+  if (cobradaDepois(saldoCentavos, prePaga)) return "Cartão";
+  return typeof saldoCentavos === "number" ? formatoReal.format(Math.max(saldoCentavos, 0) / 100) : "—";
 }

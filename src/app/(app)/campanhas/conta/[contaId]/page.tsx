@@ -22,7 +22,7 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
       .maybeSingle(),
     lerAmbiente(),
     lerUltimaLista(contaId),
-    supabase.from("smartads_financeiro_cache").select("saldo_disponivel_centavos, conta_pre_paga").eq("conta_id", contaId).maybeSingle(),
+    supabase.from("smartads_financeiro_cache").select("saldo_disponivel_centavos, saldo_calculado_em, conta_pre_paga").eq("conta_id", contaId).maybeSingle(),
   ]);
 
   if (!conta) notFound();
@@ -30,10 +30,11 @@ export default async function CampanhasDaContaPage({ params }: { params: Promise
   const rel = (conta as any).smartads_clientes;
   if (ambiente && (Array.isArray(rel) ? rel[0] : rel)?.empresa_id !== ambiente.id) notFound();
 
-  const semSaldo = contaSemSaldo(financeiro?.saldo_disponivel_centavos, financeiro?.conta_pre_paga);
-
   const nomeConta = conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id;
   const nomeCliente = (conta as any).smartads_clientes?.nome ?? "";
+  const semSaldo = contaSemSaldo(financeiro?.saldo_disponivel_centavos, financeiro?.conta_pre_paga)
+    ? { contaId, adAccountId: conta.meta_ad_account_id as string, unidade: nomeCliente, lidoEm: (financeiro?.saldo_calculado_em as string | null) ?? null }
+    : null;
 
   return (
     <>

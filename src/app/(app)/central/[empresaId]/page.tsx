@@ -12,8 +12,9 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { lerAmbiente } from "@/lib/ambiente";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
 import { coletarFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
-import { descreverSituacaoConta } from "@/lib/financeiro/situacaoConta";
+import { contaSemSaldo, descreverSituacaoConta, textoDoSaldo } from "@/lib/financeiro/situacaoConta";
 import { calcularPrevisaoSaldo } from "@/lib/financeiro/previsaoSaldo";
+import SaldoEmDia from "@/components/SaldoEmDia";
 import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 export const dynamic = "force-dynamic";
@@ -106,13 +107,20 @@ async function Agora({ empresaId, resumo }: { empresaId: string; resumo: Resumo 
     gerarAlertas(empresaId).catch(() => []),
   ]);
   const fin = contasFin[0];
-  const previsao = fin ? calcularPrevisaoSaldo(fin.saldoDisponivelCentavos, fin.mediaDiariaCentavos) : null;
+  const dias = fin ? calcularPrevisaoSaldo(fin.saldoDisponivelCentavos, fin.mediaDiariaCentavos, new Date(), fin.contaPrePaga).dias : null;
+  const avisoDoSaldo = !fin
+    ? undefined
+    : contaSemSaldo(fin.saldoDisponivelCentavos, fin.contaPrePaga)
+      ? "sem saldo"
+      : dias !== null && dias <= 7
+        ? dias < 1 ? "acaba hoje" : `acaba em ${dias} dia${dias !== 1 ? "s" : ""}`
+        : undefined;
   const campanhasNoAr = unidades.reduce((t, u) => t + (u.semSaldo ? 0 : u.campanhasAtivas ?? 0), 0);
   const paradasSemSaldo = unidades.reduce((t, u) => t + (u.semSaldo ? u.campanhasAtivas ?? 0 : 0), 0);
   const gastoMes = unidades.some((u) => u.gastoMesCentavos !== null)
     ? unidades.reduce((t, u) => t + (u.gastoMesCentavos ?? 0), 0)
     : null;
-  const boostsNoAr = unidades.reduce((t, u) => t + (u.boost.ativo && !u.semSaldo ? u.boost.noAr : 0), 0);
+  const boostsNoAr = unidades.reduce((t, u) => t + (u.semSaldo ? 0 : u.boost.noAr), 0);
   const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(
     new Date(`${mesAtualEmSaoPaulo()}-01T00:00:00Z`)
   );
@@ -120,18 +128,23 @@ async function Agora({ empresaId, resumo }: { empresaId: string; resumo: Resumo 
   return (
     <>
       <div className="mt-6">
-        <FilaDeAlertas alertas={alertas} />
+        <FilaDeAlertas alertas={alertas} soMinha />
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Numero rotulo="Campanhas no ar" valor={String(campanhasNoAr)} aviso={paradasSemSaldo > 0 ? `${paradasSemSaldo} parada${paradasSemSaldo > 1 ? "s" : ""} sem saldo` : undefined} />
         <Numero rotulo={`Gasto em ${nomeMes}`} valor={gastoMes !== null ? reais(gastoMes) : "—"} />
         <Numero
           rotulo="Saldo disponível"
-          valor={fin?.saldoDisponivelCentavos != null ? reais(Math.max(fin.saldoDisponivelCentavos, 0)) : "—"}
-          aviso={previsao && previsao.dias !== null && previsao.dias <= 7 ? `acaba em ${previsao.texto}` : undefined}
+          valor={fin ? textoDoSaldo(fin.saldoDisponivelCentavos, fin.contaPrePaga) : "—"}
+          aviso={avisoDoSaldo}
         />
         <Numero rotulo="Boosts no ar" valor={String(boostsNoAr)} />
       </div>
+      {fin && fin.contaPrePaga !== false && (
+        <p className="mt-2 text-xs text-neutral-500">
+          <SaldoEmDia contaId={fin.contaId} lidoEm={fin.saldoLidoEm} />
+        </p>
+      )}
     </>
   );
 }

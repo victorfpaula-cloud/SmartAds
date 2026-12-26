@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import ModalBoostAutomatico, { type ContaBoost, type AlteracoesBoost } from "@/components/ModalBoostAutomatico";
+import { salvarBoost } from "@/lib/salvarBoost";
 import { ROTULO_ENTREGA, custoPorBoostCentavos, type TipoEntregaBoost } from "@/lib/boostRede";
 
 export interface UnidadeBoost {
@@ -38,32 +39,11 @@ export default function PainelBoost({ unidades: unidadesIniciais }: { unidades: 
       setEditando(u);
       return;
     }
-    setAviso(null);
     setTrocando(c.id);
-    try {
-      const r = await fetch(`/api/contas-meta/${c.id}/boost-automatico`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ativo: ligar,
-          publicoId: c.boost_automatico_publico_id,
-          orcamentoCentavos: c.boost_automatico_orcamento_centavos,
-          duracaoDias: c.boost_automatico_duracao_dias ?? 3,
-          tipoEntrega: c.boost_tipo_entrega ?? "engajamento",
-          postsPorDia: c.boost_posts_por_dia ?? 1,
-        }),
-      });
-      if (!r.ok) {
-        const corpo = await r.json().catch(() => ({}));
-        setAviso(corpo.erro || "Não consegui salvar. Tente de novo.");
-      } else {
-        setUnidades((atual) => atual.map((x) => (x.conta.id === c.id ? { ...x, conta: { ...x.conta, boost_automatico_ativo: ligar } } : x)));
-      }
-    } catch {
-      setAviso("Sem conexão. Tente de novo.");
-    } finally {
-      setTrocando(null);
-    }
+    const erro = await salvarBoost(c.id, { ativo: ligar });
+    setTrocando(null);
+    setAviso(erro);
+    if (!erro) setUnidades((atual) => atual.map((x) => (x.conta.id === c.id ? { ...x, conta: { ...x.conta, boost_automatico_ativo: ligar } } : x)));
   }
 
   if (unidades.length === 0) {

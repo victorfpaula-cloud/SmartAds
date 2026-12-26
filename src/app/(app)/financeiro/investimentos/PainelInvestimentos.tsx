@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { cobradaDepois } from "@/lib/financeiro/situacaoConta";
 import { reaisDigitadosParaCentavos } from "@/lib/valorEmReais";
 import { useRouter } from "next/navigation";
 import { Trash, CaretDown, CheckCircle, WarningCircle } from "@phosphor-icons/react";
@@ -217,7 +218,7 @@ function Detalhe({ u, mes, onMudou }: { u: InvestimentoUnidade; mes: string; onM
         {u.gastoMesCentavos !== null && (
           <p className="mt-2 text-[11px] text-neutral-500">
             Gasto no mês: <span className="font-semibold text-neutral-300">{reais(u.gastoMesCentavos)}</span>
-            {u.saldoCentavos !== null && (
+            {u.saldoCentavos !== null && !cobradaDepois(u.saldoCentavos, u.prePaga) && (
               <>
                 {" "}
                 · Saldo na conta: <span className="font-semibold text-neutral-300">{reais(Math.max(u.saldoCentavos, 0))}</span>

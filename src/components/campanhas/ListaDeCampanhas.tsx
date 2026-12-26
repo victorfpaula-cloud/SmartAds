@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CaretDown } from "@phosphor-icons/react";
+import AvisoDeSaldo, { type SaldoDaConta } from "@/components/AvisoDeSaldo";
 import Esqueleto from "@/components/Esqueleto";
 import Janela from "@/components/Janela";
 import JanelaNotas from "@/components/campanhas/JanelaNotas";
@@ -54,13 +55,14 @@ type JanelaAberta = { tipo: "status"; id: string; ligar: boolean } | { tipo: "or
 export default function ListaDeCampanhas({
   contaId,
   ultima,
-  semSaldo = false,
+  semSaldo: saldoZerado,
 }: {
   contaId: string;
   ultima: UltimaLista;
-  /** Conta pré-paga sem fundos: campanhas "ativas" na Meta não estão entregando. */
-  semSaldo?: boolean;
+  /** Conta pré-paga sem fundos: campanhas "ativas" na Meta não estão entregando. null = tem saldo. */
+  semSaldo: SaldoDaConta | null;
 }) {
+  const semSaldo = saldoZerado !== null;
   const [vista, setVista] = useState<Vista>(() => comeco(contaId, ultima));
   const [atualizando, setAtualizando] = useState(true);
   const [carregandoMais, setCarregandoMais] = useState(false);
@@ -218,16 +220,16 @@ export default function ListaDeCampanhas({
 
   return (
     <div className="flex flex-col gap-4">
-      {semSaldo && ativasNaMeta.length > 0 && (
-        <div className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          <p className="font-semibold">
-            {ativasNaMeta.length === 1 ? "1 campanha aparece como ativa" : `${ativasNaMeta.length} campanhas aparecem como ativas`} na Meta, mas a
-            conta está sem saldo: nada está sendo entregue.
-          </p>
-          <p className="mt-0.5 text-[13px]">
-            Quando a recarga cair, {ativasNaMeta.length === 1 ? "ela volta sozinha" : "elas voltam sozinhas"}.
-          </p>
-        </div>
+      {saldoZerado && ativasNaMeta.length > 0 && (
+        <AvisoDeSaldo
+          saldo={saldoZerado}
+          titulo={`Sem saldo, ${ativasNaMeta.length === 1 ? "1 campanha parada" : `${ativasNaMeta.length} campanhas paradas`}`}
+          detalhe={
+            ativasNaMeta.length === 1
+              ? "Ela aparece como ativa na Meta, mas não está sendo entregue. Quando a recarga cair, volta sozinha."
+              : "Elas aparecem como ativas na Meta, mas não estão sendo entregues. Quando a recarga cair, voltam sozinhas."
+          }
+        />
       )}
 
       <dl className="cartao-vidro grid grid-cols-[0.8fr_1fr_1.1fr] gap-2 px-4 py-3">

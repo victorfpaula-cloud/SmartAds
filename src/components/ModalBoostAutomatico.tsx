@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Lightning, X } from "@phosphor-icons/react";
 import DatasEspeciaisConta from "@/components/DatasEspeciaisConta";
+import { salvarBoost } from "@/lib/salvarBoost";
 import { ROTULO_ENTREGA, DESCRICAO_ENTREGA, custoPorBoostCentavos, type TipoEntregaBoost } from "@/lib/boostRede";
 
 const TIPOS: TipoEntregaBoost[] = ["engajamento", "alcance", "ambos"];
@@ -76,6 +77,7 @@ export default function ModalBoostAutomatico({
   // Começa pelo que já está salvo na conta: salvar rápido (antes da leitura extra voltar) não troca a config pelos padrões.
   const [postsPorDia, setPostsPorDia] = useState(conta.boost_posts_por_dia ?? 1);
   const [configCarregada, setConfigCarregada] = useState(false);
+  const [configFalhou, setConfigFalhou] = useState(false);
   const [soFeed, setSoFeed] = useState(false);
   const [todosOsPosts, setTodosOsPosts] = useState(false);
 
@@ -109,8 +111,8 @@ export default function ModalBoostAutomatico({
         setTodosOsPosts(Boolean(c.todosOsPosts));
         setConfigCarregada(true);
       })
-      // Sem saber o que está gravado, salvar trocaria a configuração da conta pelos padrões da tela.
-      .catch(() => setErro("Não consegui ler a configuração desta conta. Feche e abra de novo."));
+      // Sem saber o que está gravado, estes campos ficam travados e não vão no "Salvar".
+      .catch(() => setConfigFalhou(true));
   }, [conta.id]);
 
   async function salvar(evento: React.FormEvent) {
@@ -134,16 +136,16 @@ export default function ModalBoostAutomatico({
     }
 
     setSalvando(true);
-    const resposta = await fetch(`/api/contas-meta/${conta.id}/boost-automatico`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ativo, publicoId: publicoId || null, orcamentoCentavos: valorCentavos, duracaoDias, tipoEntrega, postsPorDia, ...(configCarregada ? { soFeed, todosOsPosts } : {}) }),
+    const falha = await salvarBoost(conta.id, {
+      ativo,
+      publicoId: publicoId || null,
+      orcamentoCentavos: valorCentavos,
+      duracaoDias,
+      ...(configCarregada ? { tipoEntrega, postsPorDia, soFeed, todosOsPosts } : {}),
     });
-    const corpo = await resposta.json();
     setSalvando(false);
-
-    if (!resposta.ok) {
-      setErro(corpo.erro || "Falha ao salvar.");
+    if (falha) {
+      setErro(falha);
       return;
     }
     onSalvo({
@@ -188,6 +190,13 @@ export default function ModalBoostAutomatico({
             />
             <span className="text-sm font-medium text-neutral-200">Boost automático ligado</span>
           </label>
+
+          {configFalhou && (
+            <p role="alert" className="text-xs text-warn">
+              Não consegui ler a entrega, os posts por dia e as opções do fim da lista. Elas ficam como estão; para mudar, feche e abra
+              de novo.
+            </p>
+          )}
 
           <div>
             <p className="text-xs font-semibold text-neutral-400">O que o boost entrega</p>
@@ -265,8 +274,9 @@ export default function ModalBoostAutomatico({
               <label className="text-xs font-semibold text-neutral-400">Posts por dia</label>
               <select
                 value={postsPorDia}
+                disabled={!configCarregada}
                 onChange={(e) => setPostsPorDia(Number(e.target.value))}
-                className="mt-1 h-9 w-full rounded-lg border border-white/14 bg-ink-850 px-2.5 text-sm text-neutral-100"
+                className="mt-1 h-9 w-full rounded-lg border border-white/14 bg-ink-850 px-2.5 text-sm text-neutral-100 disabled:opacity-60"
               >
                 {POSTS_POR_DIA.map((p) => (
                   <option key={p.valor} value={p.valor}>
@@ -335,7 +345,7 @@ export default function ModalBoostAutomatico({
 
           <button
             type="submit"
-            disabled={salvando || !configCarregada}
+            disabled={salvando}
             className="h-10 w-full rounded-lg bg-accent text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
           >
             {salvando ? "Salvando…" : "Salvar"}

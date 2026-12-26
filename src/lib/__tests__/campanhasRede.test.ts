@@ -24,7 +24,6 @@ function tabelaFalsa(tabela: string) {
   return q;
 }
 vi.mock("@/lib/supabase/admin", () => ({ criarClienteAdmin: () => ({ from: tabelaFalsa }) }));
-vi.mock("@/lib/boostResumo", () => ({ obterResumoBoostPorConta: async () => new Map() }));
 const listarTodasCampanhas = vi.fn();
 const listarConjuntosDaConta = vi.fn();
 vi.mock("@/lib/meta/api", () => ({

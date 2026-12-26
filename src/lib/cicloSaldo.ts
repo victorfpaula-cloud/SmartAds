@@ -3,6 +3,7 @@ import { obterInsightsRelatorio } from "@/lib/meta/api";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { mapearEmLotes } from "@/lib/lotes";
+import { SALDO_MINIMO_CENTAVOS } from "@/lib/financeiro/situacaoConta";
 
 /** Ritmo do saldo por ciclo de recarga.
  *
@@ -143,6 +144,9 @@ export function calcularCiclo(e: EntradaCiclo): ResultadoCiclo {
   const passos: string[] = [
     `Saldo de ${R(saldo)}${notaEstimado} pra durar mais ${D(restantes)} dia${restantes >= 1.5 ? "s" : ""}, até a próxima recarga (${dataBR(proxima)}).`,
   ];
+  if (saldo < SALDO_MINIMO_CENTAVOS) {
+    return { ...resultado, status: "falta", titulo: "Saldo acabou antes da próxima recarga", passos: [...passos, "Sem saldo, as campanhas param. Adicione crédito ou espere a próxima recarga."] };
+  }
   if (ritmo !== null) passos.push(`Ritmo atual: ${R(ritmo)}/dia${dura !== null ? ` — no ritmo de hoje o saldo dura ~${D(dura)} dia${dura >= 1.5 ? "s" : ""}` : ""}.`);
   passos.push(`Orçamento diário que fecha o ciclo certinho: ~${R(arredReais(ideal))}/dia (somando boost e campanhas).`);
   if (e.boost?.ativo && e.boost.orcamentoDiarioCentavos) {
@@ -164,9 +168,6 @@ export function calcularCiclo(e: EntradaCiclo): ResultadoCiclo {
   // Sem ritmo medido (dia da recarga, ou a Meta não respondeu): não dá pra dizer se falta ou sobra.
   if (ritmo === null) {
     return { ...resultado, status: "ok", titulo: "Ritmo ainda não medido", passos: [...passos, "Assim que houver um dia completo de gasto depois da recarga, o app diz se vai faltar ou sobrar."] };
-  }
-  if (saldo <= 0) {
-    return { ...resultado, status: "falta", titulo: "Saldo acabou antes da próxima recarga", passos: [...passos, "Sem saldo, as campanhas param. Adicione crédito ou espere a próxima recarga."] };
   }
   if (dura === null || (dura > restantes * 1.2 && noFim >= 2000)) {
     return {
