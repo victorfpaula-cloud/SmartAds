@@ -2,6 +2,7 @@ import { BASE_URL, ErroMetaNaoConectado, obterTokenValido } from "./token";
 import { resolverConexaoId, conexaoIdDoAtivo } from "./conexao";
 import { ErroGraphAPIException } from "./erros";
 import type { Localizacao, Publico } from "./tipos";
+import { codigoDoPost, type UsoDoPost } from "@/lib/postRepetido";
 
 type Metodo = "GET" | "POST" | "DELETE";
 
@@ -1456,6 +1457,30 @@ export async function obterCriativosPorCampanha(adAccountId: string): Promise<Ma
     }
   }
   return resultado;
+}
+
+/** Os posts do Instagram que já viraram anúncio nesta conta (os 300 anúncios mais recentes). */
+export async function postsEmCampanha(adAccountId: string): Promise<UsoDoPost[]> {
+  const anuncios = await lerLista<{
+    effective_status?: string;
+    campaign?: { name?: string };
+    adset?: { end_time?: string };
+    creative?: { effective_instagram_media_id?: string; source_instagram_media_id?: string; instagram_permalink_url?: string };
+  }>(
+    `${adAccountId}/ads`,
+    "effective_status,campaign{name},adset{end_time},creative{effective_instagram_media_id,source_instagram_media_id,instagram_permalink_url}",
+    100,
+    300
+  );
+  return anuncios.flatMap((a) => {
+    const midias = [a.creative?.effective_instagram_media_id, a.creative?.source_instagram_media_id].filter((id): id is string => !!id);
+    const codigo = codigoDoPost(a.creative?.instagram_permalink_url);
+    if (midias.length === 0 && !codigo) return [];
+    const fim = a.adset?.end_time ?? null;
+    // A Meta deixa como ativo o anúncio de uma campanha que já terminou.
+    const noAr = a.effective_status === "ACTIVE" && !(fim && new Date(fim).getTime() < Date.now());
+    return [{ midias, codigo, campanha: (a.campaign?.name ?? "sem nome").replace(/^🤖\s*/, ""), noAr, fim }];
+  });
 }
 
 export interface ConjuntoResumoMeta {

@@ -6,7 +6,7 @@ import { ChartLine } from "@phosphor-icons/react/dist/ssr";
 import { calcularPrevisaoSaldo, type NivelPrevisao } from "@/lib/financeiro/previsaoSaldo";
 import EditarSaldo from "./EditarSaldo";
 import AtualizarAgora from "./AtualizarAgora";
-import ContaQueAbre from "./ContaQueAbre";
+import ContaQueAbre, { ListaDeContas } from "./ContaQueAbre";
 import Ficha, { type ResumoDaFicha } from "@/components/Ficha";
 import AbasFinanceiro from "@/components/AbasFinanceiro";
 import SaldoEmDia from "@/components/SaldoEmDia";
@@ -249,9 +249,11 @@ export default async function FinanceiroPage({
             Nenhuma conta de anúncio ativa ainda.
           </p>
         ) : (
-          <div className="mt-6 max-sm:cartao-vidro max-sm:overflow-hidden sm:flex sm:flex-col sm:gap-3">
-            {[...contas].sort((a, b) => urgencia(b) - urgencia(a)).map((conta) => (
-              <ContaQueAbre key={conta.contaId} id={`conta-${conta.contaId}`} resumo={resumir(conta, apenasRede && semInvestimento(conta), contas.filter((c) => c.clienteNome === conta.clienteNome).length > 1)} aberta={contas.length === 1}>
+          <ListaDeContas
+            contas={[...contas].sort((a, b) => urgencia(b) - urgencia(a)).map((conta) => ({
+              id: conta.contaId,
+              ficha: (
+              <ContaQueAbre id={`conta-${conta.contaId}`} resumo={resumir(conta, apenasRede && semInvestimento(conta), contas.filter((c) => c.clienteNome === conta.clienteNome).length > 1)} aberta={contas.length === 1}>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-white/10 px-4 py-3.5 max-sm:pb-0 max-sm:pt-1 sm:border-b sm:px-5">
                   <div>
                     <p className="text-sm font-semibold text-neutral-100">{conta.contaNome}</p>
@@ -304,8 +306,9 @@ export default async function FinanceiroPage({
                   </div>
                 )}
               </ContaQueAbre>
-            ))}
-          </div>
+              ),
+            }))}
+          />
         )}
 
         <div className="cartao-vidro mt-6 overflow-hidden">
