@@ -108,14 +108,14 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "listar_campanhas",
-    descricao: "Campanhas de uma conta (nome, status, orçamento, gasto), direto da Meta. conjuntoId é o conjunto de anúncios que guarda o valor (null = o valor está dividido entre vários). Gasto null = a Meta não respondeu agora, não é zero. Use 'depois' para a próxima página.",
+    descricao: "Campanhas de uma conta (nome, status, orçamento, gasto, conversas e cliques no link), direto da Meta. spendTotal, conversas e cliques contam desde o começo da campanha; conversas = quantas pessoas começaram uma conversa pelo anúncio (WhatsApp, Direct ou Messenger), não cada mensagem trocada. conjuntoId é o conjunto de anúncios que guarda o valor (null = o valor está dividido entre vários). Gasto, conversas ou cliques null = a Meta não respondeu agora, não é zero. Use 'depois' para a próxima página.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA, depois: { type: "string", description: "Cursor da página seguinte." } }, ["empresa_id", "conta_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/campanhas/status${qs({ contaId: uuid(a, "conta_id"), after: texto(a, "depois", false) })}`, empresaId: uuid(a, "empresa_id") }),
   },
   {
     nome: "ver_resultado_24h",
-    descricao: "Resultado de tráfego pago de hoje e ontem de uma conta, e por campanha no ar.",
+    descricao: "Resultado de tráfego pago de hoje e ontem de uma conta (gasto, alcance, curtidas, conversas iniciadas, cliques no link etc.), e por campanha no ar.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/resultado-24h${qs({ contaId: uuid(a, "conta_id") })}`, empresaId: uuid(a, "empresa_id") }),

@@ -3,14 +3,15 @@ import { adicionarDias } from "@/lib/tempoSaoPaulo";
 
 /** O gráfico da evolução de uma unidade: um ponto por dia ou por semana, a partir do histórico diário. */
 
-export type Medida = "gasto" | "alcance" | "engajamentos" | "conversas";
+export type Medida = "gasto" | "alcance" | "engajamentos" | "conversas" | "cliques";
 
 export const MEDIDAS: Record<Medida, { nome: string; unidade: string; ler: (m: MetricaDiaria) => number | null; soma: boolean }> = {
   gasto: { nome: "Gasto", unidade: "", ler: (m) => m.gastoCentavos / 100, soma: true },
   // Alcance de dias diferentes não se soma (é a mesma pessoa de novo): na semana vale a média por dia.
   alcance: { nome: "Alcance", unidade: "pessoas", ler: (m) => m.alcance, soma: false },
   engajamentos: { nome: "Engajamentos", unidade: "engajamentos", ler: (m) => m.engajamentos, soma: true },
-  conversas: { nome: "Conversas", unidade: "conversas", ler: (m) => m.conversas, soma: true },
+  conversas: { nome: "Mensagens", unidade: "mensagens", ler: (m) => m.conversas, soma: true },
+  cliques: { nome: "Cliques no link", unidade: "cliques", ler: (m) => m.cliques, soma: true },
 };
 
 export interface Ponto {

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { FilePdf } from "@phosphor-icons/react";
-import type { DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
+import type { CampanhaRelatorioAds, DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
+import { usePreferencia } from "@/components/usePreferencia";
+import { O_QUE_E_MENSAGEM } from "@/lib/mensagensECliques";
 import { baixarPdfRelatorioAds, montarKpis, inteiro, reais, type CartaoKpi } from "@/lib/relatorioAdsPdf";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
 import type { DadosGeraisRede } from "@/lib/dadosGeraisRede";
@@ -30,6 +32,8 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
   const [contaId, setContaId] = useState(contaInicial ?? contas[0]?.id ?? "");
   const [dias, setDias] = useState(30);
   const [organico, setOrganico] = useState(false);
+  // Escolha à parte da lista de campanhas: o que se vê no app nem sempre é o que vai para a unidade.
+  const [comMensagens, setComMensagens] = usePreferencia("smartads-mensagens-cliques-relatorio", true);
   const [visao, setVisao] = useState<Visao>("completo");
   const [dadosGerais, setDadosGerais] = useState<DadosGeraisRede | null>(null);
   const [dados, setDados] = useState<DadosRelatorioAds | null>(null);
@@ -107,7 +111,7 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
       // Eventos registrados na unidade no período (ficam no PDF).
       const r = await fetch(`/api/unidade-eventos?contaId=${encodeURIComponent(dados.conta.contaId)}&desde=${dados.periodo.desde}&ate=${dados.periodo.ate}`);
       const corpo = await r.json().catch(() => ({}));
-      await baixarPdfRelatorioAds(dados, r.ok ? (corpo.eventos ?? []) : []);
+      await baixarPdfRelatorioAds(dados, { eventos: r.ok ? (corpo.eventos ?? []) : [], comMensagens });
     } catch {
       setErro("Não consegui gerar o PDF. Tente de novo.");
     } finally {
@@ -185,33 +189,24 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
         ))}
       </div>
 
-      {visao !== "gerais" && <label className="cartao-vidro flex cursor-pointer items-center justify-between gap-4 px-4 py-3.5">
-        <span>
-          <span className="block text-sm font-semibold text-neutral-200">Mostrar dados orgânicos</span>
-          <span className="block text-xs text-neutral-500">
-            Separa o que veio sozinho (orgânico) do que veio pelo tráfego pago.
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={organico}
-          onChange={(e) => setOrganico(e.target.checked)}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className={`relative h-6 w-11 shrink-0 rounded-full border transition ${
-            organico ? "border-accent bg-accent" : "border-white/15 bg-white/10"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-accent shadow transition-all ${
-              organico ? "left-[22px]" : "left-0.5"
-            }`}
+      {visao !== "gerais" && (
+        <div className="cartao-vidro divide-y divide-white/[0.07]">
+          <Mostrar
+            titulo="Mostrar dados orgânicos"
+            detalhe="Separa o que veio sozinho (orgânico) do que veio pelo tráfego pago."
+            ligado={organico}
+            onTrocar={setOrganico}
           />
-        </span>
-      </label>}
+          {visao === "completo" && (
+            <Mostrar
+              titulo="Mostrar mensagens e cliques"
+              detalhe={`No total e em cada campanha, na tela e no PDF. ${O_QUE_E_MENSAGEM}`}
+              ligado={comMensagens}
+              onTrocar={setComMensagens}
+            />
+          )}
+        </div>
+      )}
 
       {erro && <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{erro}</div>}
 
@@ -237,16 +232,45 @@ export default function PainelRelatorioAds({ contas, contaInicial, ehFranquia = 
 
       {visao !== "gerais" && dados && (
         <div className={carregando ? "flex flex-col gap-5 opacity-50 transition" : "flex flex-col gap-5 transition"}>
-          {visao === "curtidas" ? <RelatorioCurtidas dados={dados} /> : <Relatorio dados={dados} />}
+          {visao === "curtidas" ? <RelatorioCurtidas dados={dados} /> : <Relatorio dados={dados} comMensagens={comMensagens} />}
         </div>
       )}
     </div>
   );
 }
 
-function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
-  const kpis = montarKpis(dados);
+function Mostrar({ titulo, detalhe, ligado, onTrocar }: { titulo: string; detalhe: string; ligado: boolean; onTrocar: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3.5">
+      <span>
+        <span className="block text-sm font-semibold text-neutral-200">{titulo}</span>
+        <span className="block text-xs text-neutral-500">{detalhe}</span>
+      </span>
+      <input type="checkbox" role="switch" checked={ligado} onChange={(e) => onTrocar(e.target.checked)} className="peer sr-only" />
+      <span
+        aria-hidden
+        className={`relative h-6 w-11 shrink-0 rounded-full border transition ${ligado ? "border-accent bg-accent" : "border-white/15 bg-white/10"}`}
+      >
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-accent shadow transition-all ${ligado ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+    </label>
+  );
+}
+
+function Relatorio({ dados, comMensagens }: { dados: DadosRelatorioAds; comMensagens: boolean }) {
+  const kpis = montarKpis(dados, comMensagens);
   const serie = dados.serieDiaria.map((d) => ({ ...d, rotulo: formatarDiaExibicao(d.dia) }));
+  const colunas: Array<{ nome: string; curto?: string; ler: (c: CampanhaRelatorioAds) => string }> = [
+    { nome: "Alcance", ler: (c) => inteiro(c.alcance) },
+    { nome: "Engajamentos", curto: "Engaj.", ler: (c) => inteiro(c.engajamentos) },
+    ...(comMensagens
+      ? [
+          { nome: "Mensagens", ler: (c: CampanhaRelatorioAds) => (c.conversas === undefined ? "—" : inteiro(c.conversas)) },
+          { nome: "Cliques no link", curto: "Cliques", ler: (c: CampanhaRelatorioAds) => inteiro(c.cliquesNoLink) },
+        ]
+      : []),
+    { nome: "Investido", ler: (c) => reais(c.gasto) },
+  ];
 
   return (
     <>
@@ -299,7 +323,8 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
 
       <Bloco titulo="Resultado do tráfego" kpis={kpis.destaque} />
       <Bloco titulo="Engajamento" kpis={kpis.engajamento} />
-      <Bloco titulo="Investimento e cliques" kpis={kpis.custos} />
+      {kpis.mensagens.length > 0 && <Bloco titulo="Mensagens e cliques" kpis={kpis.mensagens} />}
+      <Bloco titulo="Investimento" kpis={kpis.custos} />
 
       {dados.instagram && (
         <Bloco
@@ -322,37 +347,46 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
       )}
 
       {dados.campanhas.length > 0 && (
-        <div className="cartao-vidro overflow-x-auto p-5">
+        <div className="cartao-vidro p-5 sm:overflow-x-auto">
           <h3 className="text-sm font-semibold text-neutral-200">Campanhas</h3>
-          <table className="mt-3 w-full min-w-[480px] text-left text-[13px]">
+          {/* Celular: os números embaixo do nome, sem rolar de lado. */}
+          <ul className="mt-1 divide-y divide-white/[0.07] sm:hidden">
+            {dados.campanhas.map((c, i) => (
+              <li key={i} className="py-3 last:pb-0">
+                <NomeDaCampanha c={c} />
+                <dl className="mt-2 grid grid-cols-3 gap-x-3 gap-y-2">
+                  {colunas.map((col) => (
+                    <div key={col.nome}>
+                      <dt className="text-xs text-neutral-500">{col.nome}</dt>
+                      <dd className="text-sm font-semibold tabular-nums text-neutral-200">{col.ler(c)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <table className="mt-3 hidden w-full text-left text-[13px] sm:table">
             <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
               <tr>
                 <th className="py-2 font-medium">Campanha</th>
-                <th className="py-2 text-right font-medium">Alcance</th>
-                <th className="py-2 text-right font-medium">Engaj.</th>
-                <th className="py-2 text-right font-medium">Cliques</th>
-                <th className="py-2 text-right font-medium">Investido</th>
+                {colunas.map((col) => (
+                  <th key={col.nome} className="py-2 pl-3 text-right font-medium">
+                    {col.curto ?? col.nome}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {dados.campanhas.map((c, i) => (
                 <tr key={i} className="border-t border-white/5 text-neutral-300">
                   <td className="py-2.5 pr-3">
-                    <div className="flex items-center gap-2.5">
-                      {c.thumbnailUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={c.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-md border border-white/10 object-cover" />
-                      )}
-                      <div className="min-w-0 max-w-[240px]">
-                        <p className="truncate">{c.nome}</p>
-                        {c.legenda && <p className="truncate text-[11px] text-neutral-500">“{c.legenda}”</p>}
-                      </div>
-                    </div>
+                    <NomeDaCampanha c={c} />
                   </td>
-                  <td className="py-2.5 text-right tabular-nums">{inteiro(c.alcance)}</td>
-                  <td className="py-2.5 text-right tabular-nums">{inteiro(c.engajamentos)}</td>
-                  <td className="py-2.5 text-right tabular-nums">{inteiro(c.cliquesNoLink)}</td>
-                  <td className="py-2.5 text-right tabular-nums">{reais(c.gasto)}</td>
+                  {colunas.map((col) => (
+                    <td key={col.nome} className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums">
+                      {col.ler(c)}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
@@ -367,6 +401,22 @@ function Relatorio({ dados }: { dados: DadosRelatorioAds }) {
       )}
 
     </>
+  );
+}
+
+/** Foto, nome e legenda de uma campanha do relatório. */
+function NomeDaCampanha({ c }: { c: CampanhaRelatorioAds }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {c.thumbnailUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={c.thumbnailUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-md border border-white/10 object-cover" />
+      )}
+      <div className="min-w-0 sm:max-w-[240px]">
+        <p className="truncate text-[13px] text-neutral-200">{c.nome}</p>
+        {c.legenda && <p className="truncate text-[11px] text-neutral-500">“{c.legenda}”</p>}
+      </div>
+    </div>
   );
 }
 

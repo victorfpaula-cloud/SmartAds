@@ -3,6 +3,7 @@ import { obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/a
 import { comContaMeta } from "@/lib/meta/conexao";
 import { mapearEmLotes } from "@/lib/lotes";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
+import { cliquesNoLinkDe, conversasDe } from "@/lib/mensagensECliques";
 
 /** Histórico diário dos anúncios de cada conta (smartads_metricas_diarias). Só números: uma linha por
  * conta por dia LIDO, com zeros quando nada rodou. Um dia sem linha é um dia que não foi lido. */
@@ -65,9 +66,9 @@ export function somarPorDia(linhas: LinhaInsightRelatorio[], comAlcance: boolean
     m.gastoCentavos += Math.round(num(l.spend) * 100);
     if (m.alcance !== null) m.alcance += num(l.reach);
     m.impressoes += num(l.impressions);
-    m.cliques += num(l.inline_link_clicks) || acao(l, "link_click");
+    m.cliques += cliquesNoLinkDe(l);
     m.engajamentos += acao(l, "post_engagement");
-    m.conversas += acao(l, "onsite_conversion.messaging_conversation_started_7d");
+    m.conversas += conversasDe(l);
     porDia.set(l.date_start, m);
   }
   return [...porDia.values()].sort((a, b) => a.dia.localeCompare(b.dia));

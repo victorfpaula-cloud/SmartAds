@@ -6,6 +6,7 @@ import { CaretDown } from "@phosphor-icons/react";
 import AvisoDeSaldo, { type SaldoDaConta } from "@/components/AvisoDeSaldo";
 import Esqueleto from "@/components/Esqueleto";
 import Janela from "@/components/Janela";
+import ChaveDeMensagens, { useMostraMensagens } from "@/components/campanhas/ChaveDeMensagens";
 import JanelaNotas from "@/components/campanhas/JanelaNotas";
 import JanelaOrcamento from "@/components/campanhas/JanelaOrcamento";
 import {
@@ -19,6 +20,7 @@ import {
   type GrupoDaLista,
 } from "@/lib/campanhasExibicao";
 import type { CampanhaDaLista, UltimaLista } from "@/lib/listaDeCampanhas";
+import { custoDeCada } from "@/lib/mensagensECliques";
 
 interface Vista {
   campanhas: CampanhaDaLista[];
@@ -74,6 +76,8 @@ export default function ListaDeCampanhas({
   const [abertos, setAbertos] = useState<ReadonlySet<GrupoDaLista>>(new Set());
   // Mexidas nesta visita ficam onde estão: a que a pessoa acabou de pausar não some pra dentro das pausadas.
   const [mexidas, setMexidas] = useState<ReadonlyMap<string, GrupoDaLista>>(new Map());
+
+  const [comMensagens] = useMostraMensagens();
 
   const naTela = useRef(vista);
   const leitura = useRef(0);
@@ -209,6 +213,7 @@ export default function ListaDeCampanhas({
   const aberta = janela ? campanhas.find((c) => c.id === janela.id) ?? null : null;
 
   const comuns = {
+    comMensagens,
     semSaldo,
     atualizando,
     aplicando,
@@ -232,15 +237,18 @@ export default function ListaDeCampanhas({
         />
       )}
 
-      <dl className="cartao-vidro grid grid-cols-[0.8fr_1fr_1.1fr] gap-2 px-4 py-3">
-        <Numero
-          rotulo="No ar"
-          valor={nadaAinda ? espera : String(ativas.length)}
-          detalhe={semSaldo && ativasNaMeta.length > 0 ? `${ativasNaMeta.length} sem saldo` : undefined}
-        />
-        <Numero rotulo="Por dia" valor={nadaAinda || (faltaValor && atualizando) ? espera : porDia > 0 ? reais(porDia) : "—"} />
-        <Numero rotulo="No mês" valor={gastoMes ?? espera} />
-      </dl>
+      <div className="cartao-vidro divide-y divide-white/[0.07] px-4">
+        <dl className="grid grid-cols-[0.8fr_1fr_1.1fr] gap-2 py-3">
+          <Numero
+            rotulo="No ar"
+            valor={nadaAinda ? espera : String(ativas.length)}
+            detalhe={semSaldo && ativasNaMeta.length > 0 ? `${ativasNaMeta.length} sem saldo` : undefined}
+          />
+          <Numero rotulo="Por dia" valor={nadaAinda || (faltaValor && atualizando) ? espera : porDia > 0 ? reais(porDia) : "—"} />
+          <Numero rotulo="No mês" valor={gastoMes ?? espera} />
+        </dl>
+        <ChaveDeMensagens className="min-h-[52px] py-2" />
+      </div>
 
       {erro ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
@@ -400,6 +408,8 @@ function JanelaDeStatus({
 
 interface PropsDaLista {
   campanhas: CampanhaDaLista[];
+  /** Mostra as mensagens e os cliques de cada campanha. */
+  comMensagens: boolean;
   semSaldo: boolean;
   atualizando: boolean;
   aplicando: ReadonlyMap<string, string | null>;
@@ -413,8 +423,15 @@ interface PropsDaLista {
 function partes(c: CampanhaDaLista, p: PropsDaLista) {
   const status = statusDaCampanha(c);
   const espera = c.guardada && p.atualizando ? "…" : "—";
+  const gasto = c.spendTotal !== null ? Number(c.spendTotal) : null;
+  const resultado = (rotulo: string, quantos: number | null) => {
+    const cada = custoDeCada(gasto, quantos);
+    return { rotulo, quantos: quantos === null ? espera : quantos.toLocaleString("pt-BR"), cada: cada === null ? null : `${emReais(cada)} cada` };
+  };
   return {
     status,
+    // Desde o começo da campanha, como o "Gasto total": é dele que sai o custo de cada um.
+    resultados: p.comMensagens ? [resultado("Mensagens", c.conversas), resultado("Cliques no link", c.cliques)] : [],
     // A chave já vai para o lado pedido; se a Meta recusar, ela volta e a linha diz por quê.
     ativa: (p.aplicando.get(c.id) ?? c.effective_status) === "ACTIVE",
     aplicando: p.aplicando.has(c.id),
@@ -426,7 +443,7 @@ function partes(c: CampanhaDaLista, p: PropsDaLista) {
     // Enquanto o valor não chega não dá pra saber se ele é por dia ou total.
     sabeValor: !!(c.orcamentoDiarioCentavos || c.orcamentoVitalicioCentavos) || !c.guardada,
     gastoMes: c.gastoMesReais !== null ? emReais(c.gastoMesReais) : espera,
-    gastoTotal: c.spendTotal !== null ? emReais(Number(c.spendTotal)) : espera,
+    gastoTotal: gasto !== null ? emReais(gasto) : espera,
     esperandoFoto: !!c.guardada && p.atualizando,
   };
 }
@@ -475,9 +492,9 @@ const Selo = ({ cor, children }: { cor: string; children: ReactNode }) => (
 
 const BOTAO = "min-h-[40px] rounded-full border border-white/10 bg-white/[0.06] px-3.5 text-[13px] font-semibold disabled:opacity-40";
 
-const CELULA = "px-3 py-3 first:pl-4 last:pr-4";
-
 function Campanhas(p: PropsDaLista) {
+  // Com mensagens e cliques são duas colunas a mais: o espaço entre elas encolhe para caber na unidade.
+  const celula = `${p.comMensagens ? "px-2.5" : "px-3"} py-3 first:pl-4 last:pr-4`;
   return (
     <div className="cartao-vidro overflow-hidden">
       {/* Celular: uma ficha por campanha, sem rolagem lateral. */}
@@ -526,6 +543,13 @@ function Campanhas(p: PropsDaLista) {
                   <dt className="text-xs text-neutral-500">Gasto total</dt>
                   <dd className="font-semibold text-neutral-300">{x.gastoTotal}</dd>
                 </div>
+                {x.resultados.map((r) => (
+                  <div key={r.rotulo}>
+                    <dt className="text-xs text-neutral-500">{r.rotulo}</dt>
+                    <dd className="font-semibold text-neutral-100">{r.quantos}</dd>
+                    {r.cada && <dd className="text-xs text-neutral-500">{r.cada}</dd>}
+                  </div>
+                ))}
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => p.aoMudarValor(c)} disabled={x.aplicando || !x.sabeValor} className={`${BOTAO} text-accent-strong`}>
@@ -547,14 +571,20 @@ function Campanhas(p: PropsDaLista) {
 
       {/* Computador: cabe inteira também dentro da unidade, que é mais estreita. */}
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[680px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-white/10 text-xs uppercase tracking-wide text-neutral-500">
-              <th className={`${CELULA} font-medium`}>Campanha</th>
-              <th className={`${CELULA} font-medium`}>Status</th>
-              <th className={`${CELULA} font-medium`}>Orçamento</th>
-              <th className={`${CELULA} whitespace-nowrap font-medium`}>Gasto no mês</th>
-              <th className={`${CELULA} font-medium`}>
+              <th className={`${celula} w-full font-medium`}>Campanha</th>
+              <th className={`${celula} font-medium`}>Status</th>
+              <th className={`${celula} font-medium`}>Orçamento</th>
+              <th className={`${celula} whitespace-nowrap font-medium`}>Gasto no mês</th>
+              {p.comMensagens && (
+                <>
+                  <th className={`${celula} font-medium`}>Mensagens</th>
+                  <th className={`${celula} font-medium`}>Cliques</th>
+                </>
+              )}
+              <th className={`${celula} font-medium`}>
                 <span className="sr-only">Ações</span>
               </th>
             </tr>
@@ -565,12 +595,12 @@ function Campanhas(p: PropsDaLista) {
               const temValor = x.valor !== "…" && x.valor !== "—";
               return (
                 <tr key={c.id}>
-                  <td className={CELULA}>
+                  <td className={celula}>
                     <div className="flex items-center gap-3">
                       <Foto c={c} esperando={x.esperandoFoto} />
-                      <div className="min-w-0">
+                      <div className="min-w-[120px]">
                         <p className="font-medium text-neutral-100">{c.name}</p>
-                        {c.criativo?.legenda && <p className="mt-0.5 max-w-[260px] truncate text-xs text-neutral-400">“{c.criativo.legenda}”</p>}
+                        {c.criativo?.legenda && <p className="mt-0.5 w-0 min-w-full truncate text-xs text-neutral-400">“{c.criativo.legenda}”</p>}
                         <p className="mt-0.5 text-xs text-neutral-500">
                           {tipoDaCampanha(c)}
                           {x.periodo ? ` · ${x.periodo}` : ""}
@@ -578,7 +608,7 @@ function Campanhas(p: PropsDaLista) {
                       </div>
                     </div>
                   </td>
-                  <td className={CELULA}>
+                  <td className={celula}>
                     {x.status.clicavel ? (
                       <div className="flex items-center gap-2.5">
                         <Chave c={c} ligada={x.ativa} ocupada={x.aplicando} aoTocar={() => p.aoTocarChave(c)} />
@@ -597,7 +627,7 @@ function Campanhas(p: PropsDaLista) {
                       </p>
                     )}
                   </td>
-                  <td className={`${CELULA} whitespace-nowrap`}>
+                  <td className={`${celula} whitespace-nowrap`}>
                     <p className="text-neutral-200">
                       {x.valor}
                       {temValor && <span className="text-xs text-neutral-500">{x.total ? " no total" : " por dia"}</span>}
@@ -612,12 +642,18 @@ function Campanhas(p: PropsDaLista) {
                       Mudar
                     </button>
                   </td>
-                  <td className={`${CELULA} whitespace-nowrap`}>
+                  <td className={`${celula} whitespace-nowrap`}>
                     <p className="text-neutral-200">{x.gastoMes}</p>
                     <p className="mt-0.5 text-xs text-neutral-500">{x.gastoTotal} no total</p>
                   </td>
-                  <td className={`${CELULA} text-right`}>
-                    <div className="flex justify-end gap-3">
+                  {x.resultados.map((r) => (
+                    <td key={r.rotulo} className={`${celula} whitespace-nowrap`}>
+                      <p className="text-neutral-200">{r.quantos}</p>
+                      {r.cada && <p className="mt-0.5 text-xs text-neutral-500">{r.cada}</p>}
+                    </td>
+                  ))}
+                  <td className={`${celula} text-right`}>
+                    <div className={`flex justify-end ${p.comMensagens ? "flex-col items-end gap-1" : "gap-3"}`}>
                       <button
                         type="button"
                         onClick={() => p.aoAbrirNotas(c)}

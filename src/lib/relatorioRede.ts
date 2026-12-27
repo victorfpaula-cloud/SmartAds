@@ -6,6 +6,7 @@ import { mesDoRelatorio, type MesRelatorio } from "@/lib/relatorioMensal";
 import { enviarEmail } from "@/lib/email/resend";
 import { diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { ehCampanhaDeExpansao } from "@/lib/dadosGeraisRede";
+import { textoDoPdf } from "@/lib/textoDoPdf";
 
 /** Relatório mensal da REDE (pra franqueadora): um PDF só, comparando todas as unidades.
  *
@@ -147,7 +148,7 @@ export async function montarPdfRede(empresaNome: string, mes: MesRelatorio, linh
     doc.setFontSize(tam);
     doc.setTextColor(...cor);
     // A fonte do PDF (Helvetica) só tem Latin-1: emoji (ex.: o 🤖 do nome das campanhas) virava lixo.
-    doc.text(t.replace(/[^\u0000-\u00FF]/g, "").replace(/\s{2,}/g, " ").trim(), x, yy, { align: alinhar });
+    doc.text(textoDoPdf(t), x, yy, { align: alinhar });
   };
 
   const ok = linhas.filter((l) => !l.erro);

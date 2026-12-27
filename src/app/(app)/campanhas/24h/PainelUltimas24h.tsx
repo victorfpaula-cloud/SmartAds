@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CaretDown, ArrowsClockwise } from "@phosphor-icons/react";
+import ChaveDeMensagens, { useMostraMensagens } from "@/components/campanhas/ChaveDeMensagens";
 import { pedir } from "@/lib/pedir";
 import type { Totais24h } from "@/app/api/resultado-24h/route";
 
@@ -63,12 +64,23 @@ function Quadro({ hoje, ontem }: { hoje: Totais24h; ontem: Totais24h }) {
   );
 }
 
+/** Abaixo do quadro, e não em mais duas colunas dele: no celular não caberiam. */
+function MensagensECliques({ hoje, ontem }: { hoje: Totais24h; ontem: Totais24h }) {
+  return (
+    <p className="mt-1.5 text-xs text-neutral-400">
+      Mensagens: <strong className="text-neutral-200">{I(hoje.conversas)}</strong> hoje, {I(ontem.conversas)} ontem · Cliques no link:{" "}
+      <strong className="text-neutral-200">{I(hoje.cliques)}</strong> hoje, {I(ontem.cliques)} ontem
+    </p>
+  );
+}
+
 /** Uma unidade de cada vez, buscada aos poucos (3 juntas) pra não esperar a rede inteira. */
 export default function PainelUltimas24h({ unidades }: { unidades: Array<{ contaId: string; nome: string }> }) {
   const [estados, setEstados] = useState<Record<string, Estado>>({});
   const [faltam, setFaltam] = useState(unidades.length);
   const [aberta, setAberta] = useState<string | null>(null);
   const [rodada, setRodada] = useState(0);
+  const [comMensagens] = useMostraMensagens();
 
   useEffect(() => {
     let cancelado = false;
@@ -102,8 +114,9 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
         engajamentos: t.engajamentos + r[k].engajamentos,
         visitas: t.visitas + r[k].visitas,
         cliques: t.cliques + r[k].cliques,
+        conversas: t.conversas + r[k].conversas,
       }),
-      { gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0 }
+      { gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0, conversas: 0 }
     );
   const rede = unidades.length > 1;
   const semNumeros = unidades.length - comNumeros.length;
@@ -111,10 +124,12 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
 
   return (
     <div className="flex flex-col gap-3">
+      <ChaveDeMensagens className="cartao-vidro min-h-[52px] px-4 py-2" />
       {rede && (
         <div className="cartao-vidro p-4">
           <p className="mb-2 text-[15px] font-bold text-neutral-100">Rede</p>
           <Quadro hoje={soma("hoje")} ontem={soma("ontem")} />
+          {comMensagens && <MensagensECliques hoje={soma("hoje")} ontem={soma("ontem")} />}
           {faltam === 0 && semNumeros > 0 && (
             <p className="mt-2 text-sm text-warn">
               {semNumeros === 1 ? "Falta 1 unidade" : `Faltam ${semNumeros} unidades`} nesta soma: a leitura falhou.
@@ -160,6 +175,7 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
               {r && (
                 <div className="mt-2">
                   <Quadro hoje={r.hoje} ontem={r.ontem} />
+                  {comMensagens && <MensagensECliques hoje={r.hoje} ontem={r.ontem} />}
                 </div>
               )}
               {aberto && r && quantas > 0 && (
@@ -182,6 +198,7 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
                           <p className="mt-1 text-[13px] text-neutral-300">
                             Desde que entrou no ar: <strong>{R(c.desdeInicio.gasto)}</strong> · {I(c.desdeInicio.alcance)} alcançados ·{" "}
                             <strong>{I(c.desdeInicio.curtidas)} curtidas</strong> · {I(c.desdeInicio.engajamentos)} engajamentos
+                            {comMensagens && ` · ${I(c.desdeInicio.conversas)} mensagens · ${I(c.desdeInicio.cliques)} cliques no link`}
                           </p>
                         </div>
                       </li>

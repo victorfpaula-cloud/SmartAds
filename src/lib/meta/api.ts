@@ -1193,6 +1193,9 @@ export interface LinhaInsight {
   cpm?: string;
   cpc?: string;
   ctr?: string;
+  /** Só com `comAcoes`. */
+  inline_link_clicks?: string;
+  actions?: AcaoInsight[];
   account_id?: string;
   account_name?: string;
   date_start?: string;
@@ -1211,12 +1214,14 @@ export async function obterInsightsConta(
     /** Sem isso, cada linha vem separada por dia (bom pro gráfico). Passar `false` agrega tudo
      * num único total por conta/campanha — usado no resumo do relatório, que quer só o total. */
     porDia?: boolean;
+    /** Pede também os cliques no link e a lista `actions` (mensagens etc.). */
+    comAcoes?: boolean;
   } = {}
 ): Promise<LinhaInsight[]> {
   const dados = await chamar<{ data: LinhaInsight[] }>(`${adAccountId}/insights`, {
     query: {
       level: opcoes.nivel ?? "campaign",
-      fields: CAMPOS_INSIGHTS,
+      fields: CAMPOS_INSIGHTS + (opcoes.comAcoes ? ",inline_link_clicks,actions" : ""),
       ...(opcoes.intervalo
         ? { time_range: { since: opcoes.intervalo.desde, until: opcoes.intervalo.ate } }
         : { date_preset: opcoes.datePreset ?? "last_7d" }),

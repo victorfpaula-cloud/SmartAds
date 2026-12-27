@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { campanhaAtivaAgora, listarTodasCampanhas, obterCriativosPorCampanha, obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/api";
 import { comContaMeta } from "@/lib/meta/conexao";
+import { conversasDe } from "@/lib/mensagensECliques";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +16,13 @@ export interface Totais24h {
   engajamentos: number;
   visitas: number;
   cliques: number;
+  /** Conversas que começaram pelo anúncio. */
+  conversas: number;
 }
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const acao = (l: LinhaInsightRelatorio, f: (t: string) => boolean) => (l.actions ?? []).filter((a) => f(a.action_type)).reduce((t, a) => t + num(a.value), 0);
-const zero = (): Totais24h => ({ gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0 });
+const zero = (): Totais24h => ({ gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0, conversas: 0 });
 function somar(linhas: LinhaInsightRelatorio[]): Totais24h {
   const t = zero();
   for (const l of linhas) {
@@ -30,6 +33,7 @@ function somar(linhas: LinhaInsightRelatorio[]): Totais24h {
     t.engajamentos += acao(l, (x) => x === "post_engagement");
     t.visitas += acao(l, (x) => /profile_visit/i.test(x));
     t.cliques += num(l.inline_link_clicks) || acao(l, (x) => x === "link_click");
+    t.conversas += conversasDe(l);
   }
   return t;
 }

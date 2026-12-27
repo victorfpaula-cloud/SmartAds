@@ -1,5 +1,7 @@
-import type { DadosRelatorioAds, TotaisAds } from "@/lib/relatorioAds";
+import type { CampanhaRelatorioAds, DadosRelatorioAds, TotaisAds } from "@/lib/relatorioAds";
+import { custoDeCada } from "@/lib/mensagensECliques";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
+import { textoDoPdf } from "@/lib/textoDoPdf";
 
 // Gera o PDF do relatório de tráfego no navegador (jsPDF carregado só na hora do clique, pra não
 // pesar o resto do app). Mesma paleta escura/índigo da tela: fundo "ink", cards em vidro, acento
@@ -29,8 +31,17 @@ export interface CartaoKpi {
   valor: string;
 }
 
-export function montarKpis(dados: DadosRelatorioAds): { destaque: CartaoKpi[]; engajamento: CartaoKpi[]; custos: CartaoKpi[] } {
+/** `comMensagens`: a chave "Mostrar mensagens e cliques" da tela. Sem ela (o relatório automático por e-mail)
+ * os números são os de sempre. */
+export function montarKpis(
+  dados: DadosRelatorioAds,
+  comMensagens?: boolean
+): { destaque: CartaoKpi[]; engajamento: CartaoKpi[]; mensagens: CartaoKpi[]; custos: CartaoKpi[] } {
   const t: TotaisAds = dados.totais;
+  const cada = (quantos: number | undefined) => {
+    const custo = custoDeCada(t.gasto, quantos);
+    return custo === null ? "—" : reais(custo);
+  };
   // Só o que os anúncios trouxeram (o total da conta aparece na seção do Instagram).
   const perfil = t.visitasPerfilAnuncios ?? null;
   return {
@@ -49,9 +60,17 @@ export function montarKpis(dados: DadosRelatorioAds): { destaque: CartaoKpi[]; e
       { rotulo: "Compartilhamentos", valor: inteiro(t.compartilhamentos) },
       { rotulo: "Salvamentos", valor: inteiro(t.salvamentos) },
     ],
+    mensagens: comMensagens
+      ? [
+          { rotulo: "Mensagens recebidas", valor: t.conversas === undefined ? "—" : inteiro(t.conversas) },
+          { rotulo: "Custo por mensagem", valor: cada(t.conversas) },
+          { rotulo: "Cliques no link", valor: inteiro(t.cliquesNoLink) },
+          { rotulo: "Custo por clique", valor: cada(t.cliquesNoLink) },
+        ]
+      : [],
     custos: [
       { rotulo: "Investido", valor: reais(t.gasto) },
-      { rotulo: "Cliques no link", valor: inteiro(t.cliquesNoLink) },
+      ...(comMensagens === undefined ? [{ rotulo: "Cliques no link", valor: inteiro(t.cliquesNoLink) }] : []),
       { rotulo: "CTR", valor: `${decimal(t.ctr)}%` },
       { rotulo: "CPM", valor: reais(t.cpm) },
     ],
@@ -65,6 +84,8 @@ export interface OpcoesPdfRelatorio {
   titulo?: string;
   /** Eventos registrados na unidade no período (data AAAA-MM-DD), saem numa seção própria. */
   eventos?: Array<{ data: string; texto: string }>;
+  /** Ver montarKpis. */
+  comMensagens?: boolean;
 }
 
 /** Monta o PDF (funciona no navegador e no servidor). */
@@ -102,8 +123,7 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
     doc.setFont("helvetica", negrito ? "bold" : "normal");
     doc.setFontSize(tam);
     doc.setTextColor(...cor);
-    // A fonte do PDF (Helvetica) só tem Latin-1: emoji (ex.: o 🤖 do nome das campanhas) virava lixo.
-    doc.text(t.replace(/[^\u0000-\u00FF]/g, "").replace(/\s{2,}/g, " ").trim(), x, yy, { align: alinhar });
+    doc.text(textoDoPdf(t), x, yy, { align: alinhar });
   };
   const cartao = (x: number, yy: number, w: number, h: number) => {
     doc.setFillColor(...COR.card);
@@ -155,7 +175,7 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
   texto(`${formatarDiaExibicao(dados.periodo.desde)} a ${formatarDiaExibicao(dados.periodo.ate)}`, L - M - 16, y + 58, 8.5, COR.suave, false, "right");
   y += 90;
 
-  const kpis = montarKpis(dados);
+  const kpis = montarKpis(dados, opcoes.comMensagens);
 
   // "Visualizações" sai do PDF (pedido do dono: o número não era claro).
   const organicoPdf = (dados.organico ?? []).filter((i) => i.chave !== "visualizacoes");
@@ -203,7 +223,11 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
   linhaKpis(kpis.destaque);
   titulo("Engajamento");
   linhaKpis(kpis.engajamento);
-  titulo("Investimento e cliques");
+  if (kpis.mensagens.length > 0) {
+    titulo("Mensagens e cliques");
+    linhaKpis(kpis.mensagens);
+  }
+  titulo(opcoes.comMensagens === undefined ? "Investimento e cliques" : "Investimento");
   linhaKpis(kpis.custos);
 
   if (dados.instagram && (dados.instagram.novosSeguidores !== null || dados.instagram.alcance !== null || dados.instagram.visitasPerfil !== null)) {
@@ -245,23 +269,33 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
   if (dados.campanhas.length > 0) {
     garantir(100);
     titulo("Campanhas");
-    const colunas = [
-      { r: "Campanha", x: M + 12, a: "left" as const },
-      { r: "Alcance", x: M + W * 0.6, a: "right" as const },
-      { r: "Engaj.", x: M + W * 0.78, a: "right" as const },
-      { r: "Investido", x: M + W - 12, a: "right" as const },
+    // Com mais duas colunas de números, o nome da campanha cede espaço.
+    const c = opcoes.comMensagens ? { nome: 0.34, alcance: 0.48, engaj: 0.595 } : { nome: 0.4, alcance: 0.6, engaj: 0.78 };
+    const direita = "right" as const;
+    const numeros: Array<{ r: string; x: number; ler: (l: CampanhaRelatorioAds) => string }> = [
+      { r: "Alcance", x: M + W * c.alcance, ler: (l) => inteiro(l.alcance) },
+      { r: "Engaj.", x: M + W * c.engaj, ler: (l) => inteiro(l.engajamentos) },
+      ...(opcoes.comMensagens
+        ? [
+            { r: "Mensagens", x: M + W * 0.735, ler: (l: CampanhaRelatorioAds) => (l.conversas === undefined ? "—" : inteiro(l.conversas)) },
+            { r: "Cliques", x: M + W * 0.845, ler: (l: CampanhaRelatorioAds) => inteiro(l.cliquesNoLink) },
+          ]
+        : []),
+      { r: "Investido", x: M + W - 12, ler: (l) => reais(l.gasto) },
     ];
+    const xNome = M + 12;
     const cabecalho = () => {
-      colunas.forEach((c) => texto(c.r, c.x, y + 12, 8, COR.suave, true, c.a));
+      texto("Campanha", xNome, y + 12, 8, COR.suave, true);
+      numeros.forEach((n) => texto(n.r, n.x, y + 12, 8, COR.suave, true, direita));
       y += 20;
     };
     garantir(60);
     cabecalho();
     const listadas = dados.campanhas.slice(0, 25);
     const miniaturas = await Promise.all(listadas.map((c) => (c.thumbnailUrl ? baixarMiniatura(c.thumbnailUrl) : Promise.resolve(null))));
-    for (const [idx, c] of listadas.entries()) {
+    for (const [idx, l] of listadas.entries()) {
       const mini = miniaturas[idx];
-      const alturaLinha = mini || c.legenda ? 34 : 22;
+      const alturaLinha = mini || l.legenda ? 34 : 22;
       if (y + alturaLinha > A - 40) {
         doc.addPage();
         fundo();
@@ -273,27 +307,25 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
       const recuo = mini ? 32 : 0;
       if (mini) {
         try {
-          doc.addImage(mini.dados, mini.formato, colunas[0].x, y + 3, 28, 28);
+          doc.addImage(mini.dados, mini.formato, xNome, y + 3, 28, 28);
         } catch {
           // imagem ilegível: segue sem foto
         }
       }
-      let nome = c.nome;
+      let nome = l.nome;
       doc.setFontSize(8.5);
-      const maxNome = W * 0.4 - recuo;
+      const maxNome = W * c.nome - recuo;
       while (nome.length > 4 && doc.getTextWidth(nome) > maxNome) nome = nome.slice(0, -2);
-      if (nome !== c.nome) nome += "…";
+      if (nome !== l.nome) nome += "…";
       const base = alturaLinha === 34 ? 15 : 14;
-      texto(nome, colunas[0].x + recuo, y + base, 8.5, COR.texto);
-      if (c.legenda) {
-        let leg = `“${c.legenda}”`;
+      texto(nome, xNome + recuo, y + base, 8.5, COR.texto);
+      if (l.legenda) {
+        let leg = `“${l.legenda}”`;
         doc.setFontSize(7);
         while (leg.length > 6 && doc.getTextWidth(leg) > maxNome) leg = leg.slice(0, -2);
-        texto(leg, colunas[0].x + recuo, y + 26, 7, COR.fraco);
+        texto(leg, xNome + recuo, y + 26, 7, COR.fraco);
       }
-      texto(inteiro(c.alcance), colunas[1].x, y + base, 8.5, COR.texto, false, "right");
-      texto(inteiro(c.engajamentos), colunas[2].x, y + base, 8.5, COR.texto, false, "right");
-      texto(reais(c.gasto), colunas[3].x, y + base, 8.5, COR.texto, false, "right");
+      numeros.forEach((n) => texto(n.ler(l), n.x, y + base, 8.5, COR.texto, false, direita));
       y += alturaLinha;
     }
     if (dados.campanhas.length > listadas.length) {
@@ -316,7 +348,7 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
     garantir(40);
     titulo("Eventos registrados no período");
     opcoes.eventos.forEach((ev) => {
-      const linhas = doc.splitTextToSize(ev.texto.replace(/[^\u0000-\u00FF]/g, ""), W - 90) as string[];
+      const linhas = doc.splitTextToSize(textoDoPdf(ev.texto), W - 90) as string[];
       garantir(linhas.length * 12 + 16);
       const [a, m, d] = ev.data.split("-");
       texto(`${d}/${m}/${a}`, M, y + 10, 8.5, COR.acento, true);
@@ -348,7 +380,7 @@ export function nomeArquivoRelatorio(dados: DadosRelatorioAds, sufixo: string): 
   return `relatorio-ads-${slug}-${sufixo}.pdf`;
 }
 
-export async function baixarPdfRelatorioAds(dados: DadosRelatorioAds, eventos?: Array<{ data: string; texto: string }>): Promise<void> {
-  const doc = await montarPdfRelatorioAds(dados, { eventos });
+export async function baixarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: OpcoesPdfRelatorio): Promise<void> {
+  const doc = await montarPdfRelatorioAds(dados, opcoes);
   doc.save(nomeArquivoRelatorio(dados, `${dados.periodo.dias}d`));
 }
