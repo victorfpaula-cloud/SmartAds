@@ -5,6 +5,7 @@ import { listarContasDaRede } from "@/lib/saudeRede";
 import { ehContaCentralDaRede, somarLinhas } from "@/lib/analiseTrafego";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { mapearEmLotes } from "@/lib/lotes";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import { listarEventosDasContas } from "@/lib/unidadeEventos";
 import { obterInsightsInstagramRelatorio, obterSerieSeguidoresInstagram } from "@/lib/meta/api";
 
@@ -14,16 +15,18 @@ import { obterInsightsInstagramRelatorio, obterSerieSeguidoresInstagram } from "
  * campanhas que o SmartAds criou nela. */
 export interface DadosGeraisRede {
   periodo: { dias: number; desde: string; ate: string };
-  /** Unidades ativas: as que têm o boost ligado. */
+  /** Unidades administradas: as que têm a chave ligada (ver quemAdministra.ts). */
   unidades: number;
+  /** De quem são essas unidades; null para quem tem acesso limitado, que não sabe da marca. */
+  administradasPor: string | null;
   unidadesSemLeitura: number;
   /** Eventos registrados nas unidades no período (mais recentes primeiro). */
   eventos: Array<{ unidade: string; data: string; texto: string }>;
   /** Campanhas criadas pelo SmartAds no período, por unidade (inclui as sem nenhuma). */
   campanhasPorUnidade: Array<{ unidade: string; campanhas: number }>;
-  /** Seguidores que as unidades com boost ligado ganharam no período; null sem leitura de nenhuma. */
+  /** Seguidores que as unidades administradas ganharam no período; null sem leitura de nenhuma. */
   seguidoresGanhos: { total: number | null; unidades: number; semLeitura: number };
-  /** Engajamento total das páginas com boost (curtidas, comentários, compartilhamentos e salvamentos,
+  /** Engajamento total das páginas administradas (curtidas, comentários, compartilhamentos e salvamentos,
    * orgânico + anúncios). null quando nenhuma página foi lida. */
   engajamentoTotal: number | null;
   investido: number;
@@ -105,25 +108,21 @@ export async function calcularDadosGeraisRede(empresaId: string, dias: number): 
   const m = somarLinhas(linhasDoSmartAds).tudo;
 
   // Seguidores ganhos (orgânico + anúncios, bruto): a soma dos ganhos diários que a Meta informa, só
-  // das páginas com boost ligado. A Meta só guarda 30 dias desse ganho diário, então períodos
+  // das páginas administradas. A Meta só guarda 30 dias desse ganho diário, então períodos
   // maiores não têm esse número.
-  const { data: boosts } = await supabase
-    .from("smartads_contas_meta")
-    .select("id, boost_automatico_ativo, page_id")
-    .in("id", contas.map((c) => c.contaId))
-    .eq("boost_automatico_ativo", true);
-  const pagina = new Map((boosts ?? []).map((b) => [b.id as string, (b.page_id as string | null) ?? null]));
-  const comBoost = contas.filter((c) => pagina.has(c.contaId));
-  // Engajamento das páginas com boost: a Meta limita cada leitura a 30 dias, então o período é
+  const administradas = contas.filter((c) => c.administrada);
+  const { data: paginas } = await supabase.from("smartads_contas_meta").select("id, page_id").in("id", administradas.map((c) => c.contaId));
+  const pagina = new Map((paginas ?? []).map((p) => [p.id as string, (p.page_id as string | null) ?? null]));
+  // Engajamento das páginas administradas: a Meta limita cada leitura a 30 dias, então o período é
   // dividido em janelas de 30 dias.
   const JANELA = 30;
   const janelas: Array<{ dias: number; terminaDiasAtras: number }> = [];
   for (let feitos = 0; feitos < dias; feitos += JANELA) {
     janelas.push({ dias: Math.min(JANELA, dias - feitos), terminaDiasAtras: 1 + feitos });
   }
-  const comBoostComIg = comBoost.filter((c) => c.instagramId);
+  const comInstagram = administradas.filter((c) => c.instagramId);
   const engajamentos = await mapearEmLotes(
-    comBoostComIg,
+    comInstagram,
     async (c): Promise<number | null> => {
       if (Date.now() - inicio > LIMITE_MS) return null;
       try {
@@ -143,10 +142,10 @@ export async function calcularDadosGeraisRede(empresaId: string, dias: number): 
   const lidosEngajamento = engajamentos.filter((e): e is number => e !== null);
   const engajamentoTotal = lidosEngajamento.length > 0 ? Math.round(lidosEngajamento.reduce((s, e) => s + e, 0)) : null;
 
-  let seguidoresGanhos: DadosGeraisRede["seguidoresGanhos"] = { total: null, unidades: comBoost.length, semLeitura: 0 };
+  let seguidoresGanhos: DadosGeraisRede["seguidoresGanhos"] = { total: null, unidades: administradas.length, semLeitura: 0 };
   if (dias <= JANELA_GANHO_DIARIO_DIAS) {
     const ganhos = await mapearEmLotes(
-      comBoost.filter((c) => c.instagramId),
+      comInstagram,
       async (c): Promise<number | null> => {
         if (Date.now() - inicio > LIMITE_MS) return null;
         try {
@@ -166,8 +165,8 @@ export async function calcularDadosGeraisRede(empresaId: string, dias: number): 
     const lidos = ganhos.filter((g): g is number => g !== null);
     seguidoresGanhos = {
       total: lidos.length > 0 ? Math.round(lidos.reduce((soma, g) => soma + g, 0)) : null,
-      unidades: comBoost.length,
-      semLeitura: comBoost.length - lidos.length,
+      unidades: administradas.length,
+      semLeitura: administradas.length - lidos.length,
     };
   }
 
@@ -185,7 +184,8 @@ export async function calcularDadosGeraisRede(empresaId: string, dias: number): 
   const arred = (n: number) => Math.round(n * 100) / 100;
   return {
     periodo: { dias, desde, ate },
-    unidades: comBoost.length,
+    unidades: administradas.length,
+    administradasPor: QUEM_ADMINISTRA,
     unidadesSemLeitura: semLeitura,
     eventos,
     campanhasPorUnidade,

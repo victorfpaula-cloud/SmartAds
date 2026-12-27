@@ -1,6 +1,8 @@
 import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
 import AbasFinanceiro from "@/components/AbasFinanceiro";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { lerAmbiente } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { calcularCiclosDasContas, contasDaEmpresa, type CicloDaConta } from "@/lib/cicloSaldo";
@@ -20,7 +22,8 @@ export default async function RitmoSaldoPage() {
     const { data } = await criarClienteAdmin().from("smartads_contas_meta").select("id").eq("ativo", true);
     ids = (data ?? []).map((c) => c.id as string);
   }
-  const ciclos = (await calcularCiclosDasContas(ids)).sort((a, b) => ORDEM[a.status] - ORDEM[b.status] || a.unidade.localeCompare(b.unidade));
+  const { mostra } = await lerFiltroDeQuem(ambiente?.id);
+  const ciclos = (await calcularCiclosDasContas(ids.filter(mostra))).sort((a, b) => ORDEM[a.status] - ORDEM[b.status] || a.unidade.localeCompare(b.unidade));
   const contagem = (s: CicloDaConta["status"]) => ciclos.filter((c) => c.status === s).length;
 
   return (
@@ -35,6 +38,7 @@ export default async function RitmoSaldoPage() {
           sobra, quanto está gastando por dia e se o dinheiro vai durar até a próxima — e diz quanto aumentar ou reduzir.
           Nada é alterado sozinho.
         </p>
+        <FiltroDaTela empresaId={ambiente?.id} className="mt-4" />
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-danger/15 px-3 py-1 font-semibold text-danger">{contagem("falta")} vão faltar</span>
           <span className="rounded-full bg-amber-400/15 px-3 py-1 font-semibold text-warn">{contagem("sobra")} vão sobrar</span>

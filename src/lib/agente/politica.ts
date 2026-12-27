@@ -48,6 +48,7 @@ const PERMITIDAS_TOTAL: Array<[RegExp, string[]]> = [
   [/^\/api\/meta\/posts-instagram$/, ["GET"]],
   [new RegExp(`^/api/contas-meta/${UUID36}/boost-automatico$`, "i"), ["GET", "PATCH"]],
   [new RegExp(`^/api/contas-meta/${UUID36}/orcamento-mensal$`, "i"), ["PATCH"]],
+  [new RegExp(`^/api/contas-meta/${UUID36}/administrada$`, "i"), ["PATCH"]],
   [/^\/api\/delivery$/, ["POST"]],
   [/^\/api\/ciclo-recarga$/, ["PATCH"]],
   [/^\/api\/financeiro\/atualizar$/, ["POST"]],

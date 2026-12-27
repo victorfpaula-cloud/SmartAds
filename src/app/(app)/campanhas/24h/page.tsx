@@ -1,5 +1,7 @@
 import Cabecalho from "@/components/Cabecalho";
 import { AbasCampanhas } from "@/components/AbasRede";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { contasDaEmpresa } from "@/lib/cicloSaldo";
@@ -11,7 +13,8 @@ export const dynamic = "force-dynamic";
  * entregou desde que entrou no ar (com há quantas horas está rodando). */
 export default async function Ultimas24hPage() {
   const ambiente = await exigirAmbiente();
-  const ids = await contasDaEmpresa(ambiente.id);
+  const [contas, { mostra }] = await Promise.all([contasDaEmpresa(ambiente.id), lerFiltroDeQuem(ambiente.id)]);
+  const ids = contas.filter(mostra);
   const { data } = await criarClienteAdmin().from("smartads_contas_meta").select("id, smartads_clientes(nome)").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   const unidades = (data ?? [])
     .map((c: any) => ({ contaId: c.id as string, nome: (Array.isArray(c.smartads_clientes) ? c.smartads_clientes[0] : c.smartads_clientes)?.nome ?? "—" }))
@@ -26,6 +29,7 @@ export default async function Ultimas24hPage() {
           O que os anúncios entregaram hoje e ontem, por unidade. Toque na unidade para ver cada campanha: há quanto
           tempo está no ar e o que trouxe desde então.
         </p>
+        <FiltroDaTela empresaId={ambiente.id} className="mt-4" />
         <div className="mt-4">
           <PainelUltimas24h unidades={unidades} />
         </div>

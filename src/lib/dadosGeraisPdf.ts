@@ -18,6 +18,16 @@ const COR = {
 const inteiro = (n: number) => Math.round(n).toLocaleString("pt-BR");
 const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** De quais unidades é cada número: as campanhas somam a franquia; engajamento e seguidores, só as administradas. */
+export function quaisUnidades(dados: DadosGeraisRede): [campanhas: string, paginas: string] {
+  const { unidades, administradasPor, unidadesSemLeitura } = dados;
+  const quantas = `${inteiro(unidades)} ${unidades === 1 ? "unidade" : "unidades"}`;
+  return [
+    `As campanhas são de toda a franquia, menos a conta Expansão${unidadesSemLeitura > 0 ? ` (${inteiro(unidadesSemLeitura)} sem leitura agora)` : ""}.`,
+    `Engajamento e seguidores são de ${quantas}${administradasPor ? ` ${unidades === 1 ? "administrada" : "administradas"} por ${administradasPor}` : ""}.`,
+  ];
+}
+
 export function montarCardsDadosGerais(dados: DadosGeraisRede) {
   const seg = dados.seguidoresGanhos;
   const nota = dados.periodo.dias > 30 ? "A Meta só informa ganho de seguidores dos últimos 30 dias" : seg.semLeitura > 0 ? `no período · ${inteiro(seg.semLeitura)} sem leitura` : "no período";
@@ -68,17 +78,11 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
   fundo();
 
   // Cabeçalho
-  cartao(M, y, W, 74);
+  cartao(M, y, W, 86);
   texto("DADOS GERAIS DA FRANQUIA", M + 14, y + 20, 8.5, COR.acento, true);
   texto(`Últimos ${dados.periodo.dias} dias · ${formatarDiaExibicao(dados.periodo.desde)} a ${formatarDiaExibicao(dados.periodo.ate)}`, M + 14, y + 40, 11, COR.texto, true);
-  texto(
-    `${inteiro(dados.unidades)} unidades ativas (com boost ligado)${dados.unidadesSemLeitura > 0 ? ` · ${inteiro(dados.unidadesSemLeitura)} sem leitura agora` : ""}. A conta Expansão fica de fora.`,
-    M + 14,
-    y + 58,
-    8.5,
-    COR.suave
-  );
-  y += 88;
+  quaisUnidades(dados).forEach((frase, i) => texto(frase, M + 14, y + 58 + i * 12, 8.5, COR.suave));
+  y += 100;
 
   // Cards em grade de 2 colunas, na mesma ordem da tela
   const cards = montarCardsDadosGerais(dados);
@@ -109,7 +113,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
   novaPaginaSe(60);
   texto("CAMPANHAS CRIADAS POR UNIDADE", M, y + 10, 8.5, COR.acento, true);
   texto("Criadas no período, incluindo as unidades sem nenhuma.", M, y + 24, 8, COR.fraco);
-  y += 36;
+  y += 48;
   dados.campanhasPorUnidade.forEach((u, i) => {
     novaPaginaSe(22);
     if (i % 2 === 0) {

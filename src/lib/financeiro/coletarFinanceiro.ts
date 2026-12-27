@@ -33,6 +33,7 @@ export interface ContaFinanceiro {
   recargaErro: string | null;
   orcamentoMensalCentavos: number;
   boostAutomaticoAtivo: boolean;
+  administrada: boolean;
   boostOrcamentoDiarioCentavos: number | null;
   boostDuracaoDias: number;
   /** Quantos posts por dia o boost pode turbinar (1 a 10; 10 = todos). */
@@ -45,9 +46,10 @@ export interface ContaFinanceiro {
  * cadastrada em dois clientes) — nos totais ela só pode contar uma vez. */
 export function unicasPorContaDeAnuncio(contas: ContaFinanceiro[]): ContaFinanceiro[] {
   // Entre duas contas locais da mesma conta de anúncio, fica a que tem mais informação (saldo conhecido,
-  // sem erro, leitura mais recente) e, no empate, a que tem o boost ligado: é dela o aviso de "sem saldo".
+  // sem erro, leitura mais recente) e, no empate, a que tem o boost ligado: é dela o aviso de "sem saldo". Sem
+  // boost em nenhuma, a administrada: o aviso não pode sumir do filtro de quem cuida dela.
   const nota = (c: ContaFinanceiro) =>
-    (c.saldoDisponivelCentavos !== null ? 4 : 0) + (c.erro ? 0 : 2) + (c.atualizadoEm ? 1 : 0) + (c.boostAutomaticoAtivo ? 0.5 : 0);
+    (c.saldoDisponivelCentavos !== null ? 4 : 0) + (c.erro ? 0 : 2) + (c.atualizadoEm ? 1 : 0) + (c.boostAutomaticoAtivo ? 0.5 : 0) + (c.administrada ? 0.25 : 0);
   const melhor = new Map<string, ContaFinanceiro>();
   for (const c of contas) {
     const atual = melhor.get(c.metaAdAccountId);
@@ -179,6 +181,7 @@ async function coletarFinanceiroSemCache(empresaId?: string): Promise<ContaFinan
         recargaErro: linhaCache.recarga_erro ?? null,
         orcamentoMensalCentavos: conta.orcamento_mensal_centavos ?? 50000,
         boostAutomaticoAtivo: Boolean(conta.boost_automatico_ativo),
+        administrada: Boolean(conta.administrada),
         boostOrcamentoDiarioCentavos: conta.boost_automatico_orcamento_centavos ?? null,
         boostDuracaoDias: conta.boost_automatico_duracao_dias ?? 3,
         boostPostsPorDia: conta.boost_posts_por_dia ?? 1,

@@ -1,5 +1,7 @@
 import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { empresaDaPagina, lerAmbiente } from "@/lib/ambiente";
 import { coletarFinanceiro, calcularPlanejamento, unicasPorContaDeAnuncio, type ContaFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { ChartLine } from "@phosphor-icons/react/dist/ssr";
@@ -38,8 +40,9 @@ export default async function FinanceiroPage(
   const ambiente = await lerAmbiente();
   const empresaId = await empresaDaPagina(searchParams.empresa);
   // Estrito: com ambiente (ou empresa escolhida) só entram as contas dela — nunca as de outras empresas.
-  const contas = await coletarFinanceiro(empresaId);
-  const empresaFiltro = empresaId ? { empresaNome: ambiente?.nome ?? contas[0]?.empresaNome ?? "" } : undefined;
+  const [todas, { mostra }] = await Promise.all([coletarFinanceiro(empresaId), lerFiltroDeQuem(empresaId)]);
+  const contas = todas.filter((c) => mostra(c.contaId));
+  const empresaFiltro = empresaId ? { empresaNome: ambiente?.nome ?? todas[0]?.empresaNome ?? "" } : undefined;
   // O planejamento do mínimo mensal (e a reserva do boost) é coisa de franquia.
   const apenasRede = ambiente?.tipo === "franquia";
 
@@ -98,6 +101,7 @@ export default async function FinanceiroPage(
           </div>
           <AtualizarAgora rotulo="Atualizar agora" />
         </div>
+        <FiltroDaTela empresaId={empresaId} className="mt-4" />
 
         {contasComProblema.length > 0 && (
           <div className="cartao-vidro mt-3 border border-danger/30 bg-danger/5 px-4 py-3 text-xs text-neutral-200">

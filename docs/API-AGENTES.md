@@ -48,6 +48,11 @@ O app no navegador não é afetado.
 
 - `unidades`: `boost.noAr` é quantos boosts estão no ar e `boost.porDiaCentavos` quanto eles gastam por
   dia, somados (`boost.orcamentoCentavos` é o valor de cada um). Com `semSaldo` nada roda, mesmo ativo.
+- `unidades`: `administrada` diz se o Victor administra a unidade (`null` em conta única). É a chave "Administrada
+  por Victor" do app, e `marcar_administrada` liga e desliga.
+- `analise`: em franquia, `comparacao` traz as administradas (`meus`) contra as outras (`outros`), no boost e em
+  todo o tráfego: média por unidade e custo de cada resultado, como na tela Análise. `semLeitura` são as unidades
+  que a Meta não deixou ler: contam em `unidades`, mas ficam fora das médias.
 - `financeiro`: `saldoLidoEm` é a hora em que o saldo foi lido na Meta (é conferido de novo quando alguém
   abre o app); `noCartao` = a conta é cobrada depois e não tem saldo que acaba.
 - `alertas`: um por unidade; `assunto` diz o tipo (`sem_saldo`, `saldo_baixo`, `sem_investir`...) e serve
@@ -66,7 +71,7 @@ Consulta: `listar_empresas`, `listar_unidades`, `ver_alertas`, `ver_financeiro`,
 `listar_eventos_unidade`.
 
 Escrita: `configurar_boost`, `pausar_campanha`, `ativar_campanha`, `alterar_orcamento_campanha`,
-`criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`,
+`criar_campanha`, `salvar_links_delivery`, `definir_orcamento_mensal`, `marcar_administrada`,
 `definir_ciclo_recarga`, `atualizar_financeiro`, `atualizar_analise_trafego`, `adicionar_nota_campanha`,
 `adicionar_evento_unidade`.
 

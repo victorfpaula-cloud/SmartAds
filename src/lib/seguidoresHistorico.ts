@@ -2,6 +2,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { obterResumoContaInstagram, obterSerieSeguidoresInstagram } from "@/lib/meta/api";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { listarContasDaRede } from "@/lib/saudeRede";
+import type { SeguidoresUnidade } from "@/lib/rankingRede";
 
 /** A Meta só informa novos seguidores dos últimos 30 dias, e nunca devolve o total de dias passados.
  * Por isso o SmartAds guarda uma leitura por dia (cron) e, na primeira vez que vê uma conta, reconstrói
@@ -153,4 +154,15 @@ export async function ganhoSeguidoresEntre(contaId: string, desde: string, ate: 
   const inicio = linhas.find((l) => l.dia >= desde && l.dia <= adicionarDias(desde, 1));
   const fim = [...linhas].reverse().find((l) => l.dia > ate && l.dia <= adicionarDias(ate, 2));
   return inicio && fim ? fim.seguidores - inicio.seguidores : null;
+}
+
+/** Quanto cada unidade ganhou de seguidores no período, por conta. */
+export async function ganhosPorUnidade(empresaId: string, dias: number): Promise<Map<string, SeguidoresUnidade>> {
+  const { porUnidade } = await carregarHistoricoSeguidores(empresaId);
+  return new Map(
+    porUnidade.flatMap(({ contaId, total, ganhos }) => {
+      const g = ganhos[dias];
+      return g ? [[contaId, { total, ganho: g.ganho, completo: g.completo, desde: g.desde }] as const] : [];
+    })
+  );
 }

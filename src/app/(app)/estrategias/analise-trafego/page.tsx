@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados, AbasSaudeRede } from "@/components/AbasRede";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { calcularIndices, gerarInsights, lerAnaliseTrafego, mediana, taxas, GASTO_MINIMO_SEMANA, type Escopo, type TomInsight } from "@/lib/analiseTrafego";
 import BotaoAtualizarAnalise from "./BotaoAtualizarAnalise";
@@ -35,15 +37,19 @@ export default async function AnaliseTrafegoPage(props: { searchParams: Promise<
   const ambiente = await exigirAmbiente("franquia");
   const escopo: Escopo = searchParams.escopo === "tudo" ? "tudo" : "boost";
   const dias = searchParams.dias === "30" ? 30 : searchParams.dias === "15" ? 15 : 7;
-  const analise = await lerAnaliseTrafego(ambiente.id, dias);
+  const [analise, { quem, mostra }] = await Promise.all([lerAnaliseTrafego(ambiente.id, dias), lerFiltroDeQuem(ambiente.id)]);
   const nomePeriodo = dias === 7 ? "7 dias" : "15 dias";
   const link = (mud: { escopo?: Escopo; dias?: number }) => `/estrategias/analise-trafego?escopo=${mud.escopo ?? escopo}&dias=${mud.dias ?? dias}`;
-  const insights = analise ? gerarInsights(analise, escopo) : [];
+  // O filtro escolhe quem aparece e o que é somado; medianas, índices e dicas comparam sempre com a rede inteira.
+  const visiveis = new Set((analise?.unidades ?? []).filter((u) => mostra(u.contaId)).map((u) => u.unidade));
+  const insights = (analise ? gerarInsights(analise, escopo) : []).filter((i) => i.unidade === null || visiveis.has(i.unidade));
   const indices = analise ? calcularIndices(analise, escopo).indices : [];
-  const linhas = (analise?.unidades ?? [])
+  const daRede = (analise?.unidades ?? [])
     .map((u) => ({ u, m: u.atual[escopo], t: taxas(u.atual[escopo], dias), tAnt: taxas(u.anterior[escopo], dias), ant: u.anterior[escopo] }))
     .sort((a, b) => (a.t.custoEngajamento ?? Infinity) - (b.t.custoEngajamento ?? Infinity));
-  const ativas = linhas.filter((l) => !l.u.erro && l.m.gasto >= GASTO_MINIMO_SEMANA * (dias / 7));
+  const linhas = daRede.filter((l) => mostra(l.u.contaId));
+  const investiu = (l: (typeof daRede)[number]) => !l.u.erro && l.m.gasto >= GASTO_MINIMO_SEMANA * (dias / 7);
+  const ativas = linhas.filter(investiu);
   // As MESMAS medianas das dicas (com volume mínimo e pelo menos 3 unidades) — assim as cores da
   // tabela nunca discordam das análises.
   const medLib = analise ? calcularIndices(analise, escopo).medianas : new Map<string, number | null>();
@@ -53,11 +59,11 @@ export default async function AnaliseTrafegoPage(props: { searchParams: Promise<
     custoEng: medLib.get("engajamento") ?? null,
     custoVisita: medLib.get("visitas") ?? null,
     custoClique: medLib.get("cliques") ?? null,
-    freq: mediana(ativas.map((l) => l.t.frequencia)),
-    gastoDia: mediana(ativas.map((l) => l.t.gastoDia)),
+    freq: mediana(daRede.filter(investiu).map((l) => l.t.frequencia)),
+    gastoDia: mediana(daRede.filter(investiu).map((l) => l.t.gastoDia)),
   };
   const total = ativas.reduce((t, l) => ({ gasto: t.gasto + l.m.gasto, eng: t.eng + l.m.interacoes, alcance: t.alcance + l.m.alcance, views: t.views + l.m.impressoes, visitas: t.visitas + (l.m.visitasPerfil ?? 0), cliques: t.cliques + (l.m.cliques ?? 0) }), { gasto: 0, eng: 0, alcance: 0, views: 0, visitas: 0, cliques: 0 });
-  const totalAnt = linhas.filter((l) => !l.u.erro && l.m.gasto >= GASTO_MINIMO_SEMANA * (dias / 7)).reduce((t, l) => ({ gasto: t.gasto + l.ant.gasto, eng: t.eng + l.ant.interacoes, alcance: t.alcance + l.ant.alcance, views: t.views + l.ant.impressoes, visitas: t.visitas + (l.ant.visitasPerfil ?? 0), cliques: t.cliques + (l.ant.cliques ?? 0) }), { gasto: 0, eng: 0, alcance: 0, views: 0, visitas: 0, cliques: 0 });
+  const totalAnt = ativas.reduce((t, l) => ({ gasto: t.gasto + l.ant.gasto, eng: t.eng + l.ant.interacoes, alcance: t.alcance + l.ant.alcance, views: t.views + l.ant.impressoes, visitas: t.visitas + (l.ant.visitasPerfil ?? 0), cliques: t.cliques + (l.ant.cliques ?? 0) }), { gasto: 0, eng: 0, alcance: 0, views: 0, visitas: 0, cliques: 0 });
   // Um cartão por unidade (com todas as dicas dela), na ordem do mais urgente; dicas da rede no topo.
   const ordemTom: Record<TomInsight, number> = { atencao: 0, oportunidade: 1, destaque: 2, info: 3 };
   const porUnidade = new Map<string | null, typeof insights>();
@@ -97,7 +103,8 @@ export default async function AnaliseTrafegoPage(props: { searchParams: Promise<
           <BotaoAtualizarAnalise dias={dias} />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <FiltroDaTela empresaId={ambiente.id} className="mt-4" />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {([7, 15, 30] as const).map((d) => (
             <Link key={d} href={link({ dias: d })} className={d === dias ? "pilula-ativa rounded-lg px-3.5 py-2 text-[13px] font-semibold text-neutral-100" : "rounded-lg px-3.5 py-2 text-[13px] font-medium text-neutral-400 hover:text-neutral-200"}>
               Últimos {d} dias

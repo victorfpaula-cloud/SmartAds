@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { obterResumoPorUnidade, type UnidadeRedeResumo } from "@/lib/campanhasRede";
 import { gerarAlertas, type Alerta } from "@/lib/alertas";
 import { juntarNomes } from "@/lib/avisos";
@@ -22,13 +23,17 @@ const emMovimento = (u: UnidadeRedeResumo) => u.boost.ativo || (u.gastoMesCentav
 /** Início de uma franquia: o que precisa de você agora (com o botão de resolver), o boost de hoje
  * numa linha só e uma ficha por unidade. O resto (análise, financeiro...) vive nas outras abas. */
 export default async function PainelEstrategias({ empresaId }: { empresaId: string }) {
-  const [{ unidades }, alertas, financeiro] = await Promise.all([
+  const [{ mostra }, { unidades }, todosOsAlertas, todasAsContas] = await Promise.all([
+    lerFiltroDeQuem(empresaId),
     obterResumoPorUnidade({ apenasFranquia: false, empresaId }),
     gerarAlertas(empresaId).catch(() => [] as Alerta[]),
     coletarFinanceiro(empresaId).catch(() => [] as ContaFinanceiro[]),
   ]);
+  // O aviso que não é de uma unidade (conexão com a Meta, rotina) aparece com qualquer filtro.
+  const alertas = todosOsAlertas.filter((a) => a.contaId === null || mostra(a.contaId));
+  const financeiro = todasAsContas.filter((c) => mostra(c.contaId));
   const financeiroDe = new Map(financeiro.map((c) => [c.contaId, c]));
-  const lista = unidades.filter((u) => !ehUnidadeFora(u.clienteNome));
+  const lista = unidades.filter((u) => !ehUnidadeFora(u.clienteNome) && mostra(u.contaId));
   const ativas = lista.filter(emMovimento);
   const paradas = lista.filter((u) => !emMovimento(u)).sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, "pt-BR"));
   const saldoLidoEm = maisAntigo(financeiro.map((c) => (c.contaPrePaga !== false ? c.saldoLidoEm : null)));

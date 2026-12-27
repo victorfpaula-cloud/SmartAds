@@ -1,9 +1,13 @@
 import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados, AbasSaudeRede } from "@/components/AbasRede";
+import SeloDeQuem from "@/components/SeloDeQuem";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
+import { variacao } from "@/lib/analiseResumo";
 import { lerAnaliseTrafego, periodoAnalise, PERIODOS_ANALISE, type Escopo } from "@/lib/analiseTrafego";
-import { carregarHistoricoSeguidores } from "@/lib/seguidoresHistorico";
+import { ganhosPorUnidade } from "@/lib/seguidoresHistorico";
 import { montarRanking, pontas, QUADRANTES, type LinhaRanking, type Quadrante, type SeguidoresUnidade } from "@/lib/rankingRede";
 import Ficha, { Dados } from "@/components/Ficha";
 import BotaoAtualizarAnalise from "../analise-trafego/BotaoAtualizarAnalise";
@@ -86,28 +90,28 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
   const escopo: Escopo = searchParams.escopo === "tudo" ? "tudo" : "boost";
   const link = (mud: { dias?: number; escopo?: Escopo }) => `/estrategias/ranking?dias=${mud.dias ?? dias}&escopo=${mud.escopo ?? escopo}`;
 
-  const [analise, historico] = await Promise.all([
+  const [{ quem, mostra, administrada }, analise, seguidores] = await Promise.all([
+    lerFiltroDeQuem(ambiente.id),
     lerAnaliseTrafego(ambiente.id, dias),
-    carregarHistoricoSeguidores(ambiente.id).catch(() => null),
+    ganhosPorUnidade(ambiente.id, dias).catch(() => new Map<string, SeguidoresUnidade>()),
   ]);
-  const seguidores = new Map<string, SeguidoresUnidade>();
-  for (const u of historico?.porUnidade ?? []) {
-    const g = u.ganhos[dias];
-    if (g) seguidores.set(u.contaId, { total: u.total, ganho: g.ganho, completo: g.completo, desde: g.desde });
-  }
   const ranking = analise ? montarRanking(analise, escopo, seguidores) : null;
-  const comIndice = ranking?.linhas.filter((l) => l.indice !== null) ?? [];
-  const semDados = ranking?.linhas.filter((l) => l.indice === null) ?? [];
-  const maiorGasto = Math.max(1, ...(ranking?.linhas.map((l) => l.gasto) ?? [0]));
-  const varGasto = ranking && ranking.totalGastoAnterior > 0 ? Math.round((ranking.totalGasto / ranking.totalGastoAnterior - 1) * 100) : null;
+  // O índice compara com a rede inteira mesmo com o filtro: ele só escolhe quem aparece (e o que é somado).
+  const linhas = (ranking?.linhas ?? []).filter((l) => mostra(l.contaId));
+  const comIndice = linhas.filter((l) => l.indice !== null);
+  const semDados = linhas.filter((l) => l.indice === null);
+  const posicao = new Map((ranking?.linhas ?? []).filter((l) => l.indice !== null).map((l, n) => [l.contaId, n + 1]));
+  const maiorGasto = Math.max(1, ...linhas.map((l) => l.gasto));
+  const somar = (campo: "gasto" | "gastoAnterior") => linhas.reduce((t, l) => t + (l.erro ? 0 : l[campo]), 0);
+  const varGasto = variacao(somar("gasto"), somar("gastoAnterior"));
   const seguidoresIncompleto = [...seguidores.values()].some((s) => !s.completo && s.ganho !== null);
   const nomePeriodo = dias === 7 ? "na última semana" : `nos últimos ${dias} dias`;
   const curto = (n: string) => n.replace(/^DB\s*-\s*/i, "");
 
-  const porGasto = (ranking?.linhas ?? []).filter((l) => !l.erro && l.gasto > 0).sort((a, b) => b.gasto - a.gasto);
+  const porGasto = linhas.filter((l) => !l.erro && l.gasto > 0).sort((a, b) => b.gasto - a.gasto);
   const porEvolucao = comIndice.filter((l) => l.evolucao !== null).sort((a, b) => (b.evolucao ?? 0) - (a.evolucao ?? 0));
   // Só quem tem histórico cobrindo o período inteiro — senão o ganho é de uma janela menor e a comparação engana.
-  const porSeguidores = (ranking?.linhas ?? []).filter((l) => l.crescimentoSeguidores !== null && l.seguidores?.completo).sort((a, b) => (b.crescimentoSeguidores ?? 0) - (a.crescimentoSeguidores ?? 0));
+  const porSeguidores = linhas.filter((l) => l.crescimentoSeguidores !== null && l.seguidores?.completo).sort((a, b) => (b.crescimentoSeguidores ?? 0) - (a.crescimentoSeguidores ?? 0));
   const porEngajamento = comIndice.filter((l) => l.m.interacoes >= 50 && l.t.custoEngajamento !== null).sort((a, b) => (a.t.custoEngajamento ?? 0) - (b.t.custoEngajamento ?? 0));
   const porVisita = comIndice.filter((l) => (l.m.visitasPerfil ?? 0) >= 10 && l.t.custoVisita !== null).sort((a, b) => (a.t.custoVisita ?? 0) - (b.t.custoVisita ?? 0));
   const porAlcance = comIndice.filter((l) => l.m.alcance >= 1000 && l.t.custoMilAlcance !== null).sort((a, b) => (a.t.custoMilAlcance ?? 0) - (b.t.custoMilAlcance ?? 0));
@@ -135,7 +139,8 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
           <BotaoAtualizarAnalise dias={dias} />
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <FiltroDaTela empresaId={ambiente.id} className="mt-4" />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {PERIODOS_ANALISE.map((d) => (
             <Link key={d} href={link({ dias: d })} className={d === dias ? "pilula-ativa rounded-lg px-3.5 py-2 text-[13px] font-semibold text-neutral-100" : "rounded-lg px-3.5 py-2 text-[13px] font-medium text-neutral-400 hover:text-neutral-200"}>
               {NOME_PERIODO[d]}
@@ -157,13 +162,13 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
           <>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="cartao-vidro px-4 py-3">
-                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Investido pela rede</p>
-                <p className="mt-0.5 text-lg font-bold text-neutral-100">{R(ranking.totalGasto)}</p>
+                <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">{quem === "todos" ? "Investido pela rede" : "Investido"}</p>
+                <p className="mt-0.5 text-lg font-bold text-neutral-100">{R(somar("gasto"))}</p>
                 {varGasto !== null && <p className="text-xs sm:text-[11px] text-neutral-500">{varGasto >= 0 ? "+" : ""}{varGasto}% vs período anterior</p>}
               </div>
               <div className="cartao-vidro px-4 py-3">
                 <p className="text-xs sm:text-[10.5px] sm:uppercase sm:tracking-wide text-neutral-500">Unidades comparadas</p>
-                <p className="mt-0.5 text-lg font-bold text-neutral-100">{comIndice.length} de {ranking.linhas.length}</p>
+                <p className="mt-0.5 text-lg font-bold text-neutral-100">{comIndice.length} de {linhas.length}</p>
                 <p className="text-xs sm:text-[11px] text-neutral-500">mínimo de {R0(ranking.minimoGasto)} no período</p>
               </div>
               <div className="cartao-vidro px-4 py-3">
@@ -268,12 +273,17 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
 
             <section className="mt-6 sm:hidden">
               <h2 className="font-display text-base font-bold">Ranking geral</h2>
-              <p className="mt-0.5 text-[13px] text-neutral-500">Pelo índice: quanto cada real rende. 100 é a mediana da rede. Toque para ver os números da unidade.</p>
+              <p className="mt-0.5 text-[13px] text-neutral-500">Pelo índice: quanto cada real rende. 100 é a mediana da rede{quem === "todos" ? "" : ", e a posição é a da rede inteira"}. Toque para ver os números da unidade.</p>
               <div className="cartao-vidro mt-3 overflow-hidden">
-                {[...comIndice, ...semDados].map((l, n) => (
+                {[...comIndice, ...semDados].map((l) => (
                   <Ficha
                     key={l.contaId}
-                    titulo={l.indice !== null ? `${n + 1}º ${curto(l.unidade)}` : curto(l.unidade)}
+                    titulo={
+                      <span className="flex items-center gap-2">
+                        <span className="truncate">{l.indice !== null ? `${posicao.get(l.contaId)}º ${curto(l.unidade)}` : curto(l.unidade)}</span>
+                        {quem === "todos" && administrada(l.contaId) && <SeloDeQuem />}
+                      </span>
+                    }
                     detalhe={`${R0(l.gasto)} · ${l.quadrante ? ROTULO_CURTO[l.quadrante] : l.semDados}`}
                     valor={l.indice !== null && <span className={corIndice(l.indice)}>{l.indice}</span>}
                   >
@@ -305,7 +315,7 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
 
             <section className="cartao-vidro mt-6 hidden overflow-x-auto p-4 sm:block">
               <h2 className="font-display text-base font-bold">Ranking geral</h2>
-              <p className="mt-0.5 text-[11px] text-neutral-500">Ordenado pelo índice (rendimento por real). Verde = bem acima da mediana; amarelo = bem abaixo.</p>
+              <p className="mt-0.5 text-[11px] text-neutral-500">Ordenado pelo índice (rendimento por real). Verde = bem acima da mediana; amarelo = bem abaixo.{quem === "todos" ? "" : " A posição é a da rede inteira."}</p>
               <table className="mt-3 w-full min-w-[980px] text-left text-[12.5px]">
                 <thead className="text-[10.5px] uppercase tracking-wide text-neutral-500">
                   <tr>
@@ -324,11 +334,14 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
                   </tr>
                 </thead>
                 <tbody>
-                  {[...comIndice, ...semDados].map((l, n) => (
+                  {[...comIndice, ...semDados].map((l) => (
                     <tr key={l.contaId} className={`border-t border-white/5 ${l.indice === null ? "text-neutral-500" : "text-neutral-300"}`}>
-                      <td className="py-2 pr-2 tabular-nums text-neutral-500">{l.indice !== null ? `${n + 1}º` : "—"}</td>
+                      <td className="py-2 pr-2 tabular-nums text-neutral-500">{l.indice !== null ? `${posicao.get(l.contaId)}º` : "—"}</td>
                       <td className="py-2 pr-2">
-                        <Link href={`/unidade/${l.contaId}`} className="font-medium text-neutral-100 hover:underline">{curto(l.unidade)}</Link>
+                        <span className="flex items-center gap-2">
+                          <Link href={`/unidade/${l.contaId}`} className="font-medium text-neutral-100 hover:underline">{curto(l.unidade)}</Link>
+                          {quem === "todos" && administrada(l.contaId) && <SeloDeQuem />}
+                        </span>
                       </td>
                       <td className="py-2 pr-3">
                         <div className="flex items-center gap-2">

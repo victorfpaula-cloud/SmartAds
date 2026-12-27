@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { lerAnaliseTrafego, type Metricas } from "@/lib/analiseTrafego";
 import { custoPorMil, variacao } from "@/lib/analiseResumo";
 
@@ -30,9 +31,10 @@ function somar(unidades: { erro: string | null; atual?: { tudo?: Metricas }; ant
  * (nunca chama a Meta). O filtro de período e a chave de comparar são links (?dias= e ?cmp=0), para
  * esconder as variações ao tirar print. */
 export default async function ResumoNumeros({ empresaId, dias, comparar, base }: { empresaId: string; dias: PeriodoResumo; comparar: boolean; base: string }) {
-  const analise = await lerAnaliseTrafego(empresaId, dias).catch(() => null);
-  const atual = analise ? somar(analise.unidades, "atual") : null;
-  const anterior = analise ? somar(analise.unidades, "anterior") : null;
+  const [analise, { mostra }] = await Promise.all([lerAnaliseTrafego(empresaId, dias).catch(() => null), lerFiltroDeQuem(empresaId)]);
+  const unidades = analise?.unidades.filter((u) => mostra(u.contaId));
+  const atual = unidades ? somar(unidades, "atual") : null;
+  const anterior = unidades ? somar(unidades, "anterior") : null;
   const href = (d: number, cmp: boolean) => `${base}?dias=${d}${cmp ? "" : "&cmp=0"}`;
 
   const kpi = (rotulo: string, valor: string, a: number, b: number | undefined) => {
