@@ -38,6 +38,9 @@ function somar(linhas: LinhaInsightRelatorio[]): Totais24h {
   return t;
 }
 
+/** Até onde vai a leitura de "desde que entrou no ar". */
+const DIAS_NO_MAXIMO = 37;
+
 /** Resultado recente do tráfego de uma conta: hoje até agora, ontem (dia inteiro) e, pra cada
  * campanha no ar, há quantas horas ela está rodando e o que entregou desde que entrou no ar. Só
  * anúncio pago (nada de orgânico). */
@@ -60,10 +63,11 @@ export async function GET(request: NextRequest) {
         obterCriativosPorCampanha(act).catch(() => null),
       ]);
       const ativas = campanhas.filter((c) => campanhaAtivaAgora(c));
-      // Desde que cada campanha ativa entrou no ar (uma consulta só, a partir da mais antiga, até 37 dias).
+      // Desde que cada campanha ativa entrou no ar (uma consulta só, a partir da mais antiga, até o máximo de dias).
+      const maisLonge = adicionarDias(hoje, -DIAS_NO_MAXIMO);
       const inicios = ativas.map((c) => (c.start_time ? diaEmSaoPaulo(c.start_time) : hoje)).sort();
-      const desde = [inicios[0] ?? hoje, adicionarDias(hoje, -37)].sort().reverse()[0];
-      const desdeInicio = ativas.length ? await obterInsightsRelatorio(act, { nivel: "campaign", desde, ate: hoje }).catch(() => []) : [];
+      const desde = [inicios[0] ?? hoje, maisLonge].sort().reverse()[0];
+      const desdeInicio = ativas.length ? await obterInsightsRelatorio(act, { nivel: "campaign", desde, ate: hoje }).catch(() => null) : [];
       const agora = Date.now();
       return {
         hoje: somar(linhasHoje),
@@ -77,7 +81,10 @@ export async function GET(request: NextRequest) {
               horasNoAr: c.start_time ? Math.max(0, (agora - new Date(c.start_time).getTime()) / 3_600_000) : null,
               thumbnailUrl: criativo?.thumbnailUrl ?? null,
               legenda: criativo?.legenda ?? null,
-              desdeInicio: somar(desdeInicio.filter((l) => l.campaign_id === c.id)),
+              // null = a Meta não respondeu esta parte.
+              desdeInicio: desdeInicio && somar(desdeInicio.filter((l) => l.campaign_id === c.id)),
+              // No ar há mais tempo que a leitura alcança: `desdeInicio` conta só estes últimos dias.
+              soUltimosDias: c.start_time && diaEmSaoPaulo(c.start_time) < maisLonge ? DIAS_NO_MAXIMO : null,
               hoje: somar(linhasHoje.filter((l) => l.campaign_id === c.id)),
             };
           })

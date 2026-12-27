@@ -610,19 +610,21 @@ function Campanhas(p: PropsDaLista) {
                   </td>
                   <td className={celula}>
                     {x.status.clicavel ? (
-                      <div className="flex items-center gap-2.5">
+                      <div className={p.comMensagens ? "flex min-w-[106px] flex-col items-start gap-1.5" : "flex items-center gap-2.5"}>
                         <Chave c={c} ligada={x.ativa} ocupada={x.aplicando} aoTocar={() => p.aoTocarChave(c)} />
                         <span
-                          className={`text-xs font-semibold ${x.paradaSemSaldo ? "text-danger" : x.ativa ? "text-ok" : "text-neutral-400"}`}
+                          className={`min-w-[72px] text-xs font-semibold ${x.paradaSemSaldo ? "text-danger" : x.ativa ? "text-ok" : "text-neutral-400"}`}
                         >
                           {x.aplicando ? "Aplicando…" : x.paradaSemSaldo ? "Parada: sem saldo" : x.status.rotulo}
                         </span>
                       </div>
                     ) : (
-                      <Selo cor={x.status.cor}>{x.status.rotulo}</Selo>
+                      <div className="min-w-[106px]">
+                        <Selo cor={x.status.cor}>{x.status.rotulo}</Selo>
+                      </div>
                     )}
                     {x.falha && (
-                      <p role="alert" className="mt-1 max-w-[220px] text-xs text-danger">
+                      <p role="alert" className="mt-1 min-w-[106px] max-w-[220px] text-xs text-danger">
                         {x.falha}
                       </p>
                     )}

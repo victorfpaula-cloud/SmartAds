@@ -115,7 +115,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "ver_resultado_24h",
-    descricao: "Resultado de tráfego pago de hoje e ontem de uma conta (gasto, alcance, curtidas, conversas iniciadas, cliques no link etc.), e por campanha no ar.",
+    descricao: "Resultado de tráfego pago de hoje e ontem de uma conta (gasto, alcance, curtidas, conversas iniciadas, cliques no link etc.), e por campanha no ar. desdeInicio conta desde que a campanha entrou no ar; com soUltimosDias preenchido, conta só esses últimos dias; null = a Meta não respondeu agora.",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, ...CONTA }, ["empresa_id", "conta_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/resultado-24h${qs({ contaId: uuid(a, "conta_id") })}`, empresaId: uuid(a, "empresa_id") }),

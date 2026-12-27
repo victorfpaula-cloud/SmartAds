@@ -4,7 +4,7 @@ import { cliquesNoLinkDe, conversasDe, custoDeCada } from "@/lib/mensagensECliqu
 import type { LinhaInsightRelatorio } from "@/lib/meta/api";
 import type { DadosRelatorioAds } from "@/lib/relatorioAds";
 import { montarKpis } from "@/lib/relatorioAdsPdf";
-import { textoDoPdf } from "@/lib/textoDoPdf";
+import { paragrafosDoPdf, textoDoPdf } from "@/lib/textoDoPdf";
 
 const CONVERSA = "onsite_conversion.messaging_conversation_started_7d";
 const acoes = (...pares: Array<[string, string]>) => pares.map(([action_type, value]) => ({ action_type, value }));
@@ -63,5 +63,7 @@ describe("mensagens e cliques no relatório", () => {
   it("no PDF, número que a Meta não mandou aparece como hífen em vez de sumir", () => {
     expect(textoDoPdf("—")).toBe("-");
     expect(textoDoPdf("🤖 DB - Matão — Boost  26/12")).toBe("DB - Matão - Boost 26/12");
+    // Os parágrafos de um evento continuam separados.
+    expect(paragrafosDoPdf("Vitrine nova — loja 🎉\n\nFeriado")).toBe("Vitrine nova - loja\n\nFeriado");
   });
 });

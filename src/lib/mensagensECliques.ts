@@ -4,7 +4,7 @@ import type { AcaoInsight } from "@/lib/meta/api";
  *
  * "Mensagem" é a CONVERSA que começou pelo anúncio, no WhatsApp, no Direct ou no Messenger. Quantas mensagens
  * foram trocadas dentro dela a Meta não informa. */
-export const O_QUE_E_MENSAGEM = "Mensagem é cada conversa que começou pelo anúncio, no WhatsApp ou no Direct.";
+export const O_QUE_E_MENSAGEM = "Mensagem é cada conversa que começou pelo anúncio, no WhatsApp, Direct ou Messenger.";
 
 interface Linha {
   inline_link_clicks?: string;

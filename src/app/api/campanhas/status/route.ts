@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { listarCampanhas, listarConjuntosDaConta, obterCampanhas, obterCriativosPorCampanha, obterInsightsConta } from "@/lib/meta/api";
+import { listarCampanhas, listarConjuntosDaConta, MAXIMO_DE_LINHAS, obterCampanhas, obterCriativosPorCampanha, obterInsightsConta } from "@/lib/meta/api";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { comContaMeta } from "@/lib/meta/conexao";
 import { ErroMetaNaoConectado } from "@/lib/meta/token";
@@ -10,11 +10,11 @@ import { agruparPorCampanha, conjuntoDoOrcamento, guardarLeitura, lerCopiaDoBanc
 export const dynamic = "force-dynamic";
 
 /** Gasto, mensagens e cliques de cada campanha na vida inteira dela ("maximum" = até 37 meses, o teto da API).
- * Com mensagens e cliques o pedido é maior: se a Meta não der conta, repete só com o gasto, que é o de sempre. */
+ * Com mensagens e cliques o pedido é maior: se a Meta não der conta em 12 s, repete só com o gasto, que é o de sempre. */
 async function lerDesdeOComeco(adAccountId: string) {
   const pedido = { nivel: "campaign", datePreset: "maximum", porDia: false } as const;
   try {
-    return { linhas: await obterInsightsConta(adAccountId, { ...pedido, comAcoes: true }), comAcoes: true };
+    return { linhas: await obterInsightsConta(adAccountId, { ...pedido, comAcoes: true, limiteMs: 12_000 }), comAcoes: true };
   } catch {
     return { linhas: await obterInsightsConta(adAccountId, pedido).catch(() => null), comAcoes: false };
   }
@@ -79,19 +79,23 @@ export async function GET(request: NextRequest) {
     const gastoMesTotalReais = insightsMes ? [...gastoMesPorCampanha.values()].reduce((a, b) => a + b, 0) : null;
 
     const totalPorCampanha = new Map((insights ?? []).map((i) => [i.campaign_id, i]));
+    // Campanha sem linha nunca entregou nada: é zero. Mas, se a leitura veio cheia, ela pode só ter ficado de fora.
+    const podeFaltar = (insights?.length ?? 0) >= MAXIMO_DE_LINHAS;
     const cachePorCampanha = new Map((cache ?? []).map((c) => [c.meta_campaign_id, c]));
 
     const conjuntosPorCampanha = agruparPorCampanha(conjuntos);
     const linhas = campanhas.map((campanha) => {
       const conjuntosDela = conjuntosPorCampanha.get(campanha.id) ?? [];
       const orcamento = orcamentoDaCampanha(campanha, conjuntosDela);
+      const total = totalPorCampanha.get(campanha.id);
+      const naoSei = !insights || (!total && podeFaltar);
       return {
         ...campanha,
         criativo: criativos?.get(campanha.id) ?? null,
         // A Meta não respondeu o gasto: null ("não sei"), nunca um zero que parece verdade.
-        spendTotal: insights ? totalPorCampanha.get(campanha.id)?.spend ?? "0" : null,
-        conversas: insights && comAcoes ? conversasDe(totalPorCampanha.get(campanha.id)) : null,
-        cliques: insights && comAcoes ? cliquesNoLinkDe(totalPorCampanha.get(campanha.id)) : null,
+        spendTotal: naoSei ? null : total?.spend ?? "0",
+        conversas: naoSei || !comAcoes ? null : conversasDe(total),
+        cliques: naoSei || !comAcoes ? null : cliquesNoLinkDe(total),
         gastoMesReais: insightsMes ? gastoMesPorCampanha.get(campanha.id) ?? 0 : null,
         local: cachePorCampanha.get(campanha.id) ?? null,
         orcamentoDiarioCentavos: orcamento.diarioCentavos,

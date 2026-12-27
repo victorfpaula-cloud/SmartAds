@@ -6,3 +6,6 @@ export const textoDoPdf = (t: string): string =>
     .replace(/[^\u0000-\u00FF]/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+
+/** O mesmo, sem juntar os parágrafos de quem escreveu. */
+export const paragrafosDoPdf = (t: string): string => t.split("\n").map(textoDoPdf).join("\n");

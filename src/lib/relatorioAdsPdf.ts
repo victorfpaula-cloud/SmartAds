@@ -1,7 +1,7 @@
 import type { CampanhaRelatorioAds, DadosRelatorioAds, TotaisAds } from "@/lib/relatorioAds";
 import { custoDeCada } from "@/lib/mensagensECliques";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
-import { textoDoPdf } from "@/lib/textoDoPdf";
+import { paragrafosDoPdf, textoDoPdf } from "@/lib/textoDoPdf";
 
 // Gera o PDF do relatório de tráfego no navegador (jsPDF carregado só na hora do clique, pra não
 // pesar o resto do app). Mesma paleta escura/índigo da tela: fundo "ink", cards em vidro, acento
@@ -348,7 +348,7 @@ export async function montarPdfRelatorioAds(dados: DadosRelatorioAds, opcoes: Op
     garantir(40);
     titulo("Eventos registrados no período");
     opcoes.eventos.forEach((ev) => {
-      const linhas = doc.splitTextToSize(textoDoPdf(ev.texto), W - 90) as string[];
+      const linhas = doc.splitTextToSize(paragrafosDoPdf(ev.texto), W - 90) as string[];
       garantir(linhas.length * 12 + 16);
       const [a, m, d] = ev.data.split("-");
       texto(`${d}/${m}/${a}`, M, y + 10, 8.5, COR.acento, true);

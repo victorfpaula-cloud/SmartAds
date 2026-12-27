@@ -12,7 +12,10 @@ interface Campanha {
   horasNoAr: number | null;
   thumbnailUrl: string | null;
   legenda: string | null;
-  desdeInicio: Totais24h;
+  /** null = a Meta não respondeu esta parte. */
+  desdeInicio: Totais24h | null;
+  /** Preenchido quando `desdeInicio` não alcança o começo da campanha. */
+  soUltimosDias: number | null;
   hoje: Totais24h;
 }
 interface Resultado {
@@ -196,9 +199,16 @@ export default function PainelUltimas24h({ unidades }: { unidades: Array<{ conta
                             {c.legenda ? ` · “${c.legenda}”` : ""}
                           </p>
                           <p className="mt-1 text-[13px] text-neutral-300">
-                            Desde que entrou no ar: <strong>{R(c.desdeInicio.gasto)}</strong> · {I(c.desdeInicio.alcance)} alcançados ·{" "}
-                            <strong>{I(c.desdeInicio.curtidas)} curtidas</strong> · {I(c.desdeInicio.engajamentos)} engajamentos
-                            {comMensagens && ` · ${I(c.desdeInicio.conversas)} mensagens · ${I(c.desdeInicio.cliques)} cliques no link`}
+                            {c.soUltimosDias ? `Nos últimos ${c.soUltimosDias} dias` : "Desde que entrou no ar"}:{" "}
+                            {c.desdeInicio ? (
+                              <>
+                                <strong>{R(c.desdeInicio.gasto)}</strong> · {I(c.desdeInicio.alcance)} alcançados ·{" "}
+                                <strong>{I(c.desdeInicio.curtidas)} curtidas</strong> · {I(c.desdeInicio.engajamentos)} engajamentos
+                                {comMensagens && ` · ${I(c.desdeInicio.conversas)} mensagens · ${I(c.desdeInicio.cliques)} cliques no link`}
+                              </>
+                            ) : (
+                              "a Meta não respondeu agora."
+                            )}
                           </p>
                         </div>
                       </li>
