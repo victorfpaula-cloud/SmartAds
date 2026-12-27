@@ -644,6 +644,10 @@ alter table smartads_contas_meta add column if not exists boost_automatico_durac
 -- que sobra pra campanhas extras. Vale igual pra franquia e empresa individual, mesmo default.
 alter table smartads_contas_meta add column if not exists orcamento_mensal_centavos integer not null default 50000;
 
+-- Unidade de franquia administrada pelo dono do app: separa as dele das outras no filtro das telas, no
+-- Raio-X, nos dados gerais e na comparação. A chave fica em Contas e nos Ajustes da unidade; conta única não usa.
+alter table smartads_contas_meta add column if not exists administrada boolean not null default false;
+
 -- Um post só é turbinado automaticamente UMA vez — unique(conta_id, instagram_media_id) trava isso
 -- mesmo que o cron rode mais de uma vez ou o post continue sendo "o mais recente" em dias seguintes
 -- (sem post novo, não teria como saber se é de hoje mesmo, mas a trava é redundante de propósito).

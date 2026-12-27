@@ -1,4 +1,5 @@
 import type { DadosGeraisRede } from "@/lib/dadosGeraisRede";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
 
 // PDF dos dados gerais da franquia, gerado no navegador com jsPDF (carregado só no clique), na mesma
@@ -72,7 +73,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
   texto("DADOS GERAIS DA FRANQUIA", M + 14, y + 20, 8.5, COR.acento, true);
   texto(`Últimos ${dados.periodo.dias} dias · ${formatarDiaExibicao(dados.periodo.desde)} a ${formatarDiaExibicao(dados.periodo.ate)}`, M + 14, y + 40, 11, COR.texto, true);
   texto(
-    `${inteiro(dados.unidades)} unidades ativas (com boost ligado)${dados.unidadesSemLeitura > 0 ? ` · ${inteiro(dados.unidadesSemLeitura)} sem leitura agora` : ""}. A conta Expansão fica de fora.`,
+    `${inteiro(dados.unidades)} ${dados.unidades === 1 ? "unidade administrada" : "unidades administradas"} por ${QUEM_ADMINISTRA}${dados.unidadesSemLeitura > 0 ? ` · ${inteiro(dados.unidadesSemLeitura)} sem leitura agora` : ""}. A conta Expansão fica de fora.`,
     M + 14,
     y + 58,
     8.5,

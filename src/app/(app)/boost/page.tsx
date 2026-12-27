@@ -2,7 +2,9 @@ import Link from "next/link";
 import Cabecalho from "@/components/Cabecalho";
 import type { ContaBoost } from "@/components/ModalBoostAutomatico";
 import SaldoEmDia from "@/components/SaldoEmDia";
+import FiltroDaTela from "@/components/FiltroDaTela";
 import { lerAcesso } from "@/lib/acesso";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { empresaDaPagina, lerAmbiente } from "@/lib/ambiente";
 import { resumirBoost, SEM_BOOST } from "@/lib/boostResumo";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
@@ -71,7 +73,10 @@ export default async function BoostPage(props: { searchParams: Promise<{ empresa
   ]);
   const lista = (empresas ?? []).sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === "franquia" ? -1 : 1));
   const empresa = lista.find((e) => e.id === empresaAlvo) ?? lista[0];
-  const { unidades, saldoLidoEm } = empresa ? await lerUnidades(empresa.id, !ambiente) : { unidades: [], saldoLidoEm: null };
+  const [{ unidades, saldoLidoEm }, { quem, mostra }] = await Promise.all([
+    empresa ? lerUnidades(empresa.id, !ambiente) : { unidades: [], saldoLidoEm: null },
+    lerFiltroDeQuem(empresa?.id),
+  ]);
 
   return (
     <>
@@ -121,7 +126,10 @@ export default async function BoostPage(props: { searchParams: Promise<{ empresa
         {!empresa ? (
           <p className="cartao-vidro mt-6 px-5 py-6 text-sm text-neutral-400">Nenhuma empresa cadastrada ainda.</p>
         ) : (
-          <PainelBoost key={empresa.id} unidades={unidades} podeMudar={!acesso.restrito} />
+          <>
+            <FiltroDaTela empresaId={empresa.id} className="mt-4" />
+            <PainelBoost key={`${empresa.id}-${quem}`} unidades={unidades.filter((u) => mostra(u.conta.id))} podeMudar={!acesso.restrito} />
+          </>
         )}
       </main>
     </>

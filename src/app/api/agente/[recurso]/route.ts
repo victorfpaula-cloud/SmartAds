@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { veioDeAgente } from "@/lib/agente/limite";
+import { lerMarcadas } from "@/lib/administradas";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
+import { compararGrupos } from "@/lib/compararGrupos";
 import { gerarAlertas } from "@/lib/alertas";
 import { coletarFinanceiro } from "@/lib/financeiro/coletarFinanceiro";
 import { contaSemSaldo } from "@/lib/financeiro/situacaoConta";
@@ -9,7 +11,7 @@ import { obterRelatorioPostagens } from "@/lib/relatorioPostagens";
 import { lerAnaliseTrafego } from "@/lib/analiseTrafego";
 import { PERIODOS_ANALISE } from "@/lib/analiseTrafego";
 import { lerHistoricoDiario } from "@/lib/historicoDiario";
-import { carregarHistoricoSeguidores } from "@/lib/seguidoresHistorico";
+import { carregarHistoricoSeguidores, ganhosPorUnidade } from "@/lib/seguidoresHistorico";
 import { ROTINAS } from "@/lib/cronRegistro";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +54,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     if (recurso === "unidades") {
-      const { unidades, atualizadoEm } = await obterResumoPorUnidade({ apenasFranquia: false, empresaId });
+      const [{ unidades, atualizadoEm }, marcadas] = await Promise.all([obterResumoPorUnidade({ apenasFranquia: false, empresaId }), lerMarcadas(empresaId)]);
+      const administrada = new Map(marcadas.map((m) => [m.contaId, m.administrada]));
       return NextResponse.json({
         empresa,
         atualizadoEm,
@@ -60,6 +63,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           contaId: u.contaId,
           clienteId: u.boost.clienteId,
           unidade: u.clienteNome,
+          // null = conta única: a marca só existe nas unidades de uma franquia.
+          administrada: administrada.get(u.contaId) ?? null,
           campanhasAtivas: u.campanhasAtivas,
           gastoMesCentavos: u.gastoMesCentavos,
           listaAntigaDe: u.listaAntigaDe,
@@ -119,7 +124,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (recurso === "analise") {
       const pedido = Number(request.nextUrl.searchParams.get("dias") ?? 30);
       const dias = (PERIODOS_ANALISE as readonly number[]).includes(pedido) ? pedido : 30;
-      return NextResponse.json({ empresa, dias, analise: await lerAnaliseTrafego(empresaId, dias) });
+      const [analise, marcadas] = await Promise.all([lerAnaliseTrafego(empresaId, dias), lerMarcadas(empresaId)]);
+      const minhas = new Set(marcadas.filter((m) => m.administrada).map((m) => m.contaId));
+      // As administradas contra as outras: a mesma conta da tela Análise. null = não há os dois lados.
+      const seguidores = analise && minhas.size > 0 ? await ganhosPorUnidade(empresaId, dias) : undefined;
+      const comparar = (escopo: "boost" | "tudo") => (analise && minhas.size > 0 ? compararGrupos(analise, escopo, (id) => minhas.has(id), seguidores) : null);
+      return NextResponse.json({ empresa, dias, analise, administradas: [...minhas], comparacao: { boost: comparar("boost"), tudo: comparar("tudo") } });
     }
     if (recurso === "historico") {
       const pedido = Number(request.nextUrl.searchParams.get("dias") ?? 30);

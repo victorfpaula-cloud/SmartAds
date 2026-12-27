@@ -2,6 +2,8 @@ import Cabecalho from "@/components/Cabecalho";
 import { AbasCampanhas } from "@/components/AbasRede";
 import Link from "next/link";
 import { Plus, UsersThree } from "@phosphor-icons/react/dist/ssr";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
@@ -13,7 +15,10 @@ export const dynamic = "force-dynamic";
  * linha abre a página da conta (campanha por campanha). */
 export default async function CampanhasPage() {
   const ambiente = await exigirAmbiente();
-  const { unidades, atualizadoEm } = await obterResumoPorUnidade({ apenasFranquia: false, empresaId: ambiente.id });
+  const [{ unidades, atualizadoEm }, { mostra }] = await Promise.all([
+    obterResumoPorUnidade({ apenasFranquia: false, empresaId: ambiente.id }),
+    lerFiltroDeQuem(ambiente.id),
+  ]);
   // Conta única com uma conta só: não há o que escolher, então já mostra as campanhas dela. Aqui mesmo, sem
   // redirecionar: um redirecionamento apagava as barras por um instante.
   if (ambiente.tipo !== "franquia" && unidades.length === 1) {
@@ -65,9 +70,10 @@ export default async function CampanhasPage() {
           )}
         </div>
 
-        <div className="mt-6">
+        <FiltroDaTela empresaId={ambiente.id} className="mt-6" />
+        <div className="mt-4">
           <PanoramaCampanhasRede
-            unidades={unidades}
+            unidades={unidades.filter((u) => mostra(u.contaId))}
             atualizadoEm={atualizadoEm}
             titulo={ambiente.tipo === "franquia" ? "Campanhas ativas na rede" : `Campanhas ativas · ${ambiente.nome}`}
           />

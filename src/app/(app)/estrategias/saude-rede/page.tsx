@@ -1,7 +1,10 @@
 import { AbasResultados, AbasSaudeRede } from "@/components/AbasRede";
 import Cabecalho from "@/components/Cabecalho";
 import Link from "next/link";
+import BotaoEscolher from "@/components/BotaoEscolher";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import { carregarSaudeRede, PERIODOS_SAUDE_REDE, type ParteOrganicoTrafego, type ResumoRede } from "@/lib/saudeRede";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
 import { carregarHistoricoSeguidores, type GanhoSeguidores } from "@/lib/seguidoresHistorico";
@@ -109,7 +112,8 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
   const searchParams = await props.searchParams;
   const ambiente = await exigirAmbiente("franquia");
   const dias = PERIODOS_SAUDE_REDE.find((p) => String(p.dias) === searchParams.dias)?.dias ?? 30;
-  const [r, hist, ant] = await Promise.all([
+  const [{ unidades }, r, hist, ant] = await Promise.all([
+    lerFiltroDeQuem(ambiente.id),
     carregarSaudeRede(ambiente.id, dias),
     carregarHistoricoSeguidores(ambiente.id),
     carregarSaudeRede(ambiente.id, dias, true),
@@ -134,15 +138,20 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
           <div>
             <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
             <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-              A soma de todas as unidades: alcance, visualizações, interações e seguidores (Instagram, orgânico + tráfego) e o
+              A soma das unidades administradas por {QUEM_ADMINISTRA}: alcance, visualizações, interações e seguidores (Instagram, orgânico + tráfego) e o
               que os anúncios estão entregando. Os números ficam guardados — clique em Atualizar para buscar de novo na Meta.
             </p>
             <p className="mt-1 text-[11px] text-neutral-600">
               {r.atualizadoEm ? `Dados de ${dataHora(r.atualizadoEm)} · ${r.unidadesComDados} de ${unidadesContadas} unidades${comparavel ? "" : " · atualize os dados para ver a comparação com o período anterior"}` : "Ainda sem dados nesse período."}
             </p>
           </div>
-          <BotaoAtualizarSaude key={dias} contaIds={r.linhas.filter((l) => l.status !== "repetida").map((l) => l.contaId)} dias={dias} />
+          {r.unidadesTotal > 0 && <BotaoAtualizarSaude key={dias} contaIds={r.linhas.filter((l) => l.status !== "repetida").map((l) => l.contaId)} dias={dias} />}
         </div>
+        {unidades.length > 0 && (
+          <BotaoEscolher unidades={unidades} className="mt-1 flex min-h-[44px] items-center text-[13px] font-semibold text-accent-strong">
+            Escolher as unidades de {QUEM_ADMINISTRA}
+          </BotaoEscolher>
+        )}
 
         <div className="mt-5 flex flex-wrap gap-2">
           {PERIODOS_SAUDE_REDE.map((p) => (
@@ -160,7 +169,9 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
           ))}
         </div>
 
-        {r.unidadesComDados === 0 ? (
+        {r.unidadesTotal === 0 ? (
+          <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-neutral-400">Nenhuma unidade está marcada como administrada por {QUEM_ADMINISTRA}.</p>
+        ) : r.unidadesComDados === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-neutral-400">
             Nenhum número guardado para {PERIODOS_SAUDE_REDE.find((p) => p.dias === dias)?.detalhe}. Clique em <strong>Atualizar dados</strong> — leva
             cerca de {Math.max(1, Math.round(r.unidadesTotal * 0.4))} minuto(s), uma unidade por vez.

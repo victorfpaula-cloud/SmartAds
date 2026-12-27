@@ -2,6 +2,8 @@ import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
 import Link from "next/link";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { empresaDaPagina } from "@/lib/ambiente";
 import { carregarInvestimentos } from "@/lib/investimentos";
 import { mesAtualEmSaoPaulo } from "@/lib/tempoSaoPaulo";
@@ -27,7 +29,7 @@ export default async function InvestimentosPage(props: { searchParams: Promise<{
   const lista = (empresas ?? []).sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === "franquia" ? -1 : 1));
   const alvo = await empresaDaPagina(searchParams.empresa);
   const empresaId = lista.find((e) => e.id === alvo)?.id ?? lista.find((e) => e.tipo === "franquia")?.id ?? lista[0]?.id;
-  const resumo = await carregarInvestimentos(mes, empresaId);
+  const [resumo, { quem, mostra }] = await Promise.all([carregarInvestimentos(mes, empresaId), lerFiltroDeQuem(empresaId)]);
   const qs = (m: string) => `?mes=${m}${empresaId ? `&empresa=${empresaId}` : ""}`;
 
   return (
@@ -76,7 +78,8 @@ export default async function InvestimentosPage(props: { searchParams: Promise<{
           )}
         </div>
 
-        <PainelInvestimentos key={`${mes}-${empresaId}`} resumo={resumo} />
+        <FiltroDaTela empresaId={empresaId} className="mt-4" />
+        <PainelInvestimentos key={`${mes}-${empresaId}-${quem}`} resumo={{ ...resumo, unidades: resumo.unidades.filter((u) => mostra(u.contaId)) }} />
       </main>
     </>
   );

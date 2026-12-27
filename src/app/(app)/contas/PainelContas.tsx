@@ -2,11 +2,15 @@
 
 import EmailRelatorioMensal from "./EmailRelatorioMensal";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Sparkle, Buildings, Storefront, Lightning } from "@phosphor-icons/react";
 import ModalBoostAutomatico from "@/components/ModalBoostAutomatico";
 import { useConfirmar } from "@/components/useConfirmar";
 import { pedir } from "@/lib/pedir";
 import Ficha from "@/components/Ficha";
+import EscolherAdministradas from "@/components/EscolherAdministradas";
+import LinhaAdministrada from "@/components/LinhaAdministrada";
+import { marcadasDaUnidade, QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 
 interface ContaMeta {
   id: string;
@@ -18,6 +22,7 @@ interface ContaMeta {
   nome_exibicao: string | null;
   sigla_campanha: string | null;
   ativo?: boolean;
+  administrada?: boolean;
   /** null = usa a conexão principal; preenchido = login próprio (conta individual). */
   conexao_id?: string | null;
   boost_automatico_ativo: boolean;
@@ -76,7 +81,26 @@ function SituacaoDoCliente({ contas }: { contas: ContaMeta[] }) {
       {perfis}
       {contas.length > 1 && ` · ${contas.length} contas`}
       {contas.some((c) => c.boost_automatico_ativo) && <span className="text-ok"> · boost ligado</span>}
+      {contas.some((c) => c.administrada) && <span className="text-accent-strong"> · {QUEM_ADMINISTRA}</span>}
     </>
+  );
+}
+
+/** Na franquia: quantas unidades estão marcadas como administradas, e a lista para escolher. */
+function Administradas({ clientes, onEscolher }: { clientes: Cliente[]; onEscolher: () => void }) {
+  const unidades = clientes.flatMap(marcadasDaUnidade);
+  if (unidades.length === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onEscolher}
+      className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-white/[0.07] px-4 text-left hover:bg-white/[0.04] sm:px-5"
+    >
+      <span className="text-sm text-neutral-300">
+        Administradas por {QUEM_ADMINISTRA}: <span className="font-semibold text-neutral-100">{unidades.filter((u) => u.administrada).length} de {unidades.length}</span>
+      </span>
+      <span className="shrink-0 text-sm font-semibold text-accent-strong">Escolher</span>
+    </button>
   );
 }
 
@@ -110,6 +134,8 @@ export default function PainelContas({
   const [formularioAberto, setFormularioAberto] = useState(clientesIniciais.length === 0);
   const [recemCriado, setRecemCriado] = useState<string | null>(null);
   const [erroCliente, setErroCliente] = useState<string | null>(null);
+  const router = useRouter();
+  const [franquiaEscolhendo, setFranquiaEscolhendo] = useState<string | null>(null);
   const { confirmar, janelaDeConfirmar } = useConfirmar();
   const [clienteExpandidoId, setClienteExpandidoId] = useState<string | null>(novaConexao?.clienteId ?? null);
   const [boostContaSelecionada, setBoostContaSelecionada] = useState<{ clienteId: string; conta: ContaMeta } | null>(
@@ -328,6 +354,7 @@ export default function PainelContas({
                       {grupo.clientes.length} {grupo.franquia ? "unidade" : "empresa"}{grupo.clientes.length !== 1 ? "s" : ""}
                     </span>
                   </div>
+                  {grupo.franquia && <Administradas clientes={grupo.clientes} onEscolher={() => setFranquiaEscolhendo(grupo.id)} />}
 
                   {grupo.clientes.map((cliente) => {
                     const ativas = cliente.smartads_contas_meta.filter((c) => c.ativo !== false);
@@ -344,7 +371,7 @@ export default function PainelContas({
                         aberta={cliente.id === recemCriado || cliente.id === novaConexao?.clienteId}
                       >
                         {ativas.map((conta) => (
-                          <div key={conta.id} className="mb-3 border-b border-white/[0.07] pb-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                          <div key={conta.id} className="mb-3 border-b border-white/[0.07] pb-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-neutral-200">
                                 {conta.nome_exibicao || conta.meta_ad_account_nome || conta.meta_ad_account_id}
@@ -378,6 +405,17 @@ export default function PainelContas({
                                 </button>
                               )}
                             </div>
+                            {grupo.franquia && (
+                              <div className="mt-2 sm:mt-0 sm:basis-full">
+                                <LinhaAdministrada
+                                  contaId={conta.id}
+                                  unidade={cliente.nome}
+                                  titulo={`Administrada por ${QUEM_ADMINISTRA}`}
+                                  administrada={Boolean(conta.administrada)}
+                                  onMudou={(administrada) => atualizarContaLocal(cliente.id, conta.id, { administrada })}
+                                />
+                              </div>
+                            )}
                           </div>
                         ))}
 
@@ -409,6 +447,19 @@ export default function PainelContas({
         )}
       </section>
 
+      {franquiaEscolhendo && (
+        <EscolherAdministradas
+          unidades={(gruposEmpresa.find((g) => g.id === franquiaEscolhendo)?.clientes ?? []).flatMap(marcadasDaUnidade)}
+          onMudou={(contaId, administrada) => {
+            const dono = clientes.find((c) => c.smartads_contas_meta.some((conta) => conta.id === contaId));
+            if (dono) atualizarContaLocal(dono.id, contaId, { administrada });
+          }}
+          onFechar={(mudou) => {
+            setFranquiaEscolhendo(null);
+            if (mudou) router.refresh();
+          }}
+        />
+      )}
       {boostContaSelecionada && (
         <ModalBoostAutomatico
           clienteId={boostContaSelecionada.clienteId}

@@ -3,9 +3,15 @@ import Cabecalho from "@/components/Cabecalho";
 import { AbasResultados } from "@/components/AbasRede";
 import PanoramaCampanhasRede from "@/components/PanoramaCampanhasRede";
 import BotaoAtualizarAnalise from "@/app/(app)/estrategias/analise-trafego/BotaoAtualizarAnalise";
+import ComparacaoDeQuem from "@/components/ComparacaoDeQuem";
+import SeloDeQuem from "@/components/SeloDeQuem";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { lerAnaliseTrafego, PERIODOS_ANALISE, type Escopo } from "@/lib/analiseTrafego";
 import { obterResumoPorUnidade } from "@/lib/campanhasRede";
+import { compararGrupos } from "@/lib/compararGrupos";
+import { ganhosPorUnidade } from "@/lib/seguidoresHistorico";
 import { custoPorInteracao, custoPorMil, linhasDasUnidades, totaisDaRede, variacao, type Comparacao, type Ordem } from "@/lib/analiseResumo";
 
 export const dynamic = "force-dynamic";
@@ -70,9 +76,12 @@ export default async function AnalisePage(
   const link = (mud: { dias?: number; escopo?: Escopo; aba?: Aba; ordem?: Ordem; cmp?: boolean }) =>
     `/analise?dias=${mud.dias ?? dias}&escopo=${mud.escopo ?? escopo}&aba=${mud.aba ?? aba}&ordem=${mud.ordem ?? ordem}&cmp=${(mud.cmp ?? comparar) ? 1 : 0}`;
 
-  const [analise, resumo] = await Promise.all([
+  const [{ quem, mostra, administrada }, analise, resumo, seguidores] = await Promise.all([
+    lerFiltroDeQuem(ambiente.id),
     aba === "campanhas" ? Promise.resolve(null) : lerAnaliseTrafego(ambiente.id, dias),
     aba === "campanhas" ? obterResumoPorUnidade({ apenasFranquia: false, empresaId: ambiente.id }) : Promise.resolve(null),
+    // Só a comparação usa. Sem o histórico de seguidores ela aparece do mesmo jeito, sem essas linhas.
+    aba === "rede" ? ganhosPorUnidade(ambiente.id, dias).catch(() => undefined) : undefined,
   ]);
 
   const chip = (ativo: boolean) =>
@@ -88,7 +97,8 @@ export default async function AnalisePage(
         <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
         <p className="mt-1 text-sm text-neutral-400">Quanto cada unidade investiu e o que voltou, com o mesmo filtro nas abas Rede e Unidades (Campanhas mostra o mês atual).</p>
 
-        <div className="cartao-vidro mt-5 flex flex-col gap-3 p-3.5">
+        <FiltroDaTela empresaId={ambiente.id} className="mt-4" />
+        <div className="cartao-vidro mt-3 flex flex-col gap-3 p-3.5">
           <div className="flex flex-wrap gap-1.5">
             {PERIODOS_ANALISE.map((d) => (
               <Link key={d} href={link({ dias: d })} className={chip(d === dias)}>
@@ -99,7 +109,7 @@ export default async function AnalisePage(
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-1.5">
               <Link href={link({ escopo: "boost" })} className={chip(escopo === "boost")}>Só boost</Link>
-              <Link href={link({ escopo: "tudo" })} className={chip(escopo === "tudo")}>Toda a rede</Link>
+              <Link href={link({ escopo: "tudo" })} className={chip(escopo === "tudo")}>Todo o tráfego</Link>
             </div>
             <Link href={link({ cmp: !comparar })} className="flex items-center gap-2 text-[13px] text-neutral-300" aria-label="Comparar com o período anterior">
               Comparar com o período anterior
@@ -131,7 +141,7 @@ export default async function AnalisePage(
 
         {aba === "campanhas" ? (
           <div className="mt-5">
-            <PanoramaCampanhasRede unidades={resumo?.unidades ?? []} atualizadoEm={resumo?.atualizadoEm ?? null} comBoost />
+            <PanoramaCampanhasRede unidades={(resumo?.unidades ?? []).filter((u) => mostra(u.contaId))} atualizadoEm={resumo?.atualizadoEm ?? null} comBoost />
           </div>
         ) : !analise ? (
           <p className="cartao-vidro mt-5 px-5 py-6 text-sm text-neutral-400">
@@ -139,7 +149,8 @@ export default async function AnalisePage(
           </p>
         ) : aba === "rede" ? (
           (() => {
-            const { atual, anterior } = totaisDaRede(analise, escopo);
+            const { atual, anterior } = totaisDaRede({ ...analise, unidades: analise.unidades.filter((u) => mostra(u.contaId)) }, escopo);
+            const comparacao = compararGrupos(analise, escopo, administrada, seguidores);
             const cm = custoPorMil(atual.gasto, atual.alcance);
             const cmAnt = custoPorMil(anterior.gasto, anterior.alcance);
             const ci = custoPorInteracao(atual.gasto, atual.interacoes);
@@ -158,12 +169,15 @@ export default async function AnalisePage(
                   Números dos anúncios. O alcance soma as unidades: a mesma pessoa pode estar em mais de uma. Para seguidores e o que veio do orgânico, veja{" "}
                   <Link href="/estrategias/saude-rede" className="text-accent-strong hover:underline">os números do Instagram</Link>.
                 </p>
+                {comparacao && <ComparacaoDeQuem comparacao={comparacao} periodo={`${escopo === "boost" ? "Só boost" : "Todo o tráfego"}, últimos ${dias} dias`} />}
               </div>
             );
           })()
         ) : (
           (() => {
-            const { linhas, mediaRede } = linhasDasUnidades(analise, escopo, ordem);
+            // A média continua a da rede inteira: o filtro só escolhe quem aparece.
+            const { linhas: todas, mediaRede } = linhasDasUnidades(analise, escopo, ordem);
+            const linhas = todas.filter((l) => mostra(l.contaId));
             const maior = Math.max(1, ...linhas.map((l) => l.gasto));
             return (
               <div className="mt-5">
@@ -179,7 +193,10 @@ export default async function AnalisePage(
                     <li key={l.contaId}>
                       <Link href={`/unidade/${l.contaId}`} className="cartao-vidro flex flex-col gap-2.5 p-4 transition hover:border-accent/40">
                         <div className="flex items-center justify-between gap-3">
-                          <span className="min-w-0 truncate text-[15px] font-semibold text-neutral-100">{l.unidade}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-[15px] font-semibold text-neutral-100">{l.unidade}</span>
+                            {quem === "todos" && administrada(l.contaId) && <SeloDeQuem />}
+                          </span>
                           {l.erro ? (
                             <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-neutral-500">sem leitura na Meta</span>
                           ) : (

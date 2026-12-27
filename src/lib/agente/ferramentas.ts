@@ -73,7 +73,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "listar_unidades",
-    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, se está sem saldo e estado do boost. boost.noAr = quantos boosts estão no ar e boost.porDiaCentavos = quanto eles gastam por dia somados (boost.orcamentoCentavos é o valor de cada um). Com semSaldo = true nada roda, mesmo aparecendo como ativo. listaAntigaDe preenchido = a última leitura das campanhas falhou nessa conta; o número é dessa data (listar_campanhas lê agora).",
+    descricao: "Unidades/contas de uma empresa: campanhas ativas, gasto do mês, se está sem saldo e estado do boost. boost.noAr = quantos boosts estão no ar e boost.porDiaCentavos = quanto eles gastam por dia somados (boost.orcamentoCentavos é o valor de cada um). Com semSaldo = true nada roda, mesmo aparecendo como ativo. listaAntigaDe preenchido = a última leitura das campanhas falhou nessa conta; o número é dessa data (listar_campanhas lê agora). administrada = true: o Victor, dono do app, administra essa unidade da franquia (null em conta única; marcar_administrada muda).",
     somenteLeitura: true,
     entrada: obj(EMPRESA, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/unidades${qs({ empresa: uuid(a, "empresa_id") })}` }),
@@ -101,7 +101,7 @@ export const FERRAMENTAS: Ferramenta[] = [
   },
   {
     nome: "ver_analise",
-    descricao: "Análise de tráfego guardada (investiu, alcance, curtidas, comentários etc. por unidade, com o período anterior).",
+    descricao: "Análise de tráfego guardada (investiu, alcance, curtidas, comentários etc. por unidade, com o período anterior). Em franquia, administradas = as contas que o Victor administra e comparacao = elas contra as outras unidades, só no boost e em todo o tráfego (média por unidade e custo de cada resultado; meus = as administradas).",
     somenteLeitura: true,
     entrada: obj({ ...EMPRESA, dias: { type: "integer", enum: [7, 15, 30, 60, 90], description: "Período em dias (padrão 30)." } }, ["empresa_id"]),
     montar: (a) => ({ metodo: "GET", caminho: `/api/agente/analise${qs({ empresa: uuid(a, "empresa_id"), dias: inteiro(a, "dias", false)?.toString() })}` }),
@@ -279,6 +279,14 @@ export const FERRAMENTAS: Ferramenta[] = [
     somenteLeitura: false,
     entrada: obj({ ...EMPRESA, ...CONTA, orcamento_centavos: { type: "integer" } }, ["empresa_id", "conta_id", "orcamento_centavos"]),
     montar: (a) => ({ metodo: "PATCH", caminho: `/api/contas-meta/${uuid(a, "conta_id")}/orcamento-mensal`, empresaId: uuid(a, "empresa_id"), corpo: { orcamentoCentavos: inteiro(a, "orcamento_centavos") } }),
+  },
+  {
+    nome: "marcar_administrada",
+    descricao: "Marca ou desmarca uma unidade de franquia como administrada pelo Victor, dono do app. A marca separa as unidades dele das outras no filtro das telas, no Raio-X, nos dados gerais e na comparação. Não mexe no boost. Conta única não tem essa marca.",
+    somenteLeitura: false,
+    entrada: obj({ ...EMPRESA, ...CONTA, administrada: { type: "boolean" } }, ["empresa_id", "conta_id", "administrada"]),
+    // sem converter: um "true" em texto é recusado pela rota
+    montar: (a) => ({ metodo: "PATCH", caminho: `/api/contas-meta/${uuid(a, "conta_id")}/administrada`, empresaId: uuid(a, "empresa_id"), corpo: { administrada: a.administrada } }),
   },
   {
     nome: "definir_ciclo_recarga",

@@ -28,6 +28,8 @@ import { linkAdicionarSaldo, linkPedirRecarga } from "@/lib/pedirRecarga";
 import AvisoDeSaldo, { type SaldoDaConta } from "@/components/AvisoDeSaldo";
 import FilaDeAlertas from "@/components/FilaDeAlertas";
 import SaldoEmDia from "@/components/SaldoEmDia";
+import AdministradaDaUnidade from "@/components/AdministradaDaUnidade";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import ListaDeCampanhas from "@/components/campanhas/ListaDeCampanhas";
 import { lerUltimaLista } from "@/lib/listaDeCampanhas";
 import { contaSemSaldo, textoDoSaldo } from "@/lib/financeiro/situacaoConta";
@@ -75,7 +77,7 @@ export default async function UnidadePage(
     db
       .from("smartads_contas_meta")
       .select(
-        "id, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
+        "id, administrada, nome_exibicao, meta_ad_account_nome, meta_ad_account_id, instagram_username, instagram_business_id, teto_mensal_centavos, link_ifood, link_whatsapp, boost_automatico_ativo, boost_automatico_publico_id, boost_automatico_orcamento_centavos, boost_automatico_duracao_dias, boost_tipo_entrega, boost_posts_por_dia, smartads_clientes!inner(id, nome, empresa_id, email_relatorio)"
       )
       .eq("id", contaId)
       .maybeSingle(),
@@ -139,6 +141,7 @@ export default async function UnidadePage(
           <p className="mt-1 text-xs text-neutral-500">
             {nomeConta}
             {conta.instagram_username ? ` · @${conta.instagram_username}` : " · sem Instagram vinculado"}
+            {ambiente.tipo === "franquia" && !acesso.restrito && conta.administrada && ` · administrada por ${QUEM_ADMINISTRA}`}
           </p>
         </div>
 
@@ -237,6 +240,9 @@ export default async function UnidadePage(
 
         {aba === "ajustes" && (
           <section className="flex flex-col gap-4">
+            {ambiente.tipo === "franquia" && !acesso.restrito && (
+              <AdministradaDaUnidade contaId={contaId} unidade={cliente.nome} administrada={Boolean(conta.administrada)} />
+            )}
             <div className="cartao-vidro p-5">
               <h2 className="font-display text-base font-bold">Relatórios e delivery</h2>
               {!acesso.restrito && (

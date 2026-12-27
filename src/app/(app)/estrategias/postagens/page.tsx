@@ -1,5 +1,7 @@
 import { lerAmbiente } from "@/lib/ambiente";
 import Cabecalho from "@/components/Cabecalho";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import Link from "next/link";
 import {
   obterRelatorioPostagens,
@@ -70,7 +72,8 @@ export default async function PostagensPage(props: { searchParams: Promise<{ f?:
   // o relatório mostra pra mesma unidade.
   // Abre com a última leitura guardada; LeituraDoRadar busca a nova por trás quando ela já tem mais de
   // meia hora.
-  const unidadesRelatorio = await obterRelatorioPostagens((await lerAmbiente())?.id, "guardado");
+  const empresaId = (await lerAmbiente())?.id;
+  const [unidadesRelatorio, { mostra }] = await Promise.all([obterRelatorioPostagens(empresaId, "guardado"), lerFiltroDeQuem(empresaId)]);
   const agora = Date.now();
   const lidoEm = horaDaLeitura(unidadesRelatorio);
 
@@ -82,7 +85,7 @@ export default async function PostagensPage(props: { searchParams: Promise<{ f?:
   const statsStories = calcularEstatisticasStories(unidadesRelatorio);
 
   const agoraISO = new Date(agora).toISOString();
-  const unidades: CardData[] = unidadesRelatorio.map((u) => {
+  const daRede: CardData[] = unidadesRelatorio.map((u) => {
     // Dias de calendário (SP), não horas corridas / 24 — senão um post de ontem à noite ainda
     // aparece "Postou hoje" de manhã, só porque não completou 24h corridas ainda.
     const diasSemPostar = u.ultimoPostEm ? diasEntreEmSaoPaulo(agoraISO, u.ultimoPostEm) : null;
@@ -104,9 +107,11 @@ export default async function PostagensPage(props: { searchParams: Promise<{ f?:
     };
   });
 
-  const mediasDia = unidades.map((u) => u.storiesMediaDia).filter((v): v is number => v !== null);
+  const mediasDia = daRede.map((u) => u.storiesMediaDia).filter((v): v is number => v !== null);
   const mediaStories = mediasDia.length > 0 ? mediasDia.reduce((a, b) => a + b, 0) / mediasDia.length : 0;
 
+  // As médias acima são da rede inteira; daqui para baixo, só quem o filtro "Administradas por" mostra.
+  const unidades = daRede.filter((u) => mostra(u.contaId));
   // Contagens e filtro (só unidades com Instagram vinculado entram nos filtros de dias/stories).
   const comInsta = unidades.filter((u) => u.instagramVinculado);
   const atras = comInsta.filter((u) => u.precisaAtencao || u.ultimoPostEm === null);
@@ -162,6 +167,7 @@ export default async function PostagensPage(props: { searchParams: Promise<{ f?:
           </div>
         </div>
 
+        <FiltroDaTela empresaId={empresaId} className="mt-4" />
         <GraficoRadar unidades={unidades} mediaPosts={mediaRede} />
 
         <nav aria-label="Filtrar unidades" className="scrollbar-none -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">

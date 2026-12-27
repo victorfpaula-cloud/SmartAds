@@ -6,6 +6,7 @@ import { FilePdf } from "@phosphor-icons/react";
 import type { DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
 import { baixarPdfRelatorioAds, montarKpis, inteiro, reais, type CartaoKpi } from "@/lib/relatorioAdsPdf";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import type { DadosGeraisRede } from "@/lib/dadosGeraisRede";
 import { baixarPdfDadosGerais } from "@/lib/dadosGeraisPdf";
 
@@ -525,7 +526,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
         <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">Últimos {dados.periodo.dias} dias · {periodo}</p>
         <h2 className="mt-1 font-display text-lg font-bold">Dados gerais da franquia</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          {inteiro(dados.unidades)} unidades ativas (com boost ligado){dados.unidadesSemLeitura > 0 ? ` · ${dados.unidadesSemLeitura} sem leitura agora` : ""}. A conta Expansão fica de fora.
+          {inteiro(dados.unidades)} {dados.unidades === 1 ? "unidade administrada" : "unidades administradas"} por {QUEM_ADMINISTRA}{dados.unidadesSemLeitura > 0 ? ` · ${dados.unidadesSemLeitura} sem leitura agora` : ""}. A conta Expansão fica de fora.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -581,7 +582,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
         </div>
       )}
       <p className="text-[11px] text-neutral-600">
-        Só entram as campanhas criadas pelo SmartAds. Seguidores são os das unidades com boost ligado. Alcance soma as campanhas, então a mesma pessoa vista em duas campanhas conta duas vezes. Visualizações são as vezes que os anúncios apareceram.
+        Só entram as campanhas criadas pelo SmartAds. Seguidores e engajamento são os das unidades administradas. Alcance soma as campanhas, então a mesma pessoa vista em duas campanhas conta duas vezes. Visualizações são as vezes que os anúncios apareceram.
       </p>
     </>
   );

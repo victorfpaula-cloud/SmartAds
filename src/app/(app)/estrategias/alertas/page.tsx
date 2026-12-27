@@ -1,6 +1,8 @@
 import Cabecalho from "@/components/Cabecalho";
 import Link from "next/link";
 import BotaoDoAviso from "@/components/BotaoDoAviso";
+import FiltroDaTela from "@/components/FiltroDaTela";
+import { lerFiltroDeQuem } from "@/lib/administradas";
 import { exigirAmbiente } from "@/lib/ambiente";
 import { gerarAlertas, gerarAlertasConexao, type SeveridadeAlerta } from "@/lib/alertas";
 import { juntarAvisos, type Aviso } from "@/lib/avisos";
@@ -16,8 +18,8 @@ const GRUPOS: Array<{ sev: SeveridadeAlerta; titulo: string; ponto: string }> = 
 
 export default async function AlertasPage() {
   const ambiente = await exigirAmbiente("franquia");
-  const [doAmbiente, conexao] = await Promise.all([gerarAlertas(ambiente.id), gerarAlertasConexao()]);
-  const avisos = juntarAvisos([...conexao, ...doAmbiente]);
+  const [doAmbiente, conexao, { mostra }] = await Promise.all([gerarAlertas(ambiente.id), gerarAlertasConexao(), lerFiltroDeQuem(ambiente.id)]);
+  const avisos = juntarAvisos([...conexao, ...doAmbiente.filter((a) => a.contaId === null || mostra(a.contaId))]);
 
   return (
     <>
@@ -25,6 +27,7 @@ export default async function AlertasPage() {
       <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 sm:pb-8">
         <h1 className="font-display text-2xl font-bold">Alertas · {ambiente.nome}</h1>
         <p className="mt-1 max-w-2xl text-sm text-neutral-400">Tudo que pede atenção na rede. O que for urgente também chega por e-mail de manhã.</p>
+        <FiltroDaTela empresaId={ambiente.id} className="mt-4" />
 
         {avisos.length === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-ok">Tudo em dia. Nenhum alerta agora.</p>
