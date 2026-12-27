@@ -11,6 +11,7 @@ import {
 } from "@/lib/meta/api";
 import { ganhoSeguidoresEntre } from "@/lib/seguidoresHistorico";
 import { comContaMeta } from "@/lib/meta/conexao";
+import { conversasDe } from "@/lib/mensagensECliques";
 import { adicionarDias, diaEmSaoPaulo, formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
 
 export const PERIODOS_RELATORIO_ADS = [15, 30, 45, 60, 90] as const;
@@ -22,6 +23,8 @@ export interface TotaisAds {
   frequencia: number;
   cliques: number;
   cliquesNoLink: number;
+  /** Conversas que começaram pelo anúncio (relatórios guardados antes de ela existir não têm). */
+  conversas?: number;
   ctr: number;
   cpm: number;
   cpc: number;
@@ -52,6 +55,7 @@ export interface CampanhaRelatorioAds {
   /** Curtidas (reações de curtida) que a campanha trouxe no período. */
   curtidas: number;
   cliquesNoLink: number;
+  conversas?: number;
 }
 
 export interface ItemOrganico {
@@ -145,6 +149,7 @@ function totaisDe(linha: LinhaInsightRelatorio | undefined): TotaisAds {
     frequencia: num(linha?.frequency),
     cliques: num(linha?.clicks),
     cliquesNoLink,
+    conversas: conversasDe(linha),
     ctr: num(linha?.ctr),
     cpm: num(linha?.cpm) || (impressoes > 0 ? (gasto / impressoes) * 1000 : 0),
     cpc: num(linha?.cpc) || (cliquesNoLink > 0 ? gasto / cliquesNoLink : 0),
@@ -166,6 +171,7 @@ function somarTotaisLinhas(linhas: LinhaInsightRelatorio[]): TotaisAds {
       alcance: a.alcance + x.alcance,
       cliques: a.cliques + x.cliques,
       cliquesNoLink: a.cliquesNoLink + x.cliquesNoLink,
+      conversas: a.conversas + (x.conversas ?? 0),
       engajamentos: a.engajamentos + x.engajamentos,
       curtidas: a.curtidas + x.curtidas,
       comentarios: a.comentarios + x.comentarios,
@@ -173,7 +179,7 @@ function somarTotaisLinhas(linhas: LinhaInsightRelatorio[]): TotaisAds {
       salvamentos: a.salvamentos + x.salvamentos,
       visitasPerfilAnuncios: a.visitasPerfilAnuncios === null && x.visitasPerfilAnuncios === null ? null : (a.visitasPerfilAnuncios ?? 0) + (x.visitasPerfilAnuncios ?? 0),
     }),
-    { gasto: 0, impressoes: 0, alcance: 0, cliques: 0, cliquesNoLink: 0, engajamentos: 0, curtidas: 0, comentarios: 0, compartilhamentos: 0, salvamentos: 0, visitasPerfilAnuncios: null as number | null }
+    { gasto: 0, impressoes: 0, alcance: 0, cliques: 0, cliquesNoLink: 0, conversas: 0, engajamentos: 0, curtidas: 0, comentarios: 0, compartilhamentos: 0, salvamentos: 0, visitasPerfilAnuncios: null as number | null }
   );
   return {
     ...t,
@@ -371,6 +377,7 @@ export async function gerarRelatorioAds(
               engajamentos: acao(l, ["post_engagement"]),
               curtidas: acao(l, ["post_reaction"]),
               cliquesNoLink: num(l.inline_link_clicks) || acao(l, ["link_click"]),
+              conversas: conversasDe(l),
             }))
             .sort((a, b) => b.alcance - a.alcance)
         : [];

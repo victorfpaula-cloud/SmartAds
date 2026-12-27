@@ -17,6 +17,9 @@ export interface CampanhaDaLista {
   spendTotal: string | null;
   /** Gasto do mês corrente, em reais. null = idem. */
   gastoMesReais: number | null;
+  /** Conversas que começaram pelo anúncio e cliques no link, desde o começo. null = idem. */
+  conversas: number | null;
+  cliques: number | null;
   /** Soma dos conjuntos de anúncios, em centavos. */
   orcamentoDiarioCentavos: number | null;
   orcamentoVitalicioCentavos: number | null;
@@ -332,6 +335,8 @@ export function montarUltimaLista(p: {
       objective: l.objetivo ?? "",
       spendTotal: null,
       gastoMesReais: null,
+      conversas: null,
+      cliques: null,
       orcamentoDiarioCentavos: l.orcamento_diario_centavos ?? null,
       orcamentoVitalicioCentavos: null,
       stop_time: l.fim_em ?? undefined,

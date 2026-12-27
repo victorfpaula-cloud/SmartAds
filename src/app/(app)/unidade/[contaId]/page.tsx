@@ -30,6 +30,7 @@ import FilaDeAlertas from "@/components/FilaDeAlertas";
 import SaldoEmDia from "@/components/SaldoEmDia";
 import AdministradaDaUnidade from "@/components/AdministradaDaUnidade";
 import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
+import { SoComMensagens } from "@/components/campanhas/ChaveDeMensagens";
 import ListaDeCampanhas from "@/components/campanhas/ListaDeCampanhas";
 import { lerUltimaLista } from "@/lib/listaDeCampanhas";
 import { contaSemSaldo, textoDoSaldo } from "@/lib/financeiro/situacaoConta";
@@ -455,7 +456,11 @@ async function Resumo(props: {
           </dd>
         </div>
         {juiz.esperado !== null && <Linha rotulo={`Esperado para ${reaisInteiros(atual.gasto)}`} valor={`${inteiro(juiz.esperado)} pessoas`} />}
-        <Linha rotulo="Cliques no link" valor={inteiro(atual.cliques ?? 0)} />
+        <SoComMensagens>
+          <Linha rotulo="Cliques no link" valor={inteiro(atual.cliques ?? 0)} />
+          {/* A análise guardada antes de as mensagens entrarem nela não tem o número: a linha espera a próxima leitura. */}
+          {atual.conversas !== undefined && <Linha rotulo="Mensagens recebidas pelos anúncios" valor={inteiro(atual.conversas)} />}
+        </SoComMensagens>
       </dl>
       {!ajuste && <p className="text-xs text-neutral-500">Poucas unidades com investimento no período: o “esperado” ainda não é calculado.</p>}
 

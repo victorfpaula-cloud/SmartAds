@@ -24,6 +24,8 @@ async function chamar<T = any>(
     /** Conexão da Meta (smartads_meta_conexoes) a usar; null = a principal. Sem isso, decide sozinho
      * (contexto da conta em andamento ou o ID no caminho — ver conexao.ts). */
     conexaoId?: string | null;
+    /** Quanto esperar por esta leitura (padrão: 30 s). */
+    limiteMs?: number;
   } = {}
 ): Promise<T> {
   const token =
@@ -41,7 +43,7 @@ async function chamar<T = any>(
   // Teto de 30s só nas LEITURAS: uma Meta travada não segura a rota inteira até o limite da Vercel.
   // Criação/alteração (POST) fica sem teto — cortar no meio deixaria objeto criado na Meta sem o app
   // saber o id pra desfazer.
-  const init: RequestInit = { method: metodo, cache: "no-store", ...(metodo === "GET" ? { signal: AbortSignal.timeout(30_000) } : {}) };
+  const init: RequestInit = { method: metodo, cache: "no-store", ...(metodo === "GET" ? { signal: AbortSignal.timeout(opcoes.limiteMs ?? 30_000) } : {}) };
   if (corpo && metodo !== "GET") {
     init.headers = { "Content-Type": "application/json" };
     init.body = JSON.stringify(corpo);
@@ -1193,11 +1195,17 @@ export interface LinhaInsight {
   cpm?: string;
   cpc?: string;
   ctr?: string;
+  /** Só com `comAcoes`. */
+  inline_link_clicks?: string;
+  actions?: AcaoInsight[];
   account_id?: string;
   account_name?: string;
   date_start?: string;
   date_stop?: string;
 }
+
+/** Quantas linhas `obterInsightsConta` traz no máximo: com essa quantidade, pode ter ficado alguma de fora. */
+export const MAXIMO_DE_LINHAS = 500;
 
 export async function obterInsightsConta(
   adAccountId: string,
@@ -1211,18 +1219,22 @@ export async function obterInsightsConta(
     /** Sem isso, cada linha vem separada por dia (bom pro gráfico). Passar `false` agrega tudo
      * num único total por conta/campanha — usado no resumo do relatório, que quer só o total. */
     porDia?: boolean;
+    /** Pede também os cliques no link e a lista `actions` (mensagens etc.). */
+    comAcoes?: boolean;
+    limiteMs?: number;
   } = {}
 ): Promise<LinhaInsight[]> {
   const dados = await chamar<{ data: LinhaInsight[] }>(`${adAccountId}/insights`, {
     query: {
       level: opcoes.nivel ?? "campaign",
-      fields: CAMPOS_INSIGHTS,
+      fields: CAMPOS_INSIGHTS + (opcoes.comAcoes ? ",inline_link_clicks,actions" : ""),
       ...(opcoes.intervalo
         ? { time_range: { since: opcoes.intervalo.desde, until: opcoes.intervalo.ate } }
         : { date_preset: opcoes.datePreset ?? "last_7d" }),
       ...(opcoes.porDia === false ? {} : { time_increment: 1 }),
-      limit: 500,
+      limit: MAXIMO_DE_LINHAS,
     },
+    limiteMs: opcoes.limiteMs,
   });
   return dados.data;
 }

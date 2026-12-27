@@ -1,5 +1,6 @@
 import type { DadosGeraisRede } from "@/lib/dadosGeraisRede";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
+import { paragrafosDoPdf, textoDoPdf } from "@/lib/textoDoPdf";
 
 // PDF dos dados gerais da franquia, gerado no navegador com jsPDF (carregado só no clique), na mesma
 // paleta escura da tela e com os mesmos números e cards da tela.
@@ -59,7 +60,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
     doc.setFont("helvetica", negrito ? "bold" : "normal");
     doc.setFontSize(tam);
     doc.setTextColor(...cor);
-    doc.text(t.replace(/[^\u0000-ÿ]/g, "").replace(/\s{2,}/g, " ").trim(), x, yy, { align: alinhar });
+    doc.text(textoDoPdf(t), x, yy, { align: alinhar });
   };
   const cartao = (x: number, yy: number, w: number, h: number) => {
     doc.setFillColor(...COR.card);
@@ -131,7 +132,7 @@ export async function baixarPdfDadosGerais(dados: DadosGeraisRede): Promise<void
     texto("EVENTOS REGISTRADOS NO PERÍODO", M, y + 10, 8.5, COR.acento, true);
     y += 24;
     dados.eventos.forEach((e) => {
-      const linhas = doc.splitTextToSize(e.texto.replace(/[^\u0000-\u00FF]/g, ""), W - 210) as string[];
+      const linhas = doc.splitTextToSize(paragrafosDoPdf(e.texto), W - 210) as string[];
       novaPaginaSe(linhas.length * 12 + 12);
       const [a, m, d] = e.data.split("-");
       texto(`${d}/${m}/${a}`, M + 10, y, 9, COR.acento, true);

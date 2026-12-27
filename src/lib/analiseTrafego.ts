@@ -1,6 +1,7 @@
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/api";
 import { comContaMeta } from "@/lib/meta/conexao";
+import { cliquesNoLinkDe, conversasDe } from "@/lib/mensagensECliques";
 import { listarContasDaRede } from "@/lib/saudeRede";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { mapearEmLotes } from "@/lib/lotes";
@@ -29,6 +30,8 @@ export interface Metricas {
   visitasPerfil?: number;
   /** Cliques no link dos anúncios (idem). */
   cliques?: number;
+  /** Conversas que começaram pelo anúncio (idem). */
+  conversas?: number;
   /** Visualizações de vídeo de 3s+ e ThruPlays (15s+ ou o vídeo inteiro). */
   videoViews?: number;
   thruplays?: number;
@@ -68,7 +71,7 @@ export interface AnaliseTrafego {
   unidades: UnidadeAnalise[];
 }
 
-const zero = (): Metricas => ({ gasto: 0, alcance: 0, impressoes: 0, interacoes: 0, curtidas: 0, comentarios: 0, salvamentos: 0, compartilhamentos: 0, visitasPerfil: 0, cliques: 0, videoViews: 0, thruplays: 0, campanhas: 0 });
+const zero = (): Metricas => ({ gasto: 0, alcance: 0, impressoes: 0, interacoes: 0, curtidas: 0, comentarios: 0, salvamentos: 0, compartilhamentos: 0, visitasPerfil: 0, cliques: 0, conversas: 0, videoViews: 0, thruplays: 0, campanhas: 0 });
 const num = (v: unknown) => {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
@@ -91,7 +94,8 @@ export function somarLinhas(linhas: LinhaInsightRelatorio[]): Record<Escopo, Met
       m.salvamentos += acao(l, ["onsite_conversion.post_save"]);
       m.compartilhamentos += acao(l, ["post"]);
       m.visitasPerfil = (m.visitasPerfil ?? 0) + (l.actions ?? []).filter((a) => /profile_visit/i.test(a.action_type)).reduce((t, a) => t + num(a.value), 0);
-      m.cliques = (m.cliques ?? 0) + (num(l.inline_link_clicks) || acao(l, ["link_click"]));
+      m.cliques = (m.cliques ?? 0) + cliquesNoLinkDe(l);
+      m.conversas = (m.conversas ?? 0) + conversasDe(l);
       m.videoViews = (m.videoViews ?? 0) + acao(l, ["video_view"]);
       m.thruplays = (m.thruplays ?? 0) + (l.video_thruplay_watched_actions ?? []).reduce((t, a) => t + num(a.value), 0);
       if (num(l.spend) > 0) m.campanhas++;

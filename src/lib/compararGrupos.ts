@@ -37,7 +37,7 @@ export function compararGrupos(
   seguidores: Map<string, SeguidoresUnidade> = new Map()
 ): Comparacao | null {
   const somar = (lado: boolean) => {
-    const g = { unidades: 0, investindo: 0, semLeitura: 0, gasto: 0, alcance: 0, interacoes: 0, cliques: 0, comHistorico: 0, ganho: 0, antes: 0 };
+    const g = { unidades: 0, investindo: 0, semLeitura: 0, gasto: 0, alcance: 0, interacoes: 0, cliques: 0, conversas: 0, comHistorico: 0, ganho: 0, antes: 0 };
     for (const u of analise.unidades) {
       if (administrada(u.contaId) !== lado) continue;
       g.unidades++;
@@ -52,6 +52,7 @@ export function compararGrupos(
         g.alcance += m.alcance;
         g.interacoes += m.interacoes;
         g.cliques += m.cliques ?? 0;
+        g.conversas += m.conversas ?? 0;
       }
       // Histórico mais curto que o período daria um ganho menor do que foi: a unidade fica fora desta conta.
       const s = seguidores.get(u.contaId);
@@ -66,6 +67,9 @@ export function compararGrupos(
   const meus = somar(true);
   const outros = somar(false);
   if (meus.unidades === 0 || outros.unidades === 0) return null;
+
+  // Análise guardada antes de as mensagens entrarem nela: a linha espera a próxima leitura, em vez de mostrar zero.
+  const temMensagens = analise.unidades.every((u) => u.erro || u.atual[escopo].conversas !== undefined);
 
   const cada = (soma: number, quantas: number) => (quantas > 0 ? soma / quantas : null);
   type Grupo = typeof meus;
@@ -84,6 +88,7 @@ export function compararGrupos(
     linha("Custo para alcançar mil pessoas", "reais", "menor", (g) => custoPorMil(g.gasto, g.alcance)),
     linha("Custo por curtida, comentário ou compartilhamento", "reais", "menor", (g) => custoPorInteracao(g.gasto, g.interacoes)),
     linha("Custo por clique no link", "reais", "menor", (g) => custoPorInteracao(g.gasto, g.cliques)),
+    linha("Mensagens por unidade", "inteiro", "maior", (g) => (temMensagens ? cada(g.conversas, g.investindo) : null)),
     linha("Seguidores ganhos por unidade", "inteiro", "maior", (g) => cada(g.ganho, g.comHistorico)),
     linha("Crescimento dos seguidores", "porcento", "maior", (g) => (g.antes > 0 ? (g.ganho / g.antes) * 100 : null)),
   ].filter((l) => l.meus !== null || l.outros !== null);

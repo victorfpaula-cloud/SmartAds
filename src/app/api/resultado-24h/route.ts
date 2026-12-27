@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { campanhaAtivaAgora, listarTodasCampanhas, obterCriativosPorCampanha, obterInsightsRelatorio, type LinhaInsightRelatorio } from "@/lib/meta/api";
 import { comContaMeta } from "@/lib/meta/conexao";
+import { conversasDe } from "@/lib/mensagensECliques";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 
 export const dynamic = "force-dynamic";
@@ -15,11 +16,13 @@ export interface Totais24h {
   engajamentos: number;
   visitas: number;
   cliques: number;
+  /** Conversas que começaram pelo anúncio. */
+  conversas: number;
 }
 
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const acao = (l: LinhaInsightRelatorio, f: (t: string) => boolean) => (l.actions ?? []).filter((a) => f(a.action_type)).reduce((t, a) => t + num(a.value), 0);
-const zero = (): Totais24h => ({ gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0 });
+const zero = (): Totais24h => ({ gasto: 0, alcance: 0, impressoes: 0, curtidas: 0, engajamentos: 0, visitas: 0, cliques: 0, conversas: 0 });
 function somar(linhas: LinhaInsightRelatorio[]): Totais24h {
   const t = zero();
   for (const l of linhas) {
@@ -30,9 +33,13 @@ function somar(linhas: LinhaInsightRelatorio[]): Totais24h {
     t.engajamentos += acao(l, (x) => x === "post_engagement");
     t.visitas += acao(l, (x) => /profile_visit/i.test(x));
     t.cliques += num(l.inline_link_clicks) || acao(l, (x) => x === "link_click");
+    t.conversas += conversasDe(l);
   }
   return t;
 }
+
+/** Até onde vai a leitura de "desde que entrou no ar". */
+const DIAS_NO_MAXIMO = 37;
 
 /** Resultado recente do tráfego de uma conta: hoje até agora, ontem (dia inteiro) e, pra cada
  * campanha no ar, há quantas horas ela está rodando e o que entregou desde que entrou no ar. Só
@@ -56,10 +63,11 @@ export async function GET(request: NextRequest) {
         obterCriativosPorCampanha(act).catch(() => null),
       ]);
       const ativas = campanhas.filter((c) => campanhaAtivaAgora(c));
-      // Desde que cada campanha ativa entrou no ar (uma consulta só, a partir da mais antiga, até 37 dias).
+      // Desde que cada campanha ativa entrou no ar (uma consulta só, a partir da mais antiga, até o máximo de dias).
+      const maisLonge = adicionarDias(hoje, -DIAS_NO_MAXIMO);
       const inicios = ativas.map((c) => (c.start_time ? diaEmSaoPaulo(c.start_time) : hoje)).sort();
-      const desde = [inicios[0] ?? hoje, adicionarDias(hoje, -37)].sort().reverse()[0];
-      const desdeInicio = ativas.length ? await obterInsightsRelatorio(act, { nivel: "campaign", desde, ate: hoje }).catch(() => []) : [];
+      const desde = [inicios[0] ?? hoje, maisLonge].sort().reverse()[0];
+      const desdeInicio = ativas.length ? await obterInsightsRelatorio(act, { nivel: "campaign", desde, ate: hoje }).catch(() => null) : [];
       const agora = Date.now();
       return {
         hoje: somar(linhasHoje),
@@ -73,7 +81,10 @@ export async function GET(request: NextRequest) {
               horasNoAr: c.start_time ? Math.max(0, (agora - new Date(c.start_time).getTime()) / 3_600_000) : null,
               thumbnailUrl: criativo?.thumbnailUrl ?? null,
               legenda: criativo?.legenda ?? null,
-              desdeInicio: somar(desdeInicio.filter((l) => l.campaign_id === c.id)),
+              // null = a Meta não respondeu esta parte.
+              desdeInicio: desdeInicio && somar(desdeInicio.filter((l) => l.campaign_id === c.id)),
+              // No ar há mais tempo que a leitura alcança: `desdeInicio` conta só estes últimos dias.
+              soUltimosDias: c.start_time && diaEmSaoPaulo(c.start_time) < maisLonge ? DIAS_NO_MAXIMO : null,
               hoje: somar(linhasHoje.filter((l) => l.campaign_id === c.id)),
             };
           })

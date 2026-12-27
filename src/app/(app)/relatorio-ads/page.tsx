@@ -39,7 +39,7 @@ export default async function RelatorioAdsPage(props: { searchParams: Promise<{ 
         <AbasResultados />
         <h1 className="font-display text-2xl font-bold">Relatório por conta (PDF)</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          Só os números do tráfego pago: alcance, engajamento, visitas ao perfil e investimento.
+          Só os números do tráfego pago: alcance, engajamento, mensagens, cliques, visitas ao perfil e investimento.
         </p>
         <div className="mt-4">
           <AbasRelatorios ativa="conta" />

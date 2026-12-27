@@ -56,6 +56,13 @@ describe("administradas contra as outras", () => {
     expect(igual.linhas.every((l) => l.diferenca === 0 && l.melhor === null)).toBe(true);
   });
 
+  it("mensagens só aparecem quando a análise de todas as unidades lidas já tem o número", () => {
+    const com = (id: string, gasto: number, conversas?: number) => un(id, { ...met(gasto, 1000, 10), conversas });
+    const mensagens = (...us: UnidadeAnalise[]) => compararGrupos(analise(us), "tudo", minhas)!.linhas.find((l) => l.rotulo === "Mensagens por unidade");
+    expect(mensagens(com("M1", 100, 30), com("M2", 100, 10), com("O1", 100, 5), un("O2", met(9, 1, 1), "sem leitura"))).toMatchObject({ meus: 20, outros: 5, diferenca: 300, melhor: true });
+    expect(mensagens(com("M1", 100, 30), com("O1", 100))).toBeUndefined();
+  });
+
   it("sem unidade de um dos lados não há comparação", () => {
     expect(compararGrupos(a, "tudo", () => true)).toBeNull();
     expect(compararGrupos(a, "tudo", () => false)).toBeNull();
