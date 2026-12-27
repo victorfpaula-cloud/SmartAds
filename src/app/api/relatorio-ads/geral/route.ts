@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { lerAcesso } from "@/lib/acesso";
 import { lerAmbiente } from "@/lib/ambiente";
 import { calcularDadosGeraisRede } from "@/lib/dadosGeraisRede";
 
@@ -14,7 +15,8 @@ export async function GET(request: NextRequest) {
   const dias = Number(request.nextUrl.searchParams.get("dias") ?? 30);
   if (!PERIODOS.includes(dias)) return NextResponse.json({ erro: "Período inválido." }, { status: 400 });
   try {
-    return NextResponse.json({ dados: await calcularDadosGeraisRede(ambiente.id, dias) });
+    const [acesso, dados] = await Promise.all([lerAcesso(), calcularDadosGeraisRede(ambiente.id, dias)]);
+    return NextResponse.json({ dados: acesso.restrito ? { ...dados, administradasPor: null } : dados });
   } catch (erro) {
     return NextResponse.json({ erro: erro instanceof Error ? erro.message : "Falha ao calcular." }, { status: 502 });
   }

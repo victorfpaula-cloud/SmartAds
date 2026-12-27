@@ -100,6 +100,7 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
   const linhas = (ranking?.linhas ?? []).filter((l) => mostra(l.contaId));
   const comIndice = linhas.filter((l) => l.indice !== null);
   const semDados = linhas.filter((l) => l.indice === null);
+  const posicao = new Map((ranking?.linhas ?? []).filter((l) => l.indice !== null).map((l, n) => [l.contaId, n + 1]));
   const maiorGasto = Math.max(1, ...linhas.map((l) => l.gasto));
   const somar = (campo: "gasto" | "gastoAnterior") => linhas.reduce((t, l) => t + (l.erro ? 0 : l[campo]), 0);
   const varGasto = variacao(somar("gasto"), somar("gastoAnterior"));
@@ -272,14 +273,14 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
 
             <section className="mt-6 sm:hidden">
               <h2 className="font-display text-base font-bold">Ranking geral</h2>
-              <p className="mt-0.5 text-[13px] text-neutral-500">Pelo índice: quanto cada real rende. 100 é a mediana da rede. Toque para ver os números da unidade.</p>
+              <p className="mt-0.5 text-[13px] text-neutral-500">Pelo índice: quanto cada real rende. 100 é a mediana da rede{quem === "todos" ? "" : ", e a posição é a da rede inteira"}. Toque para ver os números da unidade.</p>
               <div className="cartao-vidro mt-3 overflow-hidden">
-                {[...comIndice, ...semDados].map((l, n) => (
+                {[...comIndice, ...semDados].map((l) => (
                   <Ficha
                     key={l.contaId}
                     titulo={
                       <span className="flex items-center gap-2">
-                        <span className="truncate">{l.indice !== null ? `${n + 1}º ${curto(l.unidade)}` : curto(l.unidade)}</span>
+                        <span className="truncate">{l.indice !== null ? `${posicao.get(l.contaId)}º ${curto(l.unidade)}` : curto(l.unidade)}</span>
                         {quem === "todos" && administrada(l.contaId) && <SeloDeQuem />}
                       </span>
                     }
@@ -314,7 +315,7 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
 
             <section className="cartao-vidro mt-6 hidden overflow-x-auto p-4 sm:block">
               <h2 className="font-display text-base font-bold">Ranking geral</h2>
-              <p className="mt-0.5 text-[11px] text-neutral-500">Ordenado pelo índice (rendimento por real). Verde = bem acima da mediana; amarelo = bem abaixo.</p>
+              <p className="mt-0.5 text-[11px] text-neutral-500">Ordenado pelo índice (rendimento por real). Verde = bem acima da mediana; amarelo = bem abaixo.{quem === "todos" ? "" : " A posição é a da rede inteira."}</p>
               <table className="mt-3 w-full min-w-[980px] text-left text-[12.5px]">
                 <thead className="text-[10.5px] uppercase tracking-wide text-neutral-500">
                   <tr>
@@ -333,9 +334,9 @@ export default async function RankingPage(props: { searchParams: Promise<{ dias?
                   </tr>
                 </thead>
                 <tbody>
-                  {[...comIndice, ...semDados].map((l, n) => (
+                  {[...comIndice, ...semDados].map((l) => (
                     <tr key={l.contaId} className={`border-t border-white/5 ${l.indice === null ? "text-neutral-500" : "text-neutral-300"}`}>
-                      <td className="py-2 pr-2 tabular-nums text-neutral-500">{l.indice !== null ? `${n + 1}º` : "—"}</td>
+                      <td className="py-2 pr-2 tabular-nums text-neutral-500">{l.indice !== null ? `${posicao.get(l.contaId)}º` : "—"}</td>
                       <td className="py-2 pr-2">
                         <span className="flex items-center gap-2">
                           <Link href={`/unidade/${l.contaId}`} className="font-medium text-neutral-100 hover:underline">{curto(l.unidade)}</Link>

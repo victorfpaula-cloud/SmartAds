@@ -73,10 +73,11 @@ export default async function BoostPage(props: { searchParams: Promise<{ empresa
   ]);
   const lista = (empresas ?? []).sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome) : a.tipo === "franquia" ? -1 : 1));
   const empresa = lista.find((e) => e.id === empresaAlvo) ?? lista[0];
-  const [{ unidades, saldoLidoEm }, { quem, mostra }] = await Promise.all([
+  const [{ unidades, saldoLidoEm }, { mostra }] = await Promise.all([
     empresa ? lerUnidades(empresa.id, !ambiente) : { unidades: [], saldoLidoEm: null },
     lerFiltroDeQuem(empresa?.id),
   ]);
+  const mostradas = unidades.filter((u) => mostra(u.conta.id));
 
   return (
     <>
@@ -128,7 +129,7 @@ export default async function BoostPage(props: { searchParams: Promise<{ empresa
         ) : (
           <>
             <FiltroDaTela empresaId={empresa.id} className="mt-4" />
-            <PainelBoost key={`${empresa.id}-${quem}`} unidades={unidades.filter((u) => mostra(u.conta.id))} podeMudar={!acesso.restrito} />
+            <PainelBoost key={mostradas.map((u) => u.conta.id).sort().join()} unidades={mostradas} podeMudar={!acesso.restrito} />
           </>
         )}
       </main>

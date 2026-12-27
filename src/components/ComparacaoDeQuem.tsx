@@ -45,6 +45,7 @@ export default function ComparacaoDeQuem({ comparacao, periodo }: { comparacao: 
             {[meus, outros].map((g, i) => (
               <td key={i} className={`whitespace-nowrap py-2.5 text-sm font-bold text-neutral-100 ${i ? "pl-3" : "pl-2"}`}>
                 {g.investindo} de {g.unidades}
+                {g.semLeitura > 0 && <span className="block text-xs font-normal text-neutral-500">{g.semLeitura} sem leitura</span>}
               </td>
             ))}
           </tr>
@@ -63,8 +64,8 @@ export default function ComparacaoDeQuem({ comparacao, periodo }: { comparacao: 
         </tbody>
       </table>
       <p className="mt-2 text-xs leading-relaxed text-neutral-500">
-        Média por unidade, só entre as que investiram. Verde: {QUEM_ADMINISTRA} está melhor. Seguidores somam orgânico e anúncios. A Principal e a Expansão ficam
-        de fora, porque não são unidades.
+        Média por unidade, só entre as que investiram. Seguidores somam orgânico e anúncios, e contam todas as que têm o histórico do período inteiro. Verde:{" "}
+        {QUEM_ADMINISTRA} está melhor. A Principal e a Expansão ficam de fora, porque não são unidades.
       </p>
     </section>
   );

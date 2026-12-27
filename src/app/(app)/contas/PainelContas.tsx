@@ -412,7 +412,10 @@ export default function PainelContas({
                                   unidade={cliente.nome}
                                   titulo={`Administrada por ${QUEM_ADMINISTRA}`}
                                   administrada={Boolean(conta.administrada)}
-                                  onMudou={(administrada) => atualizarContaLocal(cliente.id, conta.id, { administrada })}
+                                  onMudou={(administrada) => {
+                                    atualizarContaLocal(cliente.id, conta.id, { administrada });
+                                    router.refresh(); // as outras telas também usam a chave
+                                  }}
                                 />
                               </div>
                             )}
@@ -454,10 +457,7 @@ export default function PainelContas({
             const dono = clientes.find((c) => c.smartads_contas_meta.some((conta) => conta.id === contaId));
             if (dono) atualizarContaLocal(dono.id, contaId, { administrada });
           }}
-          onFechar={(mudou) => {
-            setFranquiaEscolhendo(null);
-            if (mudou) router.refresh();
-          }}
+          onFechar={() => setFranquiaEscolhendo(null)}
         />
       )}
       {boostContaSelecionada && (

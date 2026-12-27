@@ -127,6 +127,8 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
   const semDados = r.linhas.filter((l) => l.status === "sem_dados").length;
   const unidadesContadas = r.unidadesTotal - r.linhas.filter((l) => l.status === "repetida").length;
   const comErro = r.linhas.filter((l) => l.status === "erro");
+  // Quem tem acesso limitado não recebe as unidades marcadas: a tela soma o mesmo, sem dizer de quem são.
+  const dizDeQuem = unidades.length > 0;
 
   return (
     <>
@@ -138,7 +140,7 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
           <div>
             <h1 className="font-display text-2xl font-bold">Análise · {ambiente.nome}</h1>
             <p className="mt-1 max-w-2xl text-sm text-neutral-400">
-              A soma das unidades administradas por {QUEM_ADMINISTRA}: alcance, visualizações, interações e seguidores (Instagram, orgânico + tráfego) e o
+              A soma {dizDeQuem ? `das unidades administradas por ${QUEM_ADMINISTRA}` : r.unidadesTotal === 1 ? "de uma unidade" : `de ${r.unidadesTotal} unidades`}: alcance, visualizações, interações e seguidores (Instagram, orgânico + tráfego) e o
               que os anúncios estão entregando. Os números ficam guardados — clique em Atualizar para buscar de novo na Meta.
             </p>
             <p className="mt-1 text-[11px] text-neutral-600">
@@ -147,7 +149,7 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
           </div>
           {r.unidadesTotal > 0 && <BotaoAtualizarSaude key={dias} contaIds={r.linhas.filter((l) => l.status !== "repetida").map((l) => l.contaId)} dias={dias} />}
         </div>
-        {unidades.length > 0 && (
+        {dizDeQuem && (
           <BotaoEscolher unidades={unidades} className="mt-1 flex min-h-[44px] items-center text-[13px] font-semibold text-accent-strong">
             Escolher as unidades de {QUEM_ADMINISTRA}
           </BotaoEscolher>
@@ -170,7 +172,7 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
         </div>
 
         {r.unidadesTotal === 0 ? (
-          <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-neutral-400">Nenhuma unidade está marcada como administrada por {QUEM_ADMINISTRA}.</p>
+          <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-neutral-400">{dizDeQuem ? `Nenhuma unidade está marcada como administrada por ${QUEM_ADMINISTRA}.` : "Ainda não há números para mostrar aqui."}</p>
         ) : r.unidadesComDados === 0 ? (
           <p className="cartao-vidro mt-6 px-5 py-8 text-center text-sm text-neutral-400">
             Nenhum número guardado para {PERIODOS_SAUDE_REDE.find((p) => p.dias === dias)?.detalhe}. Clique em <strong>Atualizar dados</strong> — leva
@@ -195,7 +197,7 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
                 <Divisao parte={r.divisao.visualizacoes} unidadesComIg={unidadesIg} />
               </Kpi>
 
-              <Kpi rotulo="Novos seguidores" valor={`${r.novosSeguidores >= 0 ? "+" : ""}${n0.format(r.novosSeguidores)}`} delta={<Delta atual={r.novosSeguidores} anterior={a ? a.novosSeguidores : null} />} nota={`${compacto(r.seguidores)} seguidores somando todas as unidades`} />
+              <Kpi rotulo="Novos seguidores" valor={`${r.novosSeguidores >= 0 ? "+" : ""}${n0.format(r.novosSeguidores)}`} delta={<Delta atual={r.novosSeguidores} anterior={a ? a.novosSeguidores : null} />} nota={`${compacto(r.seguidores)} seguidores somando estas unidades`} />
               <Kpi rotulo="Visitas ao perfil" valor={compacto(r.visitasPerfil)} delta={<Delta atual={r.visitasPerfil} anterior={a ? a.visitasPerfil : null} />} />
               <Kpi
                 rotulo="Posts publicados"
@@ -227,7 +229,7 @@ export default async function SaudeDaRedePage(props: { searchParams: Promise<{ d
 
         <h2 className="mt-8 text-sm font-semibold text-neutral-300">Seguidores — histórico da rede</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          A Meta só informa novos seguidores dos últimos 30 dias. Por isso o SmartAds guarda o total de cada Instagram todo dia (e
+          Aqui entram todas as unidades da franquia. A Meta só informa novos seguidores dos últimos 30 dias. Por isso o SmartAds guarda o total de cada Instagram todo dia (e
           reconstruiu os últimos 30 dias na primeira leitura) — assim dá para comparar períodos maiores, e o histórico só cresce.
         </p>
         {hist.total === null ? (

@@ -51,7 +51,8 @@ O app no navegador não é afetado.
 - `unidades`: `administrada` diz se o Victor administra a unidade (`null` em conta única). É a chave "Administrada
   por Victor" do app, e `marcar_administrada` liga e desliga.
 - `analise`: em franquia, `comparacao` traz as administradas (`meus`) contra as outras (`outros`), no boost e em
-  todo o tráfego: média por unidade e custo de cada resultado, como na tela Análise.
+  todo o tráfego: média por unidade e custo de cada resultado, como na tela Análise. `semLeitura` são as unidades
+  que a Meta não deixou ler: contam em `unidades`, mas ficam fora das médias.
 - `financeiro`: `saldoLidoEm` é a hora em que o saldo foi lido na Meta (é conferido de novo quando alguém
   abre o app); `noCartao` = a conta é cobrada depois e não tem saldo que acaba.
 - `alertas`: um por unidade; `assunto` diz o tipo (`sem_saldo`, `saldo_baixo`, `sem_investir`...) e serve

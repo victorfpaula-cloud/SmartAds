@@ -42,7 +42,7 @@ export default async function AnaliseTrafegoPage(props: { searchParams: Promise<
   const link = (mud: { escopo?: Escopo; dias?: number }) => `/estrategias/analise-trafego?escopo=${mud.escopo ?? escopo}&dias=${mud.dias ?? dias}`;
   // O filtro escolhe quem aparece e o que é somado; medianas, índices e dicas comparam sempre com a rede inteira.
   const visiveis = new Set((analise?.unidades ?? []).filter((u) => mostra(u.contaId)).map((u) => u.unidade));
-  const insights = (analise ? gerarInsights(analise, escopo) : []).filter((i) => (i.unidade === null ? quem === "todos" : visiveis.has(i.unidade)));
+  const insights = (analise ? gerarInsights(analise, escopo) : []).filter((i) => i.unidade === null || visiveis.has(i.unidade));
   const indices = analise ? calcularIndices(analise, escopo).indices : [];
   const daRede = (analise?.unidades ?? [])
     .map((u) => ({ u, m: u.atual[escopo], t: taxas(u.atual[escopo], dias), tAnt: taxas(u.anterior[escopo], dias), ant: u.anterior[escopo] }))

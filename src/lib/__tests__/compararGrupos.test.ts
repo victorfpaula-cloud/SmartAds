@@ -24,9 +24,9 @@ describe("administradas contra as outras", () => {
   const c = compararGrupos(a, "tudo", minhas, new Map([["M1", seg(1100, 100)], ["M2", seg(550, 50)], ["O1", seg(2020, 20)], ["O2", seg(500, 400, false)]]))!;
   const linha = (nome: string) => c.linhas.find((l) => l.rotulo.startsWith(nome))!;
 
-  it("conta quem investiu e deixa de fora a unidade que a Meta não deixou ler", () => {
-    expect(c.meus).toEqual({ unidades: 2, investindo: 2 });
-    expect(c.outros).toEqual({ unidades: 2, investindo: 1 });
+  it("conta quem investiu e diz quantas a Meta não deixou ler", () => {
+    expect(c.meus).toEqual({ unidades: 2, investindo: 2, semLeitura: 0 });
+    expect(c.outros).toEqual({ unidades: 3, investindo: 1, semLeitura: 1 });
   });
 
   it("é média por unidade que investiu, e custo do grupo inteiro", () => {

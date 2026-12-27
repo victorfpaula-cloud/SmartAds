@@ -6,9 +6,8 @@ import { FilePdf } from "@phosphor-icons/react";
 import type { DadosRelatorioAds, ItemOrganico } from "@/lib/relatorioAds";
 import { baixarPdfRelatorioAds, montarKpis, inteiro, reais, type CartaoKpi } from "@/lib/relatorioAdsPdf";
 import { formatarDiaExibicao } from "@/lib/tempoSaoPaulo";
-import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import type { DadosGeraisRede } from "@/lib/dadosGeraisRede";
-import { baixarPdfDadosGerais } from "@/lib/dadosGeraisPdf";
+import { baixarPdfDadosGerais, montarCardsDadosGerais, quaisUnidades } from "@/lib/dadosGeraisPdf";
 
 export interface OpcaoConta {
   id: string;
@@ -510,23 +509,14 @@ function RelatorioCurtidas({ dados }: { dados: DadosRelatorioAds }) {
 /** Dados gerais da franquia: o volume de trabalho feito no período, somado entre as unidades. */
 function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
   const periodo = `${formatarDiaExibicao(dados.periodo.desde)} a ${formatarDiaExibicao(dados.periodo.ate)}`;
-  const seg = dados.seguidoresGanhos;
-  const nota = dados.periodo.dias > 30 ? "A Meta só informa ganho de seguidores dos últimos 30 dias" : seg.semLeitura > 0 ? `no período · ${inteiro(seg.semLeitura)} sem leitura` : "no período";
-  const cartoes = [
-    { rotulo: "Visualizações", valor: inteiro(dados.visualizacoes), sub: "vezes que os anúncios apareceram" },
-    { rotulo: "Alcance", valor: inteiro(dados.alcance), sub: "soma das campanhas" },
-    { rotulo: "Curtidas", valor: inteiro(dados.curtidas), sub: "trazidas pelas campanhas" },
-    { rotulo: "Engajamento total", valor: dados.engajamentoTotal === null ? "—" : inteiro(dados.engajamentoTotal), sub: "curtidas, comentários, compartilhamentos e salvamentos" },
-    { rotulo: "Investido", valor: reais(dados.investido), sub: "em todas as unidades" },
-    { rotulo: "Seguidores ganhos", valor: seg.total === null ? "—" : `+${inteiro(seg.total)}`, sub: nota },
-  ];
+  const [campanhas, paginas] = quaisUnidades(dados);
   return (
     <>
       <div className="cartao-vidro p-5">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-accent-strong">Últimos {dados.periodo.dias} dias · {periodo}</p>
         <h2 className="mt-1 font-display text-lg font-bold">Dados gerais da franquia</h2>
         <p className="mt-1 text-xs text-neutral-500">
-          {inteiro(dados.unidades)} {dados.unidades === 1 ? "unidade administrada" : "unidades administradas"} por {QUEM_ADMINISTRA}{dados.unidadesSemLeitura > 0 ? ` · ${dados.unidadesSemLeitura} sem leitura agora` : ""}. A conta Expansão fica de fora.
+          {campanhas} {paginas}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -539,7 +529,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
             {inteiro(dados.campanhasPorUnidade.reduce((soma, u) => soma + u.campanhas, 0))}
           </p>
         </div>
-        {cartoes.map((c) => (
+        {montarCardsDadosGerais(dados).map((c) => (
           <div key={c.rotulo} className="cartao-vidro flex flex-col gap-1.5 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{c.rotulo}</p>
             <p className="font-display text-2xl font-bold tabular-nums">{c.valor}</p>
@@ -582,7 +572,7 @@ function DadosGeraisCards({ dados }: { dados: DadosGeraisRede }) {
         </div>
       )}
       <p className="text-[11px] text-neutral-600">
-        Só entram as campanhas criadas pelo SmartAds. Seguidores e engajamento são os das unidades administradas. Alcance soma as campanhas, então a mesma pessoa vista em duas campanhas conta duas vezes. Visualizações são as vezes que os anúncios apareceram.
+        Só entram as campanhas criadas pelo SmartAds. Alcance soma as campanhas, então a mesma pessoa vista em duas campanhas conta duas vezes. Visualizações são as vezes que os anúncios apareceram.
       </p>
     </>
   );

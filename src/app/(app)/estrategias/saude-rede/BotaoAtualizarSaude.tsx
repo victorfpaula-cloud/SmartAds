@@ -9,12 +9,13 @@ import { quandoEstaJanelaEstiverEmUso } from "@/lib/barras";
  * mostra o andamento. Ao terminar recarrega a página com os totais novos. */
 export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: string[]; dias: number }) {
   const router = useRouter();
-  const [feitas, setFeitas] = useState<number | null>(null);
+  // O total é o desta rodada: marcar mais uma unidade depois não pode deixar o botão esperando por ela.
+  const [andamento, setAndamento] = useState<{ feitas: number; total: number } | null>(null);
   const [falhas, setFalhas] = useState(0);
-  const rodando = feitas !== null && feitas < contaIds.length;
+  const rodando = andamento !== null && andamento.feitas < andamento.total;
 
   async function atualizar() {
-    setFeitas(0);
+    setAndamento({ feitas: 0, total: contaIds.length });
     setFalhas(0);
     let erros = 0;
     for (let i = 0; i < contaIds.length; i++) {
@@ -31,7 +32,7 @@ export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: stri
           erros++;
         }
       }
-      setFeitas(i + 1);
+      setAndamento({ feitas: i + 1, total: contaIds.length });
       setFalhas(erros);
     }
     quandoEstaJanelaEstiverEmUso(() => router.refresh());
@@ -45,9 +46,9 @@ export default function BotaoAtualizarSaude({ contaIds, dias }: { contaIds: stri
         className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60"
       >
         <ArrowsClockwise size={15} className={rodando ? "animate-spin" : ""} />
-        {rodando ? `Atualizando ${feitas}/${contaIds.length}…` : "Atualizar dados"}
+        {rodando ? `Atualizando ${andamento.feitas}/${andamento.total}…` : "Atualizar dados"}
       </button>
-      {feitas !== null && !rodando && (
+      {andamento && !rodando && (
         <p className={`text-[11px] ${falhas ? "text-warn" : "text-ok"}`}>
           {falhas ? `Pronto, mas ${falhas} unidade(s) não vieram — veja a tabela.` : "Atualizado."}
         </p>

@@ -17,9 +17,16 @@ export interface LinhaComparada {
   melhor: boolean | null;
 }
 
+/** `semLeitura`: a Meta não deixou ler; a unidade conta no total, mas não entra nos números. */
+interface Lado {
+  unidades: number;
+  investindo: number;
+  semLeitura: number;
+}
+
 export interface Comparacao {
-  meus: { unidades: number; investindo: number };
-  outros: { unidades: number; investindo: number };
+  meus: Lado;
+  outros: Lado;
   linhas: LinhaComparada[];
 }
 
@@ -29,13 +36,15 @@ export function compararGrupos(
   administrada: (contaId: string) => boolean,
   seguidores: Map<string, SeguidoresUnidade> = new Map()
 ): Comparacao | null {
-  const lidas = analise.unidades.filter((u) => !u.erro);
-
   const somar = (lado: boolean) => {
-    const g = { unidades: 0, investindo: 0, gasto: 0, alcance: 0, interacoes: 0, cliques: 0, comHistorico: 0, ganho: 0, antes: 0 };
-    for (const u of lidas) {
+    const g = { unidades: 0, investindo: 0, semLeitura: 0, gasto: 0, alcance: 0, interacoes: 0, cliques: 0, comHistorico: 0, ganho: 0, antes: 0 };
+    for (const u of analise.unidades) {
       if (administrada(u.contaId) !== lado) continue;
       g.unidades++;
+      if (u.erro) {
+        g.semLeitura++;
+        continue;
+      }
       const m = u.atual[escopo];
       if (m.gasto > 0) {
         g.investindo++;
@@ -79,6 +88,6 @@ export function compararGrupos(
     linha("Crescimento dos seguidores", "porcento", "maior", (g) => (g.antes > 0 ? (g.ganho / g.antes) * 100 : null)),
   ].filter((l) => l.meus !== null || l.outros !== null);
 
-  const quantas = ({ unidades, investindo }: Grupo) => ({ unidades, investindo });
+  const quantas = ({ unidades, investindo, semLeitura }: Grupo): Lado => ({ unidades, investindo, semLeitura });
   return { meus: quantas(meus), outros: quantas(outros), linhas };
 }

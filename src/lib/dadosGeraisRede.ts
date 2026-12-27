@@ -5,6 +5,7 @@ import { listarContasDaRede } from "@/lib/saudeRede";
 import { ehContaCentralDaRede, somarLinhas } from "@/lib/analiseTrafego";
 import { adicionarDias, diaEmSaoPaulo } from "@/lib/tempoSaoPaulo";
 import { mapearEmLotes } from "@/lib/lotes";
+import { QUEM_ADMINISTRA } from "@/lib/quemAdministra";
 import { listarEventosDasContas } from "@/lib/unidadeEventos";
 import { obterInsightsInstagramRelatorio, obterSerieSeguidoresInstagram } from "@/lib/meta/api";
 
@@ -16,6 +17,8 @@ export interface DadosGeraisRede {
   periodo: { dias: number; desde: string; ate: string };
   /** Unidades administradas: as que têm a chave ligada (ver quemAdministra.ts). */
   unidades: number;
+  /** De quem são essas unidades; null para quem tem acesso limitado, que não sabe da marca. */
+  administradasPor: string | null;
   unidadesSemLeitura: number;
   /** Eventos registrados nas unidades no período (mais recentes primeiro). */
   eventos: Array<{ unidade: string; data: string; texto: string }>;
@@ -182,6 +185,7 @@ export async function calcularDadosGeraisRede(empresaId: string, dias: number): 
   return {
     periodo: { dias, desde, ate },
     unidades: administradas.length,
+    administradasPor: QUEM_ADMINISTRA,
     unidadesSemLeitura: semLeitura,
     eventos,
     campanhasPorUnidade,
